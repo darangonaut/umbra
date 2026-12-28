@@ -118,6 +118,50 @@ describe('let', () => {
     run(f, 3);
     expect(f.loot).toHaveLength(1);
   });
+  it('nova zmaže aj strely z mín, ktoré sama zničí', () => {
+    const f = flight();
+    f.ship.stats.damage = 1000;
+    f.spawns = [{ at: 0, kind: 'mine', x: 5, path: 'down', elite: false }];
+    run(f, 2);
+    expect(f.enemies).toHaveLength(1);
+    step(f, { ...idle, bomb: true });
+    expect(f.enemies).toHaveLength(0);
+    expect(f.bullets).toHaveLength(0);
+  });
+  it('odrazená strela neublíži', () => {
+    const f = flight(['mirror']);
+    f.ship.shieldRegen = 0;
+    let taken = 0;
+    for (let i = 0; i < 300; i++) {
+      f.shield = 1000;
+      f.shots = [];
+      f.bullets = [bulletAt(f, 10)];
+      step(f, idle);
+      const mirrored = f.shots.length > 0;
+      expect(f.shield === 1000).toBe(mirrored);
+      if (!mirrored) taken++;
+    }
+    expect(taken).toBeLessThan(300);
+  });
+  it('pri nedostatku energie má prednosť predná zbraň', () => {
+    const f = flight();
+    f.ship.gear = {
+      front: makeItem({ seed: 1 }, 1, 0, 'plasma'),
+      left: makeItem({ seed: 1 }, 1, 0, 'drone'),
+      right: makeItem({ seed: 1 }, 1, 0, 'drone'),
+    };
+    f.ship.energyRegen = 12;
+    f.energy = 0;
+    f.shield = f.ship.shield;
+    f.spawns = [{ at: 1e6, kind: 'dart', x: 0, path: 'down', elite: false }];
+    let plasma = 0;
+    for (let i = 0; i < 60 * 60; i++) {
+      step(f, { ...idle, fire: true });
+      plasma += f.events.filter((e) => e.type === 'shoot' && e.base === 'plasma').length;
+      f.events.length = 0;
+    }
+    expect(plasma).toBeGreaterThan(90);
+  });
   it('každá misia sa skončí aj bez jediného výstrelu, ak nemá bossa', () => {
     MISSIONS.forEach((m, i) => {
       if (m.boss) return;

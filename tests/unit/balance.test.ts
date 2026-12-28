@@ -4,6 +4,7 @@ import { SKILLS, campaign } from '../bot';
 // Celý výpis kampaní: npm run balance
 it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 }, () => {
   for (const [name, skill] of Object.entries(SKILLS)) {
+    if (process.env.BOT && process.env.BOT !== name) continue;
     for (const seed of [1, 2]) {
       const { pilot, log, flights } = campaign(seed, skill);
       console.log(

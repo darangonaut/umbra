@@ -4,8 +4,11 @@ import {
   SLOTS,
   kindOf,
   makeItem,
+  drawScale,
+  flowScale,
   growth,
   price,
+  rating,
   rollRarity,
   sellPrice,
   spec,
@@ -198,8 +201,7 @@ export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'
   const field = shield && spec(shield.base).shield!;
   const source = generator && spec(generator.base).generator!;
   const strength = (item?: Item) => (item ? itemScale(item) : 1);
-  const flow =
-    (generator ? 1 + generator.power * 0.07 + generator.rarity * 0.04 : 1) * (1 + stats.energy);
+  const flow = (generator ? flowScale(generator) : 1) * (1 + stats.energy);
   return {
     level: pilot.level,
     xp: pilot.xp,
@@ -216,15 +218,19 @@ export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'
   };
 }
 
-/** Odber zbraní pri nepretržitej streľbe, na porovnanie s generátorom. */
+/** Energia za sekundu, kým sa štít obnovuje. */
+export const SHIELD_DRAW = 4;
+/** Odber zbraní pri nepretržitej streľbe a štítu, na porovnanie s generátorom. */
 export function demand(gear: Loadout['gear'], rate = 0): number {
-  return SLOTS.reduce((sum, slot) => {
-    const item = gear[slot];
-    const gun = item && spec(item.base).gun;
-    return sum + (gun ? gun.draw * drawScale(item) * (1 + rate) : 0);
-  }, 0);
+  return SLOTS.reduce(
+    (sum, slot) => {
+      const item = gear[slot];
+      const gun = item && spec(item.base).gun;
+      return sum + (gun ? gun.draw * drawScale(item) * (1 + rate) : 0);
+    },
+    gear.shield ? SHIELD_DRAW : 0,
+  );
 }
-export const drawScale = (item: Item) => 1 + item.power * 0.06;
 
 export interface Report {
   won: boolean;
@@ -233,7 +239,10 @@ export interface Report {
   xp: number;
   credits: number;
   loot: Item[];
+  kills: number;
 }
+/** Od koľkých zničených strojov príde nový tovar; inak by sa obchod dal pretáčať odletom a návratom. */
+const RESTOCK_KILLS = 10;
 
 /** Čo pilot vyletel, to mu ostáva aj po prehre. Vráti kusy predané pre plný sklad. */
 export function settle(pilot: Pilot, report: Report): { levels: number; sold: Item[] } {
@@ -244,17 +253,13 @@ export function settle(pilot: Pilot, report: Report): { levels: number; sold: It
     pilot.done[report.difficulty] = Math.max(done, report.mission + 1);
     pilot.credits += reward(report.difficulty, report.mission);
   }
-  const sold: Item[] = [];
-  for (const item of report.loot
-    .map((one) => own(pilot, one))
-    .sort((a, b) => b.rarity - a.rarity)) {
-    if (pilot.bag.length < BAG) pilot.bag.push(item);
-    else {
-      sold.push(item);
-      pilot.credits += sellPrice(item);
-    }
-  }
-  restock(pilot);
+  pilot.bag.push(...report.loot.map((one) => own(pilot, one)));
+  // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový.
+  const sold = [...pilot.bag]
+    .sort((a, b) => a.rarity - b.rarity || rating(a) - rating(b))
+    .slice(0, Math.max(0, pilot.bag.length - BAG));
+  for (const item of sold) sell(pilot, item.id);
+  if (report.won || report.kills >= RESTOCK_KILLS) restock(pilot);
   return { levels, sold };
 }
 

@@ -10,8 +10,7 @@ import {
   type Slot,
 } from '@/game/items';
 import type { Branch, Mastery, MasteryProblem } from '@/game/masteries';
-import { itemScale } from '@/game/items';
-import { drawScale } from '@/game/pilot';
+import { drawScale, flowScale, itemScale } from '@/game/items';
 import { PERK, type Perk, type Special, type Stat } from '@/game/stats';
 
 const pc = (value: number) => `${Math.round(value * 1000) / 10}`.replace('.', ',') + ' %';
@@ -143,7 +142,7 @@ export const STAT: Record<Stat, string> = {
   magnet: 'dosah zberu',
   xp: 'skúsenosti',
   credits: 'kredity',
-  loot: 'šanca na nález',
+  loot: 'šanca na nález a jeho vzácnosť',
 };
 export const SPECIAL: Record<Special, [name: string, text: string]> = {
   fork: ['Rozsievač', 'Zničený nepriateľ vypustí dve navádzané iskry.'],
@@ -162,7 +161,7 @@ const PERK_TEXT: Record<Exclude<Perk, Special>, [name: string, text: string]> = 
   ],
   piercing: [
     'Prierazné strely',
-    `Každá ${PERK.piercingEvery}. salva prednej zbrane prestrelí ďalšie dva ciele.`,
+    `Každá ${PERK.piercingEvery}. salva prednej zbrane prestrelí ďalšie dva ciele. Oblúk vtedy preskočí o dva ciele ďalej, Rezač dá o polovicu väčšie poškodenie.`,
   ],
   heated: [
     'Rozohriate hlavne',
@@ -270,7 +269,7 @@ export function numbers(item: Item): [label: string, value: number][] {
       ['Obnova za sekundu', s.shield.regen * scale],
     ];
   if (s.generator) {
-    const flow = 1 + item.power * 0.07 + item.rarity * 0.04;
+    const flow = flowScale(item);
     return [
       ['Prúd za sekundu', s.generator.regen * flow],
       ['Zásoba', s.generator.pool * flow],

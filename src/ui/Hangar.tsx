@@ -38,6 +38,7 @@ import {
   xpNeeded,
   type Pilot,
 } from '@/game/pilot';
+import { PERK } from '@/game/stats';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
 import { Details, Tile } from './Item';
@@ -222,7 +223,7 @@ function Gear({ game }: { game: Game }) {
   );
   const junk = pilot.bag.filter((one) => one.rarity < 4 && !better(pilot, one));
   const ship = loadout(pilot);
-  const need = demand(pilot.gear, ship.stats.rate);
+  const need = demand(pilot.gear, ship.stats.rate + (ship.perks.has('heated') ? PERK.heated : 0));
   return (
     <section className="panel page gear">
       <div className="mounted">
@@ -250,8 +251,8 @@ function Gear({ game }: { game: Game }) {
       </dl>
       {need > ship.energyRegen && (
         <p className="warn">
-          Zbrane chcú viac energie, než generátor dáva. Po čase budú strieľať pomalšie a štít sa
-          neobnoví.
+          Zbrane a štít chcú viac energie, než generátor dáva. Pri dlhej paľbe budú strieľať
+          pomalšie.
         </p>
       )}
       <div className="split">

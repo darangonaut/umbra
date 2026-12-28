@@ -1,6 +1,7 @@
 import { MISSIONS, threat, type Mission } from './campaign';
 import { ENEMIES, TRAITS, type Attack, type EnemyKind, type PathId, type Trait } from './enemies';
 import {
+  drawScale,
   growth,
   itemScale,
   makeItem,
@@ -10,7 +11,7 @@ import {
   type Item,
   type Slot,
 } from './items';
-import { drawScale, gainXp, xpGrowth, type Loadout } from './pilot';
+import { SHIELD_DRAW, gainXp, xpGrowth, type Loadout } from './pilot';
 import { between, next, pick, type Rng } from './random';
 import { PERK, type Perk } from './stats';
 
@@ -346,8 +347,10 @@ function recover(f: Flight, dt: number) {
   f.energy = Math.min(ship.energy, f.energy + ship.energyRegen * dt);
   const resting = f.sinceHurt < ship.shieldDelay && !has(f, 'bastion');
   if (f.shield < ship.shield && !resting && f.energy > 0) {
-    f.shield = Math.min(ship.shield, f.shield + ship.shieldRegen * dt);
-    f.energy -= Math.min(f.energy, 4 * dt);
+    // Obnovuje sa len toľko, na koľko je energia.
+    const paid = Math.min(f.energy, SHIELD_DRAW * dt);
+    f.shield = Math.min(ship.shield, f.shield + (ship.shieldRegen * paid) / SHIELD_DRAW);
+    f.energy -= paid;
   }
   if (has(f, 'nanites')) heal(f, ship.hull * PERK.nanites * dt);
   if (ready(f, 'recharge', PERK.recharge) && f.time > 1) f.bombs = Math.min(5, f.bombs + 1);
@@ -373,6 +376,8 @@ function bomb(f: Flight) {
   f.events.push({ type: 'bomb' });
   const power = gunPower(f, 'front') * 7 * (has(f, 'bigBomb') ? 1 + PERK.bigBomb : 1);
   for (const e of [...f.enemies]) if (inside(e.x, e.y, 2)) wound(f, e, power, false);
+  // Aj strely, ktoré práve vypustili zničené míny.
+  f.bullets = [];
 }
 
 /** Poškodenie zbrane za sekundu so všetkými stálymi bonusmi. */
@@ -385,10 +390,16 @@ function gunPower(f: Flight, slot: Slot): number {
   return gun.dps * itemScale(item) * (1 + stats.damage + source);
 }
 
+/** Tieto bez cieľa nestrieľajú, tak nemajú míňať energiu. */
+const SEEKING = new Set<BaseId>(['arc', 'turret', 'guard']);
+
 function fire(f: Flight, dt: number) {
   f.firing += dt;
   const heated = has(f, 'heated') && f.firing > PERK.heatedAfter ? PERK.heated : 0;
   const rate = 1 + f.ship.stats.rate + heated;
+  const main = f.ship.gear.front;
+  const mainGun = main && spec(main.base).gun;
+  const reserve = mainGun ? mainGun.draw * mainGun.every * drawScale(main) : 0;
   for (const slot of ['front', 'rear', 'left', 'right'] as const) {
     const item = f.ship.gear[slot];
     const gun = item && spec(item.base).gun;
@@ -396,7 +407,12 @@ function fire(f: Flight, dt: number) {
     f.cooldowns[slot] = (f.cooldowns[slot] ?? 0) - dt * rate;
     const cost = gun.draw * gun.every * drawScale(item);
     if (f.cooldowns[slot]! > 0) continue;
-    if (f.energy < cost) {
+    if (SEEKING.has(item.base) && !closest(f, f.x, f.y, 40)) {
+      f.cooldowns[slot] = 0;
+      continue;
+    }
+    // Predná zbraň má prednosť, inak by jej lacné moduly energiu vždy vybrali.
+    if (f.energy < cost + (slot === 'front' ? 0 : reserve)) {
       f.cooldowns[slot] = 0;
       continue;
     }
@@ -484,7 +500,10 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       break;
     }
     case 'lance':
-      shoot(f, source, x, y + 1.5, 0, 48, damage, { kind: 'lance', pierce: 99 });
+      shoot(f, source, x, y + 1.5, 0, 48, damage * (pierce ? PERK.piercingLance : 1), {
+        kind: 'lance',
+        pierce: 99,
+      });
       break;
     case 'plasma':
       shoot(f, source, x, y + 1, 0, 19, damage, {
@@ -494,7 +513,7 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       });
       break;
     case 'arc':
-      zap(f, x, y, damage, 2 + more, 14);
+      zap(f, x, y, damage, 2 + more + pierce, 14);
       break;
     case 'flank':
       for (const side of [-1, 1])
@@ -559,11 +578,13 @@ function closest(
   y: number,
   range: number,
   skip: number[] = [],
+  bossOnly = false,
 ): Enemy | null {
   let best: Enemy | null = null;
   let distance = range * range;
   for (const e of f.enemies) {
     if (e.dead || e.guarded || skip.includes(e.id) || !inside(e.x, e.y, 0.5)) continue;
+    if (bossOnly && !e.parent && !ENEMIES[e.kind].phases) continue;
     const d = (e.x - x) ** 2 + (e.y - y) ** 2;
     if (d < distance) {
       best = e;
@@ -580,7 +601,10 @@ function zap(f: Flight, x: number, y: number, damage: number, targets: number, r
   let from = { x, y };
   let power = damage;
   for (let i = 0; i < targets; i++) {
-    const goal = closest(f, from.x, from.y, i ? 7 : range, hit);
+    // Prvý úder patrí bossovi, inak by ho stíhačky, ktoré vypúšťa, donekonečna kryli.
+    const goal =
+      (i ? null : closest(f, x, y, range + 4, [], true)) ??
+      closest(f, from.x, from.y, i ? 7 : range, hit);
     if (!goal) break;
     hit.push(goal.id);
     points.push([goal.x, goal.y]);
@@ -593,6 +617,7 @@ function zap(f: Flight, x: number, y: number, damage: number, targets: number, r
 
 /** Zásah zbraňou: tu sa pripočíta všetko, čo závisí od okamihu a cieľa. */
 function damageEnemy(f: Flight, e: Enemy, base: number, source: Source) {
+  if (e.guarded) return;
   const { stats } = f.ship;
   let more = 0;
   if (has(f, 'opener') && e.hp >= e.max) more += PERK.opener;
@@ -982,11 +1007,17 @@ function moveBullets(f: Flight, dt: number) {
     // Zásahová plocha lode je menšia než loď, aby sa dalo prešmyknúť.
     if (near(b.x, b.y, f.x, f.y, b.radius + 0.42)) {
       b.dead = true;
-      if (has(f, 'dodge') && next(f.rng) < PERK.dodge) continue;
-      if (has(f, 'mirror') && f.shield > 0 && next(f.rng) < PERK.mirror)
+      if (has(f, 'mirror') && f.shield > 0 && next(f.rng) < PERK.mirror) {
         shoot(f, 'module', b.x, b.y, 0, 26, gunPower(f, 'front') * 0.25, { kind: 'mirror' });
-      hurt(f, b.damage * (has(f, 'plating') ? 1 - PERK.plating : 1), true);
-    } else if (has(f, 'graze') && !b.grazed && near(b.x, b.y, f.x, f.y, 1.7)) {
+        continue;
+      }
+      hurt(f, b.damage, true);
+    } else if (
+      has(f, 'graze') &&
+      !b.grazed &&
+      near(b.x, b.y, f.x, f.y, 1.7) &&
+      (b.x - f.x) * b.vx + (b.y - f.y) * b.vy > 0
+    ) {
       b.grazed = true;
       f.energy = Math.min(f.ship.energy, f.energy + PERK.graze);
     }
@@ -1108,10 +1139,11 @@ function collect(f: Flight, p: Pickup) {
 /** Poškodenie lode: najprv štít, zvyšok trup. */
 function hurt(f: Flight, amount: number, shot: boolean) {
   if (f.safe > 0 || f.state !== 'flying') return;
+  if (shot && has(f, 'dodge') && next(f.rng) < PERK.dodge) return;
   const { ship } = f;
   let armor = ship.stats.armor;
   if (has(f, 'bulkhead') && f.hull < ship.hull * PERK.bulkheadBelow) armor += PERK.bulkhead;
-  let left = amount * (1 - armor);
+  let left = amount * (1 - armor) * (shot && has(f, 'plating') ? 1 - PERK.plating : 1);
   const before = f.shield;
   const absorbed = Math.min(f.shield, left);
   f.shield -= absorbed;

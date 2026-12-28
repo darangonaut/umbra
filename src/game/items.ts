@@ -67,6 +67,12 @@ export const growth = (level: number) => 1.045 ** (level - 1);
 export const itemScale = (item: Item) =>
   growth(item.level) * (1 + item.rarity * 0.055) * (1 + item.power * 0.12);
 
+/** Odber zbraní aj prúd generátora rastú s úrovňou rovnako, takže starý generátor časom nestačí. */
+const powerGrowth = (level: number) => 1 + (level - 1) * 0.005;
+export const drawScale = (item: Item) => powerGrowth(item.level) * (1 + item.power * 0.06);
+export const flowScale = (item: Item) =>
+  powerGrowth(item.level) * (1 + item.power * 0.07 + item.rarity * 0.04);
+
 const AFFIXES: Record<Kind, Stat[]> = {
   front: ['damage', 'rate', 'crit', 'critDamage', 'front', 'boss'],
   rear: ['damage', 'rate', 'crit', 'critDamage', 'rear', 'boss'],
@@ -147,5 +153,6 @@ export const upgradePrice = (item: Item) =>
 /** Hrubá sila na porovnanie dvoch kusov rovnakého druhu; vlastnosti rátajú ako percentá. */
 export function rating(item: Item): number {
   const extras = item.affixes.reduce((sum, a) => sum + a.value / TOP[a.stat], 0) * 0.07;
-  return Math.round(100 * itemScale(item) * (1 + extras + (item.special ? 0.12 : 0)));
+  const scale = BASES[item.base].kind === 'generator' ? flowScale(item) : itemScale(item);
+  return Math.round(100 * scale * (1 + extras + (item.special ? 0.12 : 0)));
 }

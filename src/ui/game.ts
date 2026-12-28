@@ -17,6 +17,8 @@ export interface Result {
   loot: Item[];
   sold: Item[];
   levels: number;
+  /** Misia je splnená prvý raz. */
+  first: boolean;
   kills: number;
   total: number;
 }
@@ -129,6 +131,7 @@ export class Game {
     this.screen = 'flight';
     this.paused = false;
     this.pointer = null;
+    this.release();
     this.notices = [];
     this.rest = 0;
     this.changed();
@@ -137,7 +140,7 @@ export class Game {
   pause(on = !this.paused) {
     if (this.screen !== 'flight' || this.flight?.state !== 'flying') return;
     this.paused = on;
-    this.held.clear();
+    this.release();
     this.changed();
   }
   /** Predčasný návrat: čo pilot nazbieral, to mu ostáva. */
@@ -154,12 +157,39 @@ export class Game {
     this.bombing = on;
   }
 
+  /** Po strate okna alebo pred letom nesmie ostať nič stlačené. */
+  private release() {
+    this.held.clear();
+    this.bombing = false;
+  }
+
   private finish(flight: Flight) {
     const won = flight.state === 'won';
     const { difficulty, missionIndex: mission, xp, credits, loot, kills, total } = flight;
-    const { levels, sold } = settle(this.pilot, { won, difficulty, mission, xp, credits, loot });
+    const first = won && mission >= this.pilot.done[difficulty]!;
+    const { levels, sold } = settle(this.pilot, {
+      won,
+      difficulty,
+      mission,
+      xp,
+      credits,
+      loot,
+      kills,
+    });
     savePilot(this.pilot);
-    this.result = { won, difficulty, mission, xp, credits, loot, sold, levels, kills, total };
+    this.result = {
+      won,
+      difficulty,
+      mission,
+      xp,
+      credits,
+      loot,
+      sold,
+      levels,
+      first,
+      kills,
+      total,
+    };
     this.flight = null;
     this.paused = false;
     this.world.clear();
@@ -232,8 +262,9 @@ export class Game {
   private listen() {
     window.addEventListener('keydown', (e) => {
       if (this.screen !== 'flight') return;
-      if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
-      else if (e.code in KEYS || e.code === 'Space') {
+      if (e.code === 'Escape' || e.code === 'KeyP') {
+        if (!e.repeat) this.pause();
+      } else if (e.code in KEYS || e.code === 'Space') {
         if (!this.paused) {
           this.held.add(e.code);
           e.preventDefault();
@@ -241,21 +272,20 @@ export class Game {
       }
     });
     window.addEventListener('keyup', (e) => this.held.delete(e.code));
-    window.addEventListener('blur', () => this.pause(true));
+    window.addEventListener('blur', () => {
+      this.release();
+      this.pause(true);
+    });
+    // Zatvorená karta: čo pilot nazbieral, to sa ešte stihne uložiť.
+    window.addEventListener('pagehide', () => this.leave());
     const move = (e: PointerEvent) => {
       if (this.screen !== 'flight' || (e.target as HTMLElement).closest('button')) return;
       this.pointer = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
+      // Druhé stlačené tlačidlo hlási prehliadač len ako pohyb, preto sa číta tu.
+      if (e.pointerType === 'mouse') this.bombing = (e.buttons & 2) !== 0;
     };
     window.addEventListener('pointermove', move);
-    window.addEventListener('pointerdown', (e) => {
-      move(e);
-      if (
-        this.screen === 'flight' &&
-        e.button === 2 &&
-        !(e.target as HTMLElement).closest('button')
-      )
-        this.bombing = true;
-    });
+    window.addEventListener('pointerdown', move);
     for (const type of ['pointerup', 'pointercancel'])
       window.addEventListener(type, () => (this.bombing = false));
     window.addEventListener('contextmenu', (e) => {

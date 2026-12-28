@@ -1,6 +1,6 @@
-import { MISSIONS } from '@/game/campaign';
+import { DIFFICULTIES, MISSIONS } from '@/game/campaign';
 import { pointsAt } from '@/game/masteries';
-import { frontier, reward } from '@/game/pilot';
+import { reward } from '@/game/pilot';
 import type { Game } from './game';
 import { Tile } from './Item';
 import { DIFFICULTY, MISSION, count, itemName, short } from './texts';
@@ -8,8 +8,11 @@ import { DIFFICULTY, MISSION, count, itemName, short } from './texts';
 export function ResultScreen({ game }: { game: Game }) {
   const r = game.result!;
   const { pilot } = game;
-  const finale = r.won && r.mission === MISSIONS.length - 1;
-  const next = frontier(pilot);
+  const finale = r.first && r.mission === MISSIONS.length - 1;
+  const last = r.mission === MISSIONS.length - 1;
+  const next = last
+    ? { difficulty: r.difficulty + 1, mission: 0 }
+    : { difficulty: r.difficulty, mission: r.mission + 1 };
   const free = pointsAt(pilot.level) - pilot.masteries.length;
   return (
     <div className="cover">
@@ -75,15 +78,15 @@ export function ResultScreen({ game }: { game: Game }) {
           <button className="main" autoFocus onClick={() => game.go('hangar')}>
             Do hangára
           </button>
-          <button
-            onClick={() =>
-              r.won
-                ? game.launch(next.difficulty, next.mission)
-                : game.launch(r.difficulty, r.mission)
-            }
-          >
-            {r.won ? 'Rovno ďalšia misia' : 'Skúsiť znova'}
-          </button>
+          {r.won ? (
+            next.difficulty < DIFFICULTIES && (
+              <button onClick={() => game.launch(next.difficulty, next.mission)}>
+                Rovno ďalšia misia
+              </button>
+            )
+          ) : (
+            <button onClick={() => game.launch(r.difficulty, r.mission)}>Skúsiť znova</button>
+          )}
         </div>
       </div>
     </div>

@@ -64,6 +64,7 @@ export const PERK = {
   finisher: 0.3,
   finisherBelow: 0.3,
   piercingEvery: 4,
+  piercingLance: 1.5,
   heatedAfter: 3,
   heated: 0.2,
   streak: 0.02,

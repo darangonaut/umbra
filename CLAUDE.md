@@ -9,7 +9,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   `masteries.ts`. Čísla schopností sú v `PERK` (`stats.ts`), texty si ich odtiaľ berú, neprepisuj ich ručne.
 - Úroveň nepriateľov (`threat`) ide od 1 po 99 cez 9 misií × 4 obťažnosti. Odmeny aj potrebné skúsenosti rastú rovnako
   rýchlo (`xpGrowth`), preto sa úroveň 100 dosiahne približne na konci poslednej obťažnosti. Po zmene čísel spusti
-  `npm run balance` (štyria boti rôznej šikovnosti); nikto sa nesmie zaseknúť a nešikovný má občas prehrať.
+  `npm run balance` (rýchlejšie po jednom naraz cez `BOT=novice`; štyria boti rôznej šikovnosti); nikto sa nesmie zaseknúť a nešikovný má občas prehrať.
 - Schopnosti: 21 bodov, najviac dve vetvy, jedna z posledného radu, rozdelenie znova je zadarmo.
 - Po prehre ostávajú skúsenosti, kredity aj nálezy. Legendárne kusy sa nedajú kúpiť.
 - `src/world/` len kreslí stav. Modely sú z tvarov v kóde (`models.ts`, `Kit`), žiadne súbory s grafikou.
@@ -17,4 +17,5 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Texty sú v `src/ui/texts.ts` a v komponentoch, zatiaľ len po slovensky.
 - Zmena tvaru `Pilot`: zvýš `version` a doplň prevod v `save.ts`, inak hráč príde o postup.
 - Overenie: `npm run typecheck && npm run lint && npm test`; pri zmene vzhľadu spusti `npm run build && npm run preview -- --port 4191`,
-  potom `node tests/e2e/shots.mjs` a pozri `test-results/`.
+  potom `node tests/e2e/controls.mjs` (ovládanie, uloženie) a `node tests/e2e/shots.mjs` a pozri `test-results/`.
+- Bot, ktorý „prehráva“, mohol len vyčerpať 400 s limit: over `state`, kým zmeníš obťažnosť.

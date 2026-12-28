@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { MISSIONS, threat } from '@/game/campaign';
-import { BASE_IDS, LEGENDARY, SLOTS, kindOf, makeItem, price, sellPrice, spec } from '@/game/items';
+import {
+  BASE_IDS,
+  LEGENDARY,
+  SLOTS,
+  kindOf,
+  makeItem,
+  price,
+  rating,
+  sellPrice,
+  spec,
+} from '@/game/items';
 import { MASTERIES, masteryProblem, pointsAt } from '@/game/masteries';
 import {
   BAG,
@@ -119,7 +129,7 @@ describe('výbava a obchod', () => {
       expect(BASE[base]).toBeDefined();
     }
   });
-  it('plný sklad nálezy predá, nestratí', () => {
+  it('plný sklad predá najslabší kus, nie nový legendárny', () => {
     const pilot = newPilot(1);
     pilot.bag = Array.from({ length: BAG }, (_, i) => ({
       ...makeItem({ seed: i }, 1, 0),
@@ -132,17 +142,41 @@ describe('výbava a obchod', () => {
       mission: 0,
       xp: 0,
       credits: 0,
-      loot: [makeItem({ seed: 1 }, 5, 1)],
+      kills: 0,
+      loot: [makeItem({ seed: 1 }, 5, 4)],
     });
-    expect(sold).toHaveLength(1);
-    expect(pilot.credits).toBeGreaterThan(credits);
+    expect(sold.map((one) => one.rarity)).toEqual([0]);
+    expect(pilot.bag.some((one) => one.rarity === 4)).toBe(true);
     expect(pilot.bag).toHaveLength(BAG);
+    expect(pilot.credits).toBeGreaterThan(credits);
+  });
+  it('silnejší generátor podľa rozhrania dáva naozaj viac prúdu', () => {
+    const rng = { seed: 3 };
+    const pilot = newPilot(1);
+    const reactors = Array.from({ length: 40 }, (_, i) => ({
+      ...makeItem(rng, 1 + i * 2, (i % 4) as 0, 'reactor'),
+      power: i % 6,
+      affixes: [],
+    }));
+    const flow = (generator: (typeof reactors)[0]) =>
+      loadout({ ...pilot, gear: { generator } }).energyRegen;
+    const byRating = [...reactors].sort((a, b) => rating(a) - rating(b)).map(flow);
+    byRating.slice(1).forEach((value, i) => expect(value).toBeGreaterThan(byRating[i]! * 0.99));
+  });
+  it('prázdny odlet tovar nevymení, výhra áno', () => {
+    const pilot = newPilot(1);
+    const { stock } = pilot;
+    const report = { difficulty: 0, mission: 0, xp: 0, credits: 0, loot: [], kills: 0 };
+    settle(pilot, { ...report, won: false });
+    expect(pilot.stock).toBe(stock);
+    settle(pilot, { ...report, won: true });
+    expect(pilot.stock).not.toBe(stock);
   });
 });
 
 describe('kampaň', () => {
   const win = (pilot: ReturnType<typeof newPilot>, difficulty: number, mission: number) =>
-    settle(pilot, { won: true, difficulty, mission, xp: 0, credits: 0, loot: [] });
+    settle(pilot, { won: true, difficulty, mission, xp: 0, credits: 0, loot: [], kills: 0 });
   it('misie sa otvárajú po poradí, obťažnosť po celej kampani', () => {
     const pilot = newPilot(1);
     expect(missionOpen(pilot, 0, 0)).toBe(true);
@@ -163,7 +197,15 @@ describe('kampaň', () => {
   });
   it('prehra nechá skúsenosti a kredity, misiu nesplní', () => {
     const pilot = newPilot(1);
-    settle(pilot, { won: false, difficulty: 0, mission: 0, xp: 10, credits: 50, loot: [] });
+    settle(pilot, {
+      won: false,
+      difficulty: 0,
+      mission: 0,
+      xp: 10,
+      credits: 50,
+      loot: [],
+      kills: 0,
+    });
     expect(pilot).toMatchObject({ xp: 10, credits: 200, done: [0, 0, 0, 0] });
   });
   it('nepriatelia siahajú od úrovne 1 po 99 a každá misia má text', () => {
