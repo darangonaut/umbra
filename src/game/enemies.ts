@@ -14,7 +14,23 @@ export type PathId =
 
 /** Vzory streľby. */
 export type Fire =
-  'aimed' | 'fan' | 'ring' | 'spiral' | 'drop' | 'beam' | 'brood' | 'rain' | 'cross' | 'burst';
+  | 'aimed'
+  | 'fan'
+  | 'ring'
+  | 'spiral'
+  | 'beam'
+  | 'brood'
+  | 'rain'
+  | 'cross'
+  | 'burst'
+  /** Granáty tam, kde je hráč. */
+  | 'lob'
+  /** Bomba kolmo pod stroj. */
+  | 'drop'
+  /** Rakety, ktoré sa stáčajú za hráčom a dajú sa zostreliť. */
+  | 'homing'
+  /** Veľká strela, ktorá sa po chvíli rozpadne do kruhu. */
+  | 'split';
 export interface Attack {
   fire: Fire;
   every: number;
@@ -32,7 +48,7 @@ export interface EnemySpec {
   speed: number;
   /** Násobok poškodenia pri náraze. */
   ram: number;
-  attack?: Attack;
+  attacks?: Attack[];
   /** Boss strieda útoky; s každou fázou pribudne ďalší. */
   phases?: Attack[][];
   /** Čo pribudne na vyšších obťažnostiach: na Ťažkej v prvej fáze, v Pekle aj v druhej, v Priepasti aj v tretej. */
@@ -49,7 +65,7 @@ const SPEC = {
     credits: 12,
     speed: 7,
     ram: 1.4,
-    attack: { fire: 'aimed', every: 1.7, speed: 9 },
+    attacks: [{ fire: 'aimed', every: 1.7, speed: 9 }],
   },
   wasp: { hp: 24, radius: 0.9, xp: 7, credits: 9, speed: 11, ram: 1.6 },
   gunship: {
@@ -59,7 +75,10 @@ const SPEC = {
     credits: 40,
     speed: 5,
     ram: 2,
-    attack: { fire: 'fan', every: 1.9, count: 5, speed: 8 },
+    attacks: [
+      { fire: 'fan', every: 2.6, count: 5, speed: 8 },
+      { fire: 'homing', every: 4, count: 2, speed: 8.5 },
+    ],
   },
   tower: {
     hp: 75,
@@ -68,7 +87,7 @@ const SPEC = {
     credits: 20,
     speed: 4.5,
     ram: 1.6,
-    attack: { fire: 'aimed', every: 1.9, speed: 8 },
+    attacks: [{ fire: 'lob', every: 2.6, speed: 9 }],
   },
   mine: { hp: 34, radius: 1, xp: 5, credits: 8, speed: 3.6, ram: 2 },
   rock: { hp: 80, radius: 1.5, xp: 5, credits: 6, speed: 5.5, ram: 2 },
@@ -79,7 +98,7 @@ const SPEC = {
     credits: 24,
     speed: 6,
     ram: 1.4,
-    attack: { fire: 'beam', every: 3.6 },
+    attacks: [{ fire: 'beam', every: 3.6 }],
   },
   bomber: {
     hp: 120,
@@ -88,7 +107,7 @@ const SPEC = {
     credits: 28,
     speed: 5,
     ram: 2,
-    attack: { fire: 'drop', every: 1.1, speed: 5 },
+    attacks: [{ fire: 'drop', every: 1.5, speed: 9 }],
   },
   /** Nákladná loď: nestrieľa, vezie kredity a po chvíli ujde. */
   hauler: { hp: 210, radius: 1.9, xp: 16, credits: 110, speed: 6.5, ram: 2 },
@@ -99,7 +118,7 @@ const SPEC = {
     credits: 44,
     speed: 5,
     ram: 2,
-    attack: { fire: 'spiral', every: 0.22, count: 2, speed: 6.5 },
+    attacks: [{ fire: 'spiral', every: 0.22, count: 2, speed: 6.5 }],
   },
   carrier: {
     hp: 280,
@@ -108,7 +127,7 @@ const SPEC = {
     credits: 60,
     speed: 4,
     ram: 2.4,
-    attack: { fire: 'brood', every: 2.6 },
+    attacks: [{ fire: 'brood', every: 2.6 }],
   },
   warden: {
     hp: 260,
@@ -117,7 +136,7 @@ const SPEC = {
     credits: 52,
     speed: 5,
     ram: 2,
-    attack: { fire: 'ring', every: 2.4, count: 14, speed: 6 },
+    attacks: [{ fire: 'split', every: 2.4, count: 12, speed: 7 }],
   },
   cannon: {
     hp: 180,
@@ -126,7 +145,7 @@ const SPEC = {
     credits: 60,
     speed: 0,
     ram: 2,
-    attack: { fire: 'aimed', every: 1.5, speed: 9 },
+    attacks: [{ fire: 'aimed', every: 1.5, speed: 9 }],
   },
   furnace: {
     hp: 205,
@@ -135,7 +154,7 @@ const SPEC = {
     credits: 70,
     speed: 0,
     ram: 2,
-    attack: { fire: 'drop', every: 1.3, speed: 6 },
+    attacks: [{ fire: 'lob', every: 2.4, speed: 9 }],
   },
   pylon: {
     hp: 205,
@@ -144,7 +163,7 @@ const SPEC = {
     credits: 80,
     speed: 0,
     ram: 2,
-    attack: { fire: 'fan', every: 2.6, count: 3, speed: 7 },
+    attacks: [{ fire: 'fan', every: 2.6, count: 3, speed: 7 }],
   },
   icebreaker: {
     hp: 1500,
@@ -163,7 +182,10 @@ const SPEC = {
       { fire: 'beam', every: 3 },
     ],
     phases: [
-      [{ fire: 'fan', every: 1.5, count: 7, speed: 7.5 }],
+      [
+        { fire: 'fan', every: 1.8, count: 7, speed: 7.5 },
+        { fire: 'lob', every: 3.4, count: 2, speed: 9 },
+      ],
       [
         { fire: 'ring', every: 1.7, count: 18, speed: 6.5 },
         { fire: 'beam', every: 3.2 },
@@ -194,12 +216,12 @@ const SPEC = {
       [{ fire: 'rain', every: 0.28, speed: 6 }],
       [
         { fire: 'cross', every: 0.2, count: 4, speed: 6.5 },
-        { fire: 'burst', every: 2, count: 6, speed: 10 },
+        { fire: 'lob', every: 2.6, count: 3, speed: 9 },
       ],
       [
         { fire: 'rain', every: 0.2, speed: 7.5 },
         { fire: 'beam', every: 2.4 },
-        { fire: 'ring', every: 2.2, count: 16, speed: 6 },
+        { fire: 'split', every: 2.8, count: 12, speed: 7 },
       ],
     ],
   },
@@ -228,7 +250,7 @@ const SPEC = {
       ],
       [
         { fire: 'spiral', every: 0.13, count: 4, speed: 6.5 },
-        { fire: 'beam', every: 2.6 },
+        { fire: 'homing', every: 3.6, count: 2, speed: 8.5 },
       ],
       [
         { fire: 'cross', every: 0.16, count: 5, speed: 7 },

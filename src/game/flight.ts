@@ -61,7 +61,18 @@ export interface Shot {
   hit: number[];
   dead: boolean;
 }
+/**
+ * Druhy nepriateľských striel; každý má vlastný tvar.
+ * `shell` vybuchne v cieli, `seed` sa rozpadne na guľky, `missile` ide za hráčom, ostatné letia rovno.
+ */
+export type BulletKind = 'ball' | 'needle' | 'blade' | 'lump' | 'shell' | 'seed' | 'missile';
 export interface Bullet {
+  kind: BulletKind;
+  age: number;
+  /** Vek, v ktorom vybuchne, rozpadne sa alebo dohorí. */
+  fuse: number;
+  /** Na koľko guliek sa rozpadne. */
+  split: number;
   x: number;
   y: number;
   vx: number;
@@ -71,6 +82,13 @@ export interface Bullet {
   grazed: boolean;
   dead: boolean;
 }
+/** Dosah výbuchu granátu; kruh na mieste dopadu svieti od výstrelu. */
+export const BLAST = 2.7;
+/** Kam granát dopadne. */
+export const landing = (b: Bullet) => ({
+  x: b.x + b.vx * (b.fuse - b.age),
+  y: b.y + b.vy * (b.fuse - b.age),
+});
 /** Zvislý lúč: najprv varuje, potom páli. */
 export interface Beam {
   x: number;
@@ -155,6 +173,8 @@ export type FlightEvent =
   | { type: 'saved' }
   | { type: 'beam' }
   | { type: 'vent'; x: number; y: number }
+  | { type: 'blast'; x: number; y: number }
+  | { type: 'split'; x: number; y: number }
   | { type: 'end'; won: boolean };
 
 interface Spawn {
@@ -876,7 +896,7 @@ function spawn(f: Flight) {
 }
 
 function attacksOf(info: EnemySpec, phase: number, difficulty: number): Attack[] {
-  if (!info.phases) return info.attack ? [info.attack] : [];
+  if (!info.phases) return info.attacks ?? [];
   const more = difficulty > phase ? info.harder?.[phase] : undefined;
   return more ? [...info.phases[phase]!, more] : info.phases[phase]!;
 }
@@ -1006,17 +1026,44 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
 
 const bulletPower = (f: Flight) => 12 * enemyDamage(f.threat);
 
-function spit(f: Flight, x: number, y: number, angle: number, speed: number, radius = 0.32) {
+function spit(
+  f: Flight,
+  x: number,
+  y: number,
+  angle: number,
+  speed: number,
+  extra: Partial<Bullet> = {},
+) {
   const v = speed * (1 + f.difficulty * 0.08) * (has(f, 'calm') ? 1 - PERK.calm : 1);
   f.bullets.push({
+    kind: 'ball',
+    age: 0,
+    fuse: Infinity,
+    split: 0,
     x,
     y,
-    radius,
+    radius: 0.32,
     vx: Math.sin(angle) * v,
     vy: Math.cos(angle) * v,
-    damage: bulletPower(f) * (radius > 0.4 ? 1.6 : 1),
+    damage: bulletPower(f),
     grazed: false,
     dead: false,
+    ...extra,
+  });
+}
+/** Granát letí aspoň `LOB` sekúnd, aby sa z kruhu dalo ujsť aj zblízka. */
+const LOB = 1.25;
+function lob(f: Flight, x: number, y: number, tx: number, ty: number, speed: number) {
+  const gx = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, tx));
+  const gy = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, ty));
+  const fuse = Math.max(LOB, Math.hypot(gx - x, gy - y) / speed);
+  spit(f, x, y, 0, 0, {
+    kind: 'shell',
+    radius: 0.5,
+    fuse,
+    vx: (gx - x) / fuse,
+    vy: (gy - y) / fuse,
+    damage: bulletPower(f) * 1.8,
   });
 }
 function ring(f: Flight, x: number, y: number, count: number, speed: number, turn: number) {
@@ -1029,14 +1076,17 @@ function strike(f: Flight, e: Enemy, attack: Attack) {
   const y = e.y - e.radius * 0.6;
   switch (attack.fire) {
     case 'aimed':
-      spit(f, e.x, y, aim, speed);
+      spit(f, e.x, y, aim, speed, { kind: 'needle', radius: 0.28 });
       break;
     case 'fan':
       for (let i = 0; i < count; i++) spit(f, e.x, y, aim + (i - (count - 1) / 2) * 0.22, speed);
       break;
     case 'burst':
       for (let i = 0; i < count; i++)
-        spit(f, e.x, y, aim + (i % 2 ? 0.05 : -0.05), speed - i * 0.9);
+        spit(f, e.x, y, aim + (i % 2 ? 0.05 : -0.05), speed - i * 0.9, {
+          kind: 'needle',
+          radius: 0.28,
+        });
       break;
     case 'ring':
       ring(f, e.x, e.y, count, speed, next(f.rng));
@@ -1047,13 +1097,41 @@ function strike(f: Flight, e: Enemy, attack: Attack) {
       break;
     case 'cross':
       e.spin -= 0.17;
-      for (let i = 0; i < count; i++) spit(f, e.x, e.y, e.spin + (i / count) * Math.PI * 2, speed);
+      for (let i = 0; i < count; i++)
+        spit(f, e.x, e.y, e.spin + (i / count) * Math.PI * 2, speed, { kind: 'blade' });
       break;
     case 'drop':
-      spit(f, e.x, y, Math.PI, speed, 0.6);
+      lob(f, e.x, y, e.x, between(f.rng, -FIELD.y + 2, 3), speed);
+      break;
+    case 'lob':
+      // Prvý mieri na hráča, ďalšie mu zatvárajú cestu do strán.
+      for (let i = 0; i < count; i++)
+        lob(f, e.x, y, f.x + Math.ceil(i / 2) * (i % 2 ? -5.5 : 5.5), f.y, speed);
+      break;
+    case 'homing':
+      for (let i = 0; i < count; i++)
+        spit(f, e.x + (i - (count - 1) / 2) * 1.8, y, aim + (i - (count - 1) / 2) * 1.1, speed, {
+          kind: 'missile',
+          radius: 0.36,
+          fuse: 4.2,
+          damage: bulletPower(f) * 1.4,
+        });
+      break;
+    case 'split':
+      spit(f, e.x, y, aim, speed, {
+        kind: 'seed',
+        radius: 0.6,
+        fuse: 1.15,
+        split: count,
+        damage: bulletPower(f) * 1.6,
+      });
       break;
     case 'rain':
-      spit(f, between(f.rng, -FIELD.x, FIELD.x), FIELD.y - 0.5, Math.PI, speed, 0.45);
+      spit(f, between(f.rng, -FIELD.x, FIELD.x), FIELD.y - 0.5, Math.PI, speed, {
+        kind: 'lump',
+        radius: 0.45,
+        damage: bulletPower(f) * 1.6,
+      });
       break;
     case 'beam':
       f.beams.push({ x: e.x, y: e.y, age: 0, owner: e.id, hit: false });
@@ -1077,11 +1155,19 @@ function moveBullets(f: Flight, dt: number) {
     .filter((slot) => f.ship.gear[slot]?.base === 'guard')
     .map((slot) => modulePlace(f, slot, 'guard'));
   for (const b of f.bullets) {
-    b.x += (b.vx + f.wind * 0.5) * dt;
+    b.age += dt;
+    if (b.kind === 'missile' && f.state === 'flying')
+      turn(b, Math.atan2(f.x - b.x, f.y - b.y), 1.5 * dt);
+    // Granát vietor neodfúkne, musí dopadnúť do svojho kruhu.
+    b.x += (b.vx + (b.kind === 'shell' ? 0 : f.wind * 0.5)) * dt;
     b.y += b.vy * dt;
     if (!inside(b.x, b.y, 1.5)) b.dead = true;
     if (guards.some((g) => near(g.x, g.y, b.x, b.y, 0.9 + b.radius))) {
       b.dead = true;
+      continue;
+    }
+    if (b.age >= b.fuse) {
+      burn(f, b);
       continue;
     }
     if (f.state !== 'flying') continue;
@@ -1092,6 +1178,7 @@ function moveBullets(f: Flight, dt: number) {
         shoot(f, 'module', b.x, b.y, 0, 26, gunPower(f, 'front') * 0.25, { kind: 'mirror' });
         continue;
       }
+      if (b.kind === 'shell') f.events.push({ type: 'blast', x: b.x, y: b.y });
       hurt(f, b.damage, true);
     } else if (
       has(f, 'graze') &&
@@ -1103,6 +1190,18 @@ function moveBullets(f: Flight, dt: number) {
       f.energy = Math.min(f.ship.energy, f.energy + PERK.graze);
     }
   }
+}
+
+/** Strela dožila: granát vybuchne do okolia, semeno sa rozpadne, raketa len zhasne. */
+function burn(f: Flight, b: Bullet) {
+  b.dead = true;
+  if (b.kind === 'shell') {
+    f.events.push({ type: 'blast', x: b.x, y: b.y });
+    if (near(b.x, b.y, f.x, f.y, BLAST + 0.3)) hurt(f, b.damage, true);
+  } else if (b.kind === 'seed') {
+    f.events.push({ type: 'split', x: b.x, y: b.y });
+    ring(f, b.x, b.y, b.split, 6, next(f.rng));
+  } else f.events.push({ type: 'boom', x: b.x, y: b.y, size: 0.4, tone: 'enemy' });
 }
 
 function moveHazards(f: Flight, dt: number) {
@@ -1190,6 +1289,12 @@ function moveShots(f: Flight, dt: number) {
       s.dead = true;
       continue;
     }
+    for (const b of f.bullets) {
+      if (s.dead || b.dead || b.kind !== 'missile' || !near(s.x, s.y, b.x, b.y, 0.8)) continue;
+      burn(f, b);
+      if (s.pierce-- <= 0) s.dead = true;
+    }
+    if (s.dead) continue;
     const reach = s.kind === 'plasma' ? 0.7 : s.kind === 'lance' ? 0.45 : 0.25;
     for (const e of f.enemies) {
       if (e.dead || s.hit.includes(e.id) || !near(s.x, s.y, e.x, e.y, e.radius + reach)) continue;
@@ -1216,13 +1321,16 @@ function moveShots(f: Flight, dt: number) {
 function steer(f: Flight, s: Shot, dt: number) {
   const goal = closest(f, s.x, s.y, 30, s.hit);
   if (!goal) return;
-  const speed = Math.hypot(s.vx, s.vy);
-  const now = Math.atan2(s.vx, s.vy);
-  const want = Math.atan2(goal.x - s.x, goal.y - s.y);
+  turn(s, Math.atan2(goal.x - s.x, goal.y - s.y), 7 * dt);
+}
+/** Stočí let k uhlu `want`, najviac o `most`. */
+function turn(body: { vx: number; vy: number }, want: number, most: number) {
+  const speed = Math.hypot(body.vx, body.vy);
+  const now = Math.atan2(body.vx, body.vy);
   const diff = Math.atan2(Math.sin(want - now), Math.cos(want - now));
-  const angle = now + Math.max(-7 * dt, Math.min(7 * dt, diff));
-  s.vx = Math.sin(angle) * speed;
-  s.vy = Math.cos(angle) * speed;
+  const angle = now + Math.max(-most, Math.min(most, diff));
+  body.vx = Math.sin(angle) * speed;
+  body.vy = Math.cos(angle) * speed;
 }
 
 function movePickups(f: Flight, dt: number) {

@@ -1,7 +1,9 @@
 import { MISSIONS } from '@/game/campaign';
 import {
   BEAM,
+  BLAST,
   FIELD,
+  landing,
   newFlight,
   step,
   STEP,
@@ -72,6 +74,9 @@ function decide(f: Flight, skill: Skill): [number, number] {
       for (const b of f.bullets) {
         const d = Math.hypot(b.x + b.vx * ahead - x, b.y + b.vy * ahead - y);
         if (d < b.radius + 1.2) c += (12 * skill.dodge) / (0.3 + d);
+        if (b.kind !== 'shell' || b.fuse - b.age > ahead + 0.7) continue;
+        const goal = landing(b);
+        if (Math.hypot(goal.x - x, goal.y - y) < BLAST + 0.8) c += 16 * skill.dodge;
       }
       for (const e of f.enemies) {
         const d = Math.hypot(e.x - x, e.y - 6 * ahead - y);

@@ -1,7 +1,15 @@
 import { LOOKS } from '@/world/scenes';
 import { describe, expect, it } from 'vitest';
 import { MISSIONS } from '@/game/campaign';
-import { newFlight, step, type Bullet, type Flight, type Input } from '@/game/flight';
+import {
+  BLAST,
+  landing,
+  newFlight,
+  step,
+  type Bullet,
+  type Flight,
+  type Input,
+} from '@/game/flight';
 import { makeItem } from '@/game/items';
 import { loadout, newPilot } from '@/game/pilot';
 import type { Perk } from '@/game/stats';
@@ -17,6 +25,10 @@ const run = (f: Flight, seconds: number, input: Partial<Input> = {}) => {
   for (let i = 0; i < seconds * 60; i++) step(f, { ...idle, ...input });
 };
 const bulletAt = (f: Flight, damage: number): Bullet => ({
+  kind: 'ball',
+  age: 0,
+  fuse: Infinity,
+  split: 0,
   x: f.x,
   y: f.y,
   vx: 0,
@@ -60,6 +72,48 @@ describe('let', () => {
     f.bullets = [bulletAt(f, 1e6)];
     step(f, idle);
     expect(f.state).toBe('lost');
+  });
+  it('granát zraní aj toho, koho priamo netrafil, ale len v označenom kruhu', () => {
+    for (const [off, hit] of [
+      [BLAST - 0.3, true],
+      [BLAST + 1, false],
+    ] as const) {
+      const f = flight();
+      const shell: Bullet = { ...bulletAt(f, 5), kind: 'shell', x: f.x + off, y: 0, fuse: 1 };
+      shell.vy = f.y;
+      expect(landing(shell).x).toBeCloseTo(f.x + off);
+      expect(landing(shell).y).toBeCloseTo(f.y);
+      f.bullets = [shell];
+      run(f, 0.9);
+      expect(f.shield).toBe(f.ship.shield);
+      run(f, 0.2);
+      expect(f.bullets).toHaveLength(0);
+      expect(f.shield < f.ship.shield).toBe(hit);
+    }
+  });
+  it('veľká strela sa rozpadne do kruhu', () => {
+    const f = flight();
+    f.bullets = [{ ...bulletAt(f, 5), kind: 'seed', x: 9, y: 5, fuse: 0.5, split: 12 }];
+    run(f, 0.6);
+    expect(f.bullets.map((b) => b.kind)).toEqual(Array(12).fill('ball'));
+  });
+  it('raketa sa stáča za loďou a dá sa zostreliť', () => {
+    const f = flight();
+    const missile: Bullet = {
+      ...bulletAt(f, 5),
+      kind: 'missile',
+      y: f.y + 14,
+      vx: 6,
+      vy: -6,
+      fuse: 4,
+    };
+    f.bullets = [missile];
+    run(f, 0.8);
+    expect(missile.vx).toBeLessThan(3);
+    Object.assign(missile, { x: f.x, y: f.y + 8, vx: 0, vy: -4 });
+    run(f, 0.6, { fire: true });
+    expect(missile.dead).toBe(true);
+    expect(f.shield).toBe(f.ship.shield);
   });
   it('nova zmaže strely a držané tlačidlo minie len jednu', () => {
     const f = flight();

@@ -10,10 +10,13 @@ import {
   modulePlace,
   twinSide,
   type Flight,
+  type BulletKind,
   type FlightEvent,
   type Pickup,
   type ShotKind,
+  BLAST,
   GATE,
+  landing,
   VENT,
 } from '@/game/flight';
 import type { Item, Slot } from '@/game/items';
@@ -26,6 +29,7 @@ const SPARKS = 900;
 const SHARDS = 260;
 const DUST = 260;
 const SMOKE = 140;
+const BULLETS = 900;
 /** Ako dlho sa boss rozpadá, kým vybuchne celý. */
 const COLLAPSE = 0.95;
 const METAL = ['#5a2f38', '#6e4236', '#3a4050'];
@@ -43,6 +47,40 @@ const SHOT: Record<ShotKind, { color: string; size: [number, number, number] }> 
   mirror: { color: '#ffffff', size: [0.2, 0.2, 0.4] },
   spark: { color: '#9fd0ff', size: [0.15, 0.15, 0.35] },
 };
+
+/** Pohľad zhora, let smerom −z. Každý druh strely sa musí dať spoznať podľa obrysu, nielen podľa farby. */
+const BULLET: Record<BulletKind, { color: string; shape: () => THREE.BufferGeometry }> = {
+  ball: { color: '#ff1f4f', shape: () => new THREE.OctahedronGeometry(1, 1) },
+  needle: {
+    color: '#ff2a3c',
+    shape: () => new THREE.OctahedronGeometry(1, 0).scale(0.75, 0.75, 3.1),
+  },
+  blade: { color: '#ff4a1c', shape: () => star(4, 1.7, 0.5) },
+  lump: {
+    color: '#ff6a10',
+    // Kvapka s chvostom dozadu.
+    shape: () => new THREE.ConeGeometry(0.95, 3.4, 6).rotateX(Math.PI / 2).translate(0, 0, 0.9),
+  },
+  shell: { color: '#ff7a14', shape: () => new THREE.CylinderGeometry(1, 1, 0.9, 6) },
+  seed: { color: '#ff2f3a', shape: () => star(8, 1.45, 0.95) },
+  missile: {
+    color: '#ff3a26',
+    shape: () => new THREE.ConeGeometry(0.62, 3, 4).rotateX(-Math.PI / 2),
+  },
+};
+/** Plochá hviezda s hrúbkou, leží v rovine letu. */
+function star(points: number, outer: number, inner: number) {
+  const shape = new THREE.Shape(
+    Array.from({ length: points * 2 }, (_, i) => {
+      const r = i % 2 ? inner : outer;
+      const a = (i / points) * Math.PI;
+      return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r);
+    }),
+  );
+  return new THREE.ExtrudeGeometry(shape, { depth: 0.3, bevelEnabled: false }).rotateX(
+    -Math.PI / 2,
+  );
+}
 
 interface Spark {
   x: number;
@@ -96,11 +134,11 @@ export class World {
   private readonly fog = new THREE.Fog('#000', 55, 125);
   private readonly terrain = new Terrain();
   private look: Look = LOOKS['ice-1']!;
-  private readonly vents: { ring: THREE.Mesh; fill: THREE.Mesh }[] = [];
+  private readonly circles: { ring: THREE.Mesh; fill: THREE.Mesh }[] = [];
   private readonly gates: THREE.Mesh[][] = [];
   private readonly flashes: { light: THREE.PointLight; left: number }[] = [];
   private readonly shots: THREE.InstancedMesh;
-  private readonly bullets: THREE.InstancedMesh;
+  private readonly bullets: Record<BulletKind, THREE.InstancedMesh>;
   private readonly cores: THREE.InstancedMesh;
   private readonly sparks: THREE.InstancedMesh;
   private readonly shards: THREE.InstancedMesh;
@@ -186,12 +224,17 @@ export class World {
       return mesh;
     };
     this.shots = instanced(new THREE.OctahedronGeometry(1, 0), glowing(), 600);
-    this.bullets = instanced(
-      new THREE.OctahedronGeometry(1, 1),
+    this.bullets = Object.fromEntries(
+      Object.entries(BULLET).map(([kind, { shape }]) => [
+        kind,
+        instanced(shape(), new THREE.MeshBasicMaterial(), BULLETS),
+      ]),
+    ) as Record<BulletKind, THREE.InstancedMesh>;
+    this.cores = instanced(
+      new THREE.OctahedronGeometry(1, 0),
       new THREE.MeshBasicMaterial(),
-      900,
+      BULLETS,
     );
-    this.cores = instanced(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial(), 900);
     this.sparks = instanced(new THREE.TetrahedronGeometry(1, 0), glowing(), SPARKS);
     this.shards = instanced(
       new THREE.TetrahedronGeometry(1, 0),
@@ -383,9 +426,10 @@ export class World {
     this.wound = 0;
     for (const mesh of this.pickups.values()) discard(mesh);
     this.pickups.clear();
-    this.shots.count = this.bullets.count = this.cores.count = 0;
+    this.shots.count = this.cores.count = 0;
+    for (const mesh of Object.values(this.bullets)) mesh.count = 0;
     for (const beam of this.beams) for (const mesh of beam) mesh.visible = false;
-    for (const { ring, fill } of this.vents) ring.visible = fill.visible = false;
+    for (const { ring, fill } of this.circles) ring.visible = fill.visible = false;
     for (const bars of this.gates) for (const bar of bars) bar.visible = false;
   }
 
@@ -400,6 +444,7 @@ export class World {
     if (flight) {
       this.placeEnemies(flight, dt);
       this.placeShots(flight);
+      this.placeBullets(flight, dt);
       this.placePickups(flight);
       this.placeBeams(flight);
       this.placeHazards(flight);
@@ -610,29 +655,87 @@ export class World {
       }
     }
     this.flush(this.shots, n);
-    n = 0;
-    // Plný farebný obal a biely stred: strely musia byť čitateľné aj vo výbuchu.
-    for (const b of flight.bullets.slice(0, 900)) {
-      const pulse = b.radius * (1.25 + Math.sin(this.clock * 18 + b.x) * 0.08);
-      this.tint.set(b.radius > 0.4 ? '#ff6a10' : '#ff1f4f').multiplyScalar(1.25);
-      this.put(this.bullets, n, b.x, 0, -b.y, pulse, pulse, pulse, 0, this.tint);
-      this.tint.set('#ffe9d8');
+  }
+
+  /** Plný farebný obal a biely stred: strely musia byť čitateľné aj vo výbuchu. */
+  private placeBullets(flight: Flight, dt: number) {
+    const count = { ball: 0, needle: 0, blade: 0, lump: 0, shell: 0, seed: 0, missile: 0 };
+    let cores = 0;
+    for (const b of flight.bullets.slice(0, BULLETS)) {
+      const ahead = Math.atan2(-b.vx, b.vy);
+      const left = b.fuse - b.age;
+      let size = b.radius * (1.25 + Math.sin(this.clock * 18 + b.x) * 0.08);
+      let height = 0;
+      let turn = 0;
+      let glow = 1.25;
+      let core: [number, number, number] = [0.5, 0.5, 0.5];
+      switch (b.kind) {
+        case 'needle':
+          turn = ahead;
+          core = [0.35, 0.35, 1.7];
+          break;
+        case 'blade':
+          turn = this.clock * 11 + b.x;
+          break;
+        case 'lump':
+          turn = ahead;
+          break;
+        case 'shell': {
+          // Letí oblúkom: v strede dráhy je najvyššie a najväčší. Pred výbuchom bliká.
+          const arc = Math.sin((Math.PI * b.age) / b.fuse);
+          height = arc * 3;
+          size *= 1 + arc * 0.5;
+          turn = b.age * 5;
+          if (left < 0.5 && Math.sin(this.clock * 45) > 0) glow = 2.2;
+          break;
+        }
+        case 'seed':
+          // Napuchne tesne pred rozpadom.
+          size *= 1 + Math.max(0, 0.4 - left) * 1.2;
+          turn = this.clock * 3;
+          core = [0.6, 0.6, 0.6];
+          break;
+        case 'missile': {
+          turn = ahead;
+          core = [0.3, 0.3, 0.9];
+          const speed = Math.hypot(b.vx, b.vy);
+          const [tx, tz] = [b.x - (b.vx / speed) * 0.8, -b.y + (b.vy / speed) * 0.8];
+          if (Math.random() < dt * 40) this.burst(tx, tz, 1, '#ffb060', 0);
+          if (Math.random() < dt * 12) this.puff(tx, tz, 0.3, 0.3);
+          break;
+        }
+      }
+      this.tint.set(BULLET[b.kind].color).multiplyScalar(glow);
       this.put(
-        this.cores,
-        n,
+        this.bullets[b.kind],
+        count[b.kind]++,
         b.x,
-        pulse,
+        height,
         -b.y,
-        pulse * 0.5,
-        pulse * 0.5,
-        pulse * 0.5,
-        0,
+        size,
+        size,
+        size,
+        turn,
         this.tint,
       );
-      n++;
+      this.tint.set('#ffe9d8');
+      const [cx, cy, cz] = core;
+      this.put(
+        this.cores,
+        cores++,
+        b.x,
+        height + size * (b.kind === 'shell' ? 0.3 : 1),
+        -b.y,
+        size * cx,
+        size * cy,
+        size * cz,
+        turn,
+        this.tint,
+      );
     }
-    this.flush(this.bullets, n);
-    this.flush(this.cores, n);
+    for (const kind of Object.keys(count) as BulletKind[])
+      this.flush(this.bullets[kind], count[kind]);
+    this.flush(this.cores, cores);
   }
 
   private placePickups(flight: Flight) {
@@ -720,8 +823,17 @@ export class World {
   }
 
   private placeHazards(flight: Flight) {
-    flight.vents.forEach((vent, i) => {
-      let pair = this.vents[i];
+    // Výbuchy zo zeme aj granáty varujú rovnakým kruhom.
+    const circles = [
+      ...flight.vents
+        .filter((v) => !v.fired)
+        .map((v) => ({ x: v.x, y: v.y, radius: VENT.radius as number, warned: v.age / VENT.warn })),
+      ...flight.bullets
+        .filter((b) => b.kind === 'shell')
+        .map((b) => ({ ...landing(b), radius: BLAST, warned: b.age / b.fuse })),
+    ];
+    circles.forEach(({ x, y, radius, warned }, i) => {
+      let pair = this.circles[i];
       if (!pair) {
         const flat = (g: THREE.BufferGeometry) =>
           new THREE.Mesh(g.rotateX(-Math.PI / 2), glowing({ side: THREE.DoubleSide }));
@@ -729,23 +841,22 @@ export class World {
           ring: flat(new THREE.RingGeometry(0.93, 1, 10)),
           fill: flat(new THREE.CircleGeometry(1, 10)),
         };
-        this.vents.push(pair);
+        this.circles.push(pair);
         this.scene.add(pair.ring, pair.fill);
       }
       const { ring, fill } = pair;
-      const warned = Math.min(1, vent.age / VENT.warn);
-      ring.visible = fill.visible = !vent.fired;
-      for (const mesh of [ring, fill]) mesh.position.set(vent.x, -0.2, -vent.y);
-      ring.scale.setScalar(VENT.radius);
+      ring.visible = fill.visible = true;
+      for (const mesh of [ring, fill]) mesh.position.set(x, -0.2, -y);
+      ring.scale.setScalar(radius);
       // Výplň dorastie po okraj presne vo chvíli výbuchu.
-      fill.scale.setScalar(Math.max(0.01, VENT.radius * warned));
+      fill.scale.setScalar(Math.max(0.01, radius * Math.min(1, warned)));
       // Rovnaká reč ako nepriateľské strely: červená plocha a svetlý okraj.
       (ring.material as THREE.MeshBasicMaterial).color.set('#ffc4b8');
       (fill.material as THREE.MeshBasicMaterial).color
         .set('#ff2448')
         .multiplyScalar(0.2 + warned * 0.35);
     });
-    for (const { ring, fill } of this.vents.slice(flight.vents.length))
+    for (const { ring, fill } of this.circles.slice(circles.length))
       ring.visible = fill.visible = false;
 
     flight.gates.forEach((gate, i) => {
@@ -808,6 +919,16 @@ export class World {
           event.crit ? '#ffe27a' : '#9fe8ff',
           event.crit ? 0.6 : 0.3,
         );
+        break;
+      case 'blast':
+        // Oranžový kruh presne po okraj: sem výbuch dosiahol.
+        this.explode(event.x, -event.y, 2.1, false);
+        this.ripple(event.x, -event.y, BLAST, '#ff7a2c');
+        this.burst(event.x, -event.y, 26, '#ffe0b8', 1.6);
+        break;
+      case 'split':
+        this.burst(event.x, -event.y, 10, '#ff5a5a', 0.6);
+        this.flash(event.x, -event.y, '#ff3a4a', 120);
         break;
       case 'vent': {
         const color = this.look.liquid;

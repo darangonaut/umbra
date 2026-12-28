@@ -37,6 +37,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Na výšku (telefón) vidno len časť šírky poľa a kamera ide za loďou (`NARROW` vo `World.ts`).
 - Krajina vie, v ktorej časti misie loď je (`stage`): začiatok a koniec sa majú líšiť. Každá misia má aspoň dva veľké orientačné
   body (`sights` v `scenes.ts`), nesmú siahať do výšky letu (stráži `tests/unit/scenes.test.ts`). Na kopcoch ležia len nízke `rubble`.
+- Nepriateľské strely majú druhy (`BulletKind`) a každý vlastný obrys (`BULLET` vo `World.ts`), nie len farbu (želanie autora).
+  Výbuch do plochy vždy vopred ukáže kruh rovnakej veľkosti (`BLAST`, `landing`) a dá čas ujsť (`LOB`). Nový druh doplň aj botovi.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

@@ -116,7 +116,7 @@ function installTools() {
           `LET ${f.mission.id}, obťažnosť ${f.difficulty}, čas ${n(f.time)} s, stav ${f.state}${g.paused ? ', PAUZA' : ''}`,
           `loď ${n(f.x)},${n(f.y)} | trup ${Math.round(f.hull)}/${Math.round(f.ship.hull)} štít ${Math.round(f.shield)}/${Math.round(f.ship.shield)} energia ${Math.round(f.energy)}/${Math.round(f.ship.energy)} novy ${f.bombs} | úroveň ${f.level} kredity ${f.credits} | zničené ${f.kills}/${f.total}${f.wind ? ` | vietor ${n(f.wind)}` : ''}`,
           `nepriatelia (${f.enemies.length}): ${near(f.enemies, 10, (e) => `${e.kind} ${n(e.x)},${n(e.y)} ${Math.round((100 * e.hp) / e.max)}%${e.guarded ? ' chránený' : ''}`)}`,
-          `strely (${f.bullets.length}): ${near(f.bullets, 10, (b) => `${n(b.x)},${n(b.y)} smer ${n(b.vx)},${n(b.vy)}`)}`,
+          `strely (${f.bullets.length}): ${near(f.bullets, 10, (b) => `${b.kind} ${n(b.x)},${n(b.y)} smer ${n(b.vx)},${n(b.vy)}`)}`,
           `nálezy: ${near(f.pickups, 5, (p) => `${p.kind ?? 'vec'} ${n(p.x)},${n(p.y)}`)}`,
         );
         if (f.beams.length)
