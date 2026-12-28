@@ -1,5 +1,6 @@
+import { migrate } from '@/ui/save';
 import { describe, expect, it } from 'vitest';
-import { MISSIONS, threat } from '@/game/campaign';
+import { ALL, MISSIONS, SECRETS, hostOf, threat } from '@/game/campaign';
 import {
   BASE_IDS,
   LEGENDARY,
@@ -23,6 +24,7 @@ import {
   gainXp,
   learn,
   loadout,
+  missionDone,
   missionOpen,
   newPilot,
   sell,
@@ -145,6 +147,7 @@ describe('výbava a obchod', () => {
       credits: 0,
       kills: 0,
       total: 0,
+      found: null,
       loot: [makeItem({ seed: 1 }, 5, 4)],
     });
     expect(sold.map((one) => one.rarity)).toEqual([0]);
@@ -168,7 +171,16 @@ describe('výbava a obchod', () => {
   it('prázdny odlet tovar nevymení, výhra áno', () => {
     const pilot = newPilot(1);
     const { stock } = pilot;
-    const report = { difficulty: 0, mission: 0, xp: 0, credits: 0, loot: [], kills: 0, total: 0 };
+    const report = {
+      difficulty: 0,
+      mission: 0,
+      xp: 0,
+      credits: 0,
+      loot: [],
+      kills: 0,
+      total: 0,
+      found: null,
+    };
     settle(pilot, { ...report, won: false });
     expect(pilot.stock).toBe(stock);
     settle(pilot, { ...report, won: true });
@@ -192,7 +204,7 @@ describe('rady a odmeny', () => {
     const report = { won: true, difficulty: 0, mission: 0, xp: 0, credits: 0, loot: [], total: 50 };
     const gain = (kills: number) => {
       const before = pilot.credits;
-      settle(pilot, { ...report, kills });
+      settle(pilot, { ...report, kills, found: null });
       return pilot.credits - before;
     };
     const first = gain(0);
@@ -203,7 +215,7 @@ describe('rady a odmeny', () => {
 
 describe('kampaň', () => {
   it('každá obťažnosť pridá vlny v čase misie', () => {
-    for (const m of MISSIONS)
+    for (const m of ALL)
       for (const waves of m.harder) {
         expect(waves.length, m.id).toBeGreaterThan(1);
         const last = Math.max(...m.waves.map((w) => w.at));
@@ -220,6 +232,7 @@ describe('kampaň', () => {
       loot: [],
       kills: 0,
       total: 0,
+      found: null,
     });
   it('misie sa otvárajú po poradí, obťažnosť po celej kampani', () => {
     const pilot = newPilot(1);
@@ -231,6 +244,38 @@ describe('kampaň', () => {
     });
     expect(difficultyOpen(pilot, 1)).toBe(true);
     expect(frontier(pilot)).toEqual({ difficulty: 1, mission: 0 });
+  });
+  it('tajná misia sa otvorí po nájdení poklopu a splnení misie, v ktorej je, a kampaň neposunie', () => {
+    const pilot = newPilot(1);
+    const secret = MISSIONS.length;
+    const host = hostOf(secret);
+    for (let i = 0; i < host; i++) win(pilot, 0, i);
+    settle(pilot, {
+      won: false,
+      difficulty: 0,
+      mission: host,
+      xp: 0,
+      credits: 0,
+      loot: [],
+      kills: 0,
+      total: 0,
+      found: SECRETS[0]!.id,
+    });
+    expect(missionOpen(pilot, 0, secret)).toBe(false);
+    win(pilot, 0, host);
+    expect(missionOpen(pilot, 0, secret)).toBe(true);
+    expect(missionOpen(pilot, 0, secret + 1)).toBe(false);
+    win(pilot, 0, secret);
+    expect(missionDone(pilot, 0, secret)).toBe(true);
+    expect(missionDone(pilot, 1, secret)).toBe(false);
+    expect(pilot.done).toEqual([host + 1, 0, 0, 0]);
+  });
+  it('starší uložený postup sa prevedie a nič nestratí', () => {
+    const old = { ...newPilot(1), version: 1, level: 42, done: [9, 3, 0, 0], secrets: undefined };
+    const saved = JSON.parse(JSON.stringify(old));
+    expect(migrate(saved)).toEqual({ ...saved, version: 2, secrets: {} });
+    expect(migrate(null)).toBeNull();
+    expect(migrate({ version: 99 })).toBeNull();
   });
   it('zopakovanie staršej misie postup nevráti', () => {
     const pilot = newPilot(1);
@@ -250,12 +295,13 @@ describe('kampaň', () => {
       loot: [],
       kills: 0,
       total: 0,
+      found: null,
     });
     expect(pilot).toMatchObject({ xp: 10, credits: 200, done: [0, 0, 0, 0] });
   });
   it('nepriatelia siahajú od úrovne 1 po 99 a každá misia má text', () => {
     expect(threat(0, 0)).toBe(1);
     expect(threat(3, 8)).toBe(99);
-    for (const m of MISSIONS) expect(MISSION[m.id]).toBeDefined();
+    for (const m of ALL) expect(MISSION[m.id]).toBeDefined();
   });
 });

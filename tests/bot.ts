@@ -1,4 +1,4 @@
-import { MISSIONS } from '@/game/campaign';
+import { MISSIONS, SECRETS, hostOf } from '@/game/campaign';
 import {
   BEAM,
   BLAST,
@@ -57,7 +57,7 @@ const MOVES: [number, number][] = [
 /** Vyberie smer s najmenším očakávaným poškodením, inak ide pod cieľ. */
 function decide(f: Flight, skill: Skill): [number, number] {
   const goal = f.enemies
-    .filter((e) => !e.guarded && e.y > f.y)
+    .filter((e) => !e.guarded && e.y > f.y && f.mission.secret?.rule !== 'silent')
     .sort((a, b) => a.y - b.y || a.id - b.id)[0];
   const loot = f.pickups
     .filter((p) => p.y < 4)
@@ -150,6 +150,7 @@ export const report = (f: Flight): Report => ({
   loot: f.loot,
   kills: f.kills,
   total: f.total,
+  found: f.found,
 });
 
 /** Nákupy a montáž ako rozumný, nie dokonalý hráč. */
@@ -216,6 +217,8 @@ export function campaign(
   const log: Log[] = [];
   let tries = 0;
   let flights = 0;
+  /** Na koľký pokus vyšla tajná misia; 0, ak ani na piaty. Do postupu sa nepočíta. */
+  const secrets: string[] = [];
   while (flights < limit) {
     const { difficulty, mission } = frontier(pilot);
     if (pilot.done[difficulty]! >= MISSIONS.length) break;
@@ -237,7 +240,16 @@ export function campaign(
         kills: Math.round((100 * f.kills) / f.total),
       });
       tries = 0;
+      SECRETS.forEach((one, i) => {
+        const index = MISSIONS.length + i;
+        if (hostOf(index) !== mission) return;
+        manage(pilot, branches);
+        const at = [1, 2, 3, 4, 5].find(
+          (n) => fly(pilot, difficulty, index, seed * 100 + n, skill).state === 'won',
+        );
+        secrets.push(`${one.id}/${difficulty}:×${at ?? 0} ${Math.round(100 * lowest)}%`);
+      });
     }
   }
-  return { pilot, log, flights };
+  return { pilot, log, flights, secrets };
 }

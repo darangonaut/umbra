@@ -264,6 +264,17 @@ export class Sound {
         this.drop(effects, 170, 32, at, 0.35, 0.32);
         this.hiss(effects, at, 0.35, 0.28, 1600, 'lowpass');
         break;
+      case 'raze':
+        if (!this.often('raze', 0.08)) break;
+        this.hiss(effects, at, 0.5, event.kind === 'tank' ? 0.4 : 0.22, 900, 'lowpass');
+        this.drop(effects, 130, 28, at, 0.4, event.kind === 'tank' ? 0.4 : 0.2);
+        break;
+      case 'jam':
+        this.drop(effects, 1200, 90, at, 0.6, 0.12, 'square');
+        break;
+      case 'secret':
+        this.reward();
+        break;
       case 'vent':
         this.drop(effects, 120, 30, at, 0.5, 0.4);
         this.hiss(effects, at, 0.45, 0.3, 1200, 'lowpass');

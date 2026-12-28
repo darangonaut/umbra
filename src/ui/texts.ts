@@ -48,6 +48,9 @@ export const AFTER: Record<string, string> = {
   'lava-3': t`Pec zhasla. Nové stroje však mali na trupe značku Tisy.`,
   'colony-1': t`V oknách nikto nebol. Svetlá zapínali stroje, aby niekoho prilákali.`,
   'colony-2': t`Pod mestom počuť jeden motor, ktorý nikdy neutíchne.`,
+  'ice-x': t`V trhline stáli stovky strojov s rovnakou značkou. Niekto ich sem uložil dávno pred poplachom.`,
+  'lava-x': t`Pod Pyrou beží zdroj, ktorý ľudia nikdy nezapli. Signál sa napája z neho.`,
+  'colony-x': t`V skladoch boli hračky, fotky a zošity, všetko úhľadne očíslované.`,
 };
 export const WORLD: Record<WorldId, string> = {
   ice: t`Ľadový mesiac Selna`,
@@ -87,6 +90,18 @@ export const MISSION: Record<string, [name: string, text: string]> = {
     t`Hlboký prelet`,
     t`Obrana hustne, si blízko. Lietadlové lode vypúšťajú stíhačky bez prestávky.`,
   ],
+  'ice-x': [
+    t`Spiaca trhlina`,
+    t`Pod ľadom vedie trhlina plná strojov, ktoré reagujú na výstrely. Preleť ju potichu.`,
+  ],
+  'lava-x': [
+    t`Srdce Pyry`,
+    t`Magnetické pole pod Pyrou napája Taviareň. Leť dolu a pozri sa, odkiaľ ide.`,
+  ],
+  'colony-x': [
+    t`Zabudnuté sklady`,
+    t`Sem stroje zvážali, čo v Tise pobrali. Rozstrieľaj sklady skôr, než ich odvezú.`,
+  ],
   'colony-3': [
     t`Matka`,
     t`Riadiaci stroj, ktorý kedysi stavali na pomoc osadníkom. Odvtedy stavia už len sám seba.`,
@@ -101,6 +116,9 @@ export const HAZARD: Record<string, string> = {
   'lava-3': t`Lávové jazero vybuchuje často, stále sa hýb.`,
   'colony-1': t`Výpadok prúdu: vidíš len to, čo svieti.`,
   'colony-2': t`Mestom prechádzajú laserové brány, preleť medzerou.`,
+  'ice-x': t`Zbrane sú vypnuté. Uhýbaj a prežij, máš len novu.`,
+  'lava-x': t`Štít tu nefunguje, zbrane však majú dvojnásobnú silu.`,
+  'colony-x': t`Ciele na zemi dajú trojnásobok kreditov. Nádrž zničí aj sklady vedľa seba.`,
   'colony-3': t`Úľ ťa skúša zastaviť laserovými bránami.`,
 };
 export const BOSS: Partial<Record<EnemyKind, string>> = {

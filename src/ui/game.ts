@@ -1,9 +1,18 @@
 import { useSyncExternalStore } from 'react';
 import { Sound } from '@/audio/sound';
-import { MISSIONS } from '@/game/campaign';
+import { ALL } from '@/game/campaign';
 import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
 import type { Item } from '@/game/items';
-import { REPLAY, reward, frontier, loadout, newPilot, settle, type Pilot } from '@/game/pilot';
+import {
+  REPLAY,
+  reward,
+  frontier,
+  loadout,
+  missionDone,
+  newPilot,
+  settle,
+  type Pilot,
+} from '@/game/pilot';
 import { World } from '@/world/World';
 import { t } from './lang';
 import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
@@ -25,6 +34,10 @@ export interface Result {
   first: boolean;
   kills: number;
   total: number;
+  razed: number;
+  targets: number;
+  /** Tajná misia, o ktorej pilot doteraz nevedel. */
+  found: string | null;
 }
 export interface Notice {
   id: number;
@@ -132,9 +145,9 @@ export class Game {
   }
 
   /** Krajina aj farba panelov podľa misie. */
-  private scene(mission: number, length?: number) {
-    const { id, world } = MISSIONS[mission]!;
-    this.world.use(id, length);
+  private scene(mission: number, flight?: Flight) {
+    const { id, world } = ALL[mission]!;
+    this.world.use(id, flight);
     document.documentElement.dataset.world = world;
   }
 
@@ -147,16 +160,16 @@ export class Game {
     this.sound.start();
     this.dress();
     this.world.clear();
-    const { world } = MISSIONS[mission]!;
+    const { world } = ALL[mission]!;
     this.sound.play(world);
     this.flight = newFlight(
       loadout(this.pilot),
       difficulty,
       mission,
       Date.now() | 0,
-      mission < this.pilot.done[difficulty]!,
+      missionDone(this.pilot, difficulty, mission),
     );
-    this.scene(mission, this.flight.ends);
+    this.scene(mission, this.flight);
     this.screen = 'flight';
     this.paused = false;
     this.finger = null;
@@ -196,7 +209,8 @@ export class Game {
   private finish(flight: Flight) {
     const won = flight.state === 'won';
     const { difficulty, missionIndex: mission, xp, credits, loot, kills, total } = flight;
-    const first = won && mission >= this.pilot.done[difficulty]!;
+    const first = won && !missionDone(this.pilot, difficulty, mission);
+    const found = flight.found && !(flight.found in this.pilot.secrets) ? flight.found : null;
     const prize = won ? Math.round(reward(difficulty, mission) * (first ? 1 : REPLAY)) : 0;
     const { levels, sold, bonus } = settle(this.pilot, {
       won,
@@ -207,6 +221,7 @@ export class Game {
       loot,
       kills,
       total,
+      found,
     });
     savePilot(this.pilot);
     this.result = {
@@ -223,6 +238,9 @@ export class Game {
       first,
       kills,
       total,
+      razed: flight.razed,
+      targets: flight.ground.length,
+      found,
     };
     this.flight = null;
     this.paused = false;
@@ -276,6 +294,9 @@ export class Game {
         this.sound.hear(event);
         if (event.type === 'hurt' && event.hull) this.wounds++;
         if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'level');
+        if (event.type === 'jam') this.notify(t`Anténa zničená, nepriatelia nestrieľajú`, 'level');
+        if (event.type === 'secret' && !(event.id in this.pilot.secrets))
+          this.notify(t`Našiel si tajnú misiu`, 'gold');
         if (event.type === 'saved') this.notify(t`Posledná nádej`, 'gold');
         if (event.type === 'pickup' && event.item)
           this.notify(this.itemName(event.item), `r${event.item.rarity}`);

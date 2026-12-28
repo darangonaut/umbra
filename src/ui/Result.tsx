@@ -1,4 +1,4 @@
-import { DIFFICULTIES, MISSIONS } from '@/game/campaign';
+import { ALL, DIFFICULTIES, MISSIONS } from '@/game/campaign';
 import { pointsAt } from '@/game/masteries';
 import { t } from './lang';
 import type { Game } from './game';
@@ -13,13 +13,14 @@ export function ResultScreen({ game }: { game: Game }) {
   const next = last
     ? { difficulty: r.difficulty + 1, mission: 0 }
     : { difficulty: r.difficulty, mission: r.mission + 1 };
+  const { secret } = ALL[r.mission]!;
   const free = pointsAt(pilot.level) - pilot.masteries.length;
   return (
     <div className="cover">
       <div className="panel box result" role="dialog" aria-label={t`Výsledok misie`}>
         <h2 className={r.won ? '' : 'dn'}>{r.won ? t`Misia splnená` : t`Misia sa nepodarila`}</h2>
-        <p>{MISSION[MISSIONS[r.mission]!.id]![0]}</p>
-        {r.won && r.first && <p className="quiet">{AFTER[MISSIONS[r.mission]!.id]}</p>}
+        <p>{MISSION[ALL[r.mission]!.id]![0]}</p>
+        {r.won && r.first && <p className="quiet">{AFTER[ALL[r.mission]!.id]}</p>}
         {!r.won && (
           <p className="quiet">{t`Skúsenosti, kredity aj nálezy ti ostávajú. Skús vylepšiť výbavu alebo zopakovať staršiu misiu.`}</p>
         )}
@@ -30,6 +31,9 @@ export function ResultScreen({ game }: { game: Game }) {
         )}
         {finale && r.difficulty === 3 && (
           <p>{t`Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú ľudia.`}</p>
+        )}
+        {r.found && (
+          <p className="warn">{t`Pod poklopom bola stopa: ${MISSION[r.found]![0]}. Tajnú misiu nájdeš v hangári.`}</p>
         )}
         {r.loot.length > 0 && (
           <>
@@ -49,7 +53,15 @@ export function ResultScreen({ game }: { game: Game }) {
           <dd>
             {r.kills} / {r.total}
           </dd>
-          {r.won && (
+          {r.targets > 0 && (
+            <>
+              <dt>{t`Ciele na zemi`}</dt>
+              <dd>
+                {r.razed} / {r.targets}
+              </dd>
+            </>
+          )}
+          {r.won && secret?.rule !== 'silent' && (
             <>
               <dt>{t`Odmena za zostrely`}</dt>
               <dd className={r.bonus ? 'up' : 'quiet'}>
@@ -84,6 +96,7 @@ export function ResultScreen({ game }: { game: Game }) {
             onClick={() => game.go('hangar')}
           >{t`Do hangára`}</button>
           {r.won ? (
+            !secret &&
             next.difficulty < DIFFICULTIES && (
               <button
                 onClick={() => game.launch(next.difficulty, next.mission)}

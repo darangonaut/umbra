@@ -119,6 +119,9 @@ function installTools() {
           `strely (${f.bullets.length}): ${near(f.bullets, 10, (b) => `${b.kind} ${n(b.x)},${n(b.y)} smer ${n(b.vx)},${n(b.vy)}`)}`,
           `nálezy: ${near(f.pickups, 5, (p) => `${p.kind ?? 'vec'} ${n(p.x)},${n(p.y)}`)}`,
         );
+        const ground = f.ground.filter((t) => !t.dead && Math.abs(t.y) < 16);
+        if (ground.length)
+          lines.push(`na zemi: ${ground.map((t) => `${t.kind} ${n(t.x)},${n(t.y)}`).join(' | ')}`);
         if (f.beams.length)
           lines.push(`lúče: ${f.beams.map((b) => `x=${n(b.x)} vek ${n(b.age)}`).join(' | ')}`);
         if (f.vents.length)

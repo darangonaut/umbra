@@ -8,10 +8,15 @@ export interface Settings {
   music: boolean;
 }
 
+/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie. */
+export function migrate(saved: unknown): Pilot | null {
+  const pilot = saved as { version?: number } | null;
+  if (pilot?.version === 1) return { ...pilot, version: 2, secrets: {} } as unknown as Pilot;
+  return pilot?.version === 2 ? (pilot as Pilot) : null;
+}
 export function loadPilot(): Pilot | null {
   try {
-    const pilot = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Pilot | null;
-    return pilot?.version === 1 ? pilot : null;
+    return migrate(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
   } catch {
     return null;
   }

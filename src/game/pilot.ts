@@ -1,4 +1,4 @@
-import { DIFFICULTIES, MISSIONS, threat } from './campaign';
+import { ALL, DIFFICULTIES, MISSIONS, hostOf, threat } from './campaign';
 import {
   MAX_POWER,
   SLOTS,
@@ -26,7 +26,7 @@ export const BAG = 40;
 const STOCK = 8;
 
 export interface Pilot {
-  version: 1;
+  version: 2;
   rng: Rng;
   level: number;
   /** Skúsenosti od začiatku terajšej úrovne. */
@@ -39,6 +39,8 @@ export interface Pilot {
   masteries: string[];
   /** Koľko misií je dohraných na každej obťažnosti. */
   done: number[];
+  /** Nájdené tajné misie a na ktorých obťažnostiach sú splnené. */
+  secrets: Record<string, number[]>;
 }
 
 /** Rastie rovnako rýchlo ako odmeny za nepriateľov, preto tempo postupu ostáva po celú hru podobné. */
@@ -48,7 +50,7 @@ export const xpNeeded = (level: number) =>
 
 export function newPilot(seed: number): Pilot {
   const pilot: Pilot = {
-    version: 1,
+    version: 2,
     rng: { seed },
     level: 1,
     xp: 0,
@@ -59,6 +61,7 @@ export function newPilot(seed: number): Pilot {
     stock: [],
     masteries: [],
     done: Array.from({ length: DIFFICULTIES }, () => 0),
+    secrets: {},
   };
   const start = { front: 'pulse', shield: 'veil', generator: 'reactor', hull: 'falcon' } as const;
   for (const [slot, base] of Object.entries(start) as [Slot, 'pulse'][])
@@ -86,8 +89,15 @@ export function gainXp(pilot: Pick<Pilot, 'level' | 'xp'>, amount: number): numb
 
 export const difficultyOpen = (pilot: Pilot, difficulty: number) =>
   difficulty === 0 || (pilot.done[difficulty - 1] ?? 0) >= MISSIONS.length;
-export const missionOpen = (pilot: Pilot, difficulty: number, mission: number) =>
-  difficultyOpen(pilot, difficulty) && mission <= (pilot.done[difficulty] ?? 0);
+export const missionOpen = (pilot: Pilot, difficulty: number, mission: number) => {
+  const host = hostOf(mission);
+  if (host < 0) return difficultyOpen(pilot, difficulty) && mission <= pilot.done[difficulty]!;
+  return ALL[mission]!.id in pilot.secrets && missionDone(pilot, difficulty, host);
+};
+export const missionDone = (pilot: Pilot, difficulty: number, mission: number) =>
+  hostOf(mission) < 0
+    ? mission < pilot.done[difficulty]!
+    : (pilot.secrets[ALL[mission]!.id]?.includes(difficulty) ?? false);
 
 /** Najťažšia misia, ktorú si pilot otvoril; podľa nej je tovar v obchode. */
 export function frontier(pilot: Pilot): { difficulty: number; mission: number } {
@@ -238,6 +248,8 @@ export interface Report {
   loot: Item[];
   kills: number;
   total: number;
+  /** Nájdená tajná misia. */
+  found: string | null;
 }
 /** Splnenú misiu sa oplatí opakovať pre nálezy, nie pre kredity. */
 export const REPLAY = 0.3;
@@ -256,11 +268,13 @@ export function settle(
 ): { levels: number; sold: Item[]; bonus: number } {
   let bonus = 0;
   const levels = gainXp(pilot, report.xp);
+  if (report.found) pilot.secrets[report.found] ??= [];
   pilot.credits += Math.round(report.credits);
   if (report.won) {
-    const done = pilot.done[report.difficulty] ?? 0;
-    const first = report.mission >= done;
-    pilot.done[report.difficulty] = Math.max(done, report.mission + 1);
+    const { difficulty, mission } = report;
+    const first = !missionDone(pilot, difficulty, mission);
+    if (first && hostOf(mission) >= 0) (pilot.secrets[ALL[mission]!.id] ??= []).push(difficulty);
+    else if (first) pilot.done[difficulty] = mission + 1;
     pilot.credits += Math.round(reward(report.difficulty, report.mission) * (first ? 1 : REPLAY));
     bonus = Math.round(
       reward(report.difficulty, report.mission) *
@@ -280,4 +294,4 @@ export function settle(
 }
 
 export const reward = (difficulty: number, mission: number) =>
-  Math.round(220 * growth(threat(difficulty, mission)));
+  Math.round(220 * growth(threat(difficulty, mission)) * (ALL[mission]!.secret?.prize ?? 1));

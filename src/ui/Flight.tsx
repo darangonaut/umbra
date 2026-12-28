@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MISSIONS } from '@/game/campaign';
+import { ALL } from '@/game/campaign';
 import { ENEMIES } from '@/game/enemies';
 import { progress } from '@/game/flight';
 import { MAX_LEVEL, xpNeeded } from '@/game/pilot';
@@ -33,7 +33,7 @@ function Bar({
 
 export function FlightScreen({ game }: { game: Game }) {
   const f = game.flight!;
-  const [name, text] = MISSION[MISSIONS[f.missionIndex]!.id]!;
+  const [name, text] = MISSION[ALL[f.missionIndex]!.id]!;
   const boss = f.enemies.find((e) => e.id === f.boss);
   const parts = boss ? f.enemies.filter((e) => e.parent === boss.id) : [];
   const elite = f.enemies.find((e) => e.traits.length > 0);
@@ -46,7 +46,12 @@ export function FlightScreen({ game }: { game: Game }) {
           max={f.ship.hull}
           tone={f.hull < f.ship.hull * 0.3 ? 'hull low' : 'hull'}
         />
-        <Bar label={t`Štít`} value={f.shield} max={f.ship.shield} tone="shield" />
+        <Bar
+          label={t`Štít`}
+          value={f.shield}
+          max={f.mission.secret?.rule === 'bare' ? 0 : f.ship.shield}
+          tone="shield"
+        />
         <Bar label={t`Energia`} value={f.energy} max={f.ship.energy} tone="energy" />
       </aside>
       <aside className="panel right">

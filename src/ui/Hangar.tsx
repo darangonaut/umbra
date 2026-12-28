@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { DIFFICULTIES, MISSIONS, threat } from '@/game/campaign';
+import { Fragment, useState } from 'react';
+import { ALL, DIFFICULTIES, MISSIONS, SECRETS, WORLDS, hostOf, threat } from '@/game/campaign';
 import {
   MAX_POWER,
   SLOTS,
@@ -34,6 +34,7 @@ import {
   frontier,
   learn,
   loadout,
+  missionDone,
   missionOpen,
   reward,
   sell,
@@ -136,7 +137,7 @@ function Missions({ game }: { game: Game }) {
   const next = frontier(pilot);
   const [difficulty, setDifficulty] = useState(next.difficulty);
   const [chosen, setChosen] = useState(next.mission);
-  const [name, text] = MISSION[MISSIONS[chosen]!.id]!;
+  const [name, text] = MISSION[ALL[chosen]!.id]!;
   const level = threat(difficulty, chosen);
   const choose = (mission: number) => {
     setChosen(mission);
@@ -146,6 +147,27 @@ function Missions({ game }: { game: Game }) {
     setDifficulty(d);
     choose(Math.min(pilot.done[d]!, MISSIONS.length - 1));
   };
+  /** O tajnej misii sa hangár zmieni, až keď je splnená misia, v ktorej sa skrýva. */
+  const trace = (secret: number) => {
+    const { id } = SECRETS[secret]!;
+    if (id in pilot.secrets) return 'found';
+    return missionDone(pilot, 0, hostOf(MISSIONS.length + secret)) ? 'hint' : null;
+  };
+  const button = (i: number) => (
+    <button
+      className={`${ALL[i]!.world} ${ALL[i]!.secret ? 'secret' : ''}`}
+      disabled={!missionOpen(pilot, difficulty, i)}
+      aria-pressed={i === chosen}
+      onClick={() => choose(i)}
+    >
+      <b>{MISSION[ALL[i]!.id]![0]}</b>
+      <span>
+        {missionDone(pilot, difficulty, i) ? t`splnená` : t`úroveň ${threat(difficulty, i)}`}
+      </span>
+      {ALL[i]!.boss && <Icon glyph="skull" size={16} />}
+      {ALL[i]!.secret && <Icon glyph="moon" size={16} />}
+    </button>
+  );
   return (
     <section className="panel page missions">
       <div className="tabs" role="group" aria-label={t`Obťažnosť`}>
@@ -160,32 +182,46 @@ function Missions({ game }: { game: Game }) {
           </button>
         ))}
       </div>
-      <ol>
-        {MISSIONS.map((m, i) => (
-          <li key={m.id}>
-            {i % 3 === 0 && <h3>{WORLD[m.world]}</h3>}
-            <button
-              className={m.world}
-              disabled={!missionOpen(pilot, difficulty, i)}
-              aria-pressed={i === chosen}
-              onClick={() => choose(i)}
-            >
-              <b>{MISSION[m.id]![0]}</b>
-              <span>
-                {i < pilot.done[difficulty]! ? t`splnená` : t`úroveň ${threat(difficulty, i)}`}
-              </span>
-              {m.boss && <Icon glyph="skull" size={16} />}
-            </button>
-          </li>
+      <ol className={SECRETS.some((_, i) => trace(i)) ? 'deep' : ''}>
+        {WORLDS.map((world) => (
+          <Fragment key={world}>
+            {MISSIONS.map(
+              (m, i) =>
+                m.world === world && (
+                  <li key={m.id}>
+                    {i % 3 === 0 && <h3>{WORLD[world]}</h3>}
+                    {button(i)}
+                  </li>
+                ),
+            )}
+            {SECRETS.map(
+              (m, i) =>
+                m.world === world && (
+                  <li key={m.id}>
+                    {trace(i) === 'found' && button(MISSIONS.length + i)}
+                    {trace(i) === 'hint' && (
+                      <p className="hint">
+                        <b>{t`Niečo tu ostalo ukryté`}</b>
+                        <span>{t`Hľadaj fialové svetlo: ${MISSION[m.secret!.host]![0]}`}</span>
+                      </p>
+                    )}
+                  </li>
+                ),
+            )}
+          </Fragment>
         ))}
       </ol>
       <footer>
         <div>
           <h2>{name}</h2>
           <p>{text}</p>
-          {HAZARD[MISSIONS[chosen]!.id] && <p className="warn">{HAZARD[MISSIONS[chosen]!.id]}</p>}
+          {HAZARD[ALL[chosen]!.id] && <p className="warn">{HAZARD[ALL[chosen]!.id]}</p>}
           <p className="quiet">
-            {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (chosen < pilot.done[difficulty]! ? REPLAY : 1))} kreditov, viac za zostrely.`}
+            {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (missionDone(pilot, difficulty, chosen) ? REPLAY : 1))} kreditov.`}
+            {ALL[chosen]!.secret?.rule !== 'silent' && ` ${t`Za zostrely pribudnú ďalšie.`}`}
+            {ALL[chosen]!.secret &&
+              !missionDone(pilot, difficulty, chosen) &&
+              ` ${t`Prvé splnenie dá aspoň epický nález.`}`}
             {difficulty > 0 && ` ${MORE[difficulty]}`}
             {level > pilot.level + 6 && <strong> {t`Na teba sú zatiaľ silní.`}</strong>}
           </p>

@@ -1,6 +1,6 @@
 import { LOOKS } from '@/world/scenes';
 import { describe, expect, it } from 'vitest';
-import { MISSIONS } from '@/game/campaign';
+import { ALL, MISSIONS, type TargetKind } from '@/game/campaign';
 import {
   BLAST,
   landing,
@@ -37,6 +37,66 @@ const bulletAt = (f: Flight, damage: number): Bullet => ({
   damage,
   grazed: false,
   dead: false,
+});
+
+describe('ciele na zemi', () => {
+  /** Jediný cieľ kúsok pred loďou, bez nepriateľov. */
+  const over = (kind: TargetKind, mission = 0) => {
+    const f = flight([], mission);
+    f.spawns = f.spawns.slice(-1);
+    const near = { id: -1, kind, x: f.x, y: 0, at: f.road + 1, hp: 5, max: 5, dead: false };
+    f.ground = [near];
+    return f;
+  };
+  it('strela cieľ poškodí, ale letí ďalej na nepriateľa', () => {
+    const f = over('depot');
+    f.ground[0]!.hp = 1e6;
+    run(f, 0.8, { fire: true });
+    expect(f.ground[0]!.hp).toBeLessThan(1e6);
+    const passed = f.shots.filter((s) => s.hit.includes(-1) && !s.dead);
+    expect(passed.length).toBeGreaterThan(0);
+  });
+  it('sklad dá kredity a na zostrely sa nepočíta', () => {
+    const f = over('depot');
+    run(f, 1, { fire: true });
+    expect(f.razed).toBe(1);
+    expect(f.kills).toBe(0);
+    expect(f.pickups.some((p) => p.kind === 'credits') || f.credits > 0).toBe(true);
+  });
+  it('po zničení antény nepriatelia chvíľu nestrieľajú, potom zasa áno', () => {
+    const f = over('mast');
+    run(f, 1, { fire: true });
+    expect(f.jam).toBeGreaterThan(2);
+    f.spawns.unshift({ at: 0, kind: 'fighter', x: 12, path: 'hover', elite: false });
+    f.jam = 6;
+    run(f, 5.5);
+    expect(f.enemies).toHaveLength(1);
+    expect(f.bullets).toHaveLength(0);
+    run(f, 3);
+    expect(f.bullets.length).toBeGreaterThan(0);
+  });
+  it('poklop prezradí tajnú misiu', () => {
+    const f = over('hatch', 1);
+    run(f, 1, { fire: true });
+    expect(f.found).toBe('ice-x');
+  });
+  it('v tichej trhline zbrane mlčia a v srdci Pyry nie je štít', () => {
+    const silent = flight([], MISSIONS.length);
+    run(silent, 1, { fire: true });
+    expect(silent.shots).toHaveLength(0);
+    const bare = flight([], MISSIONS.length + 1);
+    run(bare, 8);
+    expect(bare.shield).toBe(0);
+  });
+  it('prvé splnenie tajnej misie dá aspoň epický kus', () => {
+    const f = flight([], MISSIONS.length + 2);
+    f.spawns = [];
+    f.enemies = [];
+    step(f, idle);
+    expect(f.state).toBe('won');
+    expect(f.loot).toHaveLength(1);
+    expect(f.loot[0]!.rarity).toBeGreaterThanOrEqual(3);
+  });
 });
 
 describe('let', () => {
@@ -237,11 +297,11 @@ describe('let', () => {
     }
   });
   it('každá misia má vlastnú krajinu', () => {
-    const looks = MISSIONS.map((m) => LOOKS[m.id]!);
-    expect(new Set(looks.map((l) => `${l.low}${l.liquid}`)).size).toBe(MISSIONS.length);
+    const looks = ALL.map((m) => LOOKS[m.id]!);
+    expect(new Set(looks.map((l) => `${l.low}${l.liquid}`)).size).toBe(ALL.length);
   });
   it('každá misia sa skončí aj bez jediného výstrelu, ak nemá bossa', () => {
-    MISSIONS.forEach((m, i) => {
+    ALL.forEach((m, i) => {
       if (m.boss) return;
       const f = flight([], i);
       for (let n = 0; n < 200 * 60 && f.state === 'flying'; n++) {

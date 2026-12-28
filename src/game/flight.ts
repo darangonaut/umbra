@@ -1,4 +1,4 @@
-import { MISSIONS, threat, type Mission } from './campaign';
+import { ALL, SECRETS, threat, type Mission, type TargetKind } from './campaign';
 import {
   ENEMIES,
   TRAITS,
@@ -143,6 +143,27 @@ export interface Enemy {
   touch: number;
 }
 
+/** Cieľ na zemi. Strely ho zasiahnu a letia ďalej, aby nekryl nepriateľov. */
+export interface Target {
+  id: number;
+  kind: TargetKind;
+  /** Kde je na hernom poli z pohľadu pilota; `y` sa mení, ako loď letí. */
+  x: number;
+  y: number;
+  at: number;
+  hp: number;
+  max: number;
+  dead: boolean;
+}
+/** Rýchlosť zeme na hernom poli. Krajina je hlbšie, preto sa zdá pomalšia než jej `SCROLL`. */
+export const GROUND = 5.8;
+const TARGET_HP: Record<TargetKind, number> = { tank: 38, depot: 62, mast: 48, hatch: 105 };
+const TARGET_SIZE = 1.9;
+/** Dosah výbuchu nádrže na nepriateľov aj susedné ciele. */
+export const TANK = 5.5;
+/** Koľko sekúnd po zničení antény nepriatelia nestrieľajú. */
+export const JAM = 3.5;
+
 export type PickupKind = 'credits' | 'repair' | 'energy' | 'bomb' | 'item';
 export interface Pickup {
   kind: PickupKind;
@@ -175,6 +196,9 @@ export type FlightEvent =
   | { type: 'vent'; x: number; y: number }
   | { type: 'blast'; x: number; y: number }
   | { type: 'split'; x: number; y: number }
+  | { type: 'raze'; id: number; kind: TargetKind }
+  | { type: 'jam' }
+  | { type: 'secret'; id: string }
   | { type: 'end'; won: boolean };
 
 interface Spawn {
@@ -223,6 +247,13 @@ export interface Flight {
   enemies: Enemy[];
   pickups: Pickup[];
   spawns: Spawn[];
+  ground: Target[];
+  /** Čas letu nad krajinou; v časovej bubline plynie pomalšie ako `time`. */
+  road: number;
+  jam: number;
+  razed: number;
+  /** Tajná misia nájdená v tomto lete. */
+  found: string | null;
   /** Kedy podľa plánu misia skončí alebo príde boss. */
   ends: number;
   bossAt: number;
@@ -256,7 +287,7 @@ export function newFlight(
   seed: number,
   replay = false,
 ): Flight {
-  const plan = MISSIONS[mission]!;
+  const plan = ALL[mission]!;
   // Každá obťažnosť pridá ďalšiu sadu vĺn k tým predošlým.
   const spawns: Spawn[] = [...plan.waves, ...plan.harder.slice(0, difficulty).flat()]
     .flatMap((wave) =>
@@ -273,13 +304,15 @@ export function newFlight(
     )
     .sort((a, b) => a.at - b.at);
   const last = spawns[spawns.length - 1]?.at ?? 0;
+  const ends = last + (plan.boss ? 9 : 8);
+  const level = threat(difficulty, mission);
   return {
     rng: { seed },
     ship,
     mission: plan,
     difficulty,
     missionIndex: mission,
-    threat: threat(difficulty, mission),
+    threat: level,
     replay,
     time: 0,
     state: 'flying',
@@ -288,7 +321,7 @@ export function newFlight(
     y: 4 - FIELD.y,
     lean: 0,
     hull: ship.hull,
-    shield: ship.shield,
+    shield: plan.secret?.rule === 'bare' ? 0 : ship.shield,
     energy: ship.energy,
     bombs: ship.perks.has('spareBomb') ? 3 : 2,
     safe: 2,
@@ -307,7 +340,25 @@ export function newFlight(
     enemies: [],
     pickups: [],
     spawns,
-    ends: last + (plan.boss ? 9 : 8),
+    ground: plan.ground.map(([at, kind, x], i) => {
+      const hp = TARGET_HP[kind] * enemyHp(level);
+      // Záporné čísla, aby sa neplietli s nepriateľmi v zozname zásahov strely.
+      return {
+        id: -1 - i,
+        kind,
+        x,
+        y: at * ends * GROUND,
+        at: at * ends,
+        hp,
+        max: hp,
+        dead: false,
+      };
+    }),
+    road: 0,
+    jam: 0,
+    razed: 0,
+    found: null,
+    ends,
     bossAt: plan.boss ? last + 9 : Infinity,
     boss: 0,
     cooldowns: {},
@@ -328,6 +379,7 @@ export function newFlight(
   };
 }
 
+const rule = (f: Flight) => f.mission.secret?.rule;
 const has = (f: Flight, perk: Perk) => f.ship.perks.has(perk);
 /** Raz za `every` sekúnd vráti áno. */
 function ready(f: Flight, perk: Perk, every: number): boolean {
@@ -350,7 +402,7 @@ export function step(f: Flight, input: Input, dt = STEP) {
     moveShip(f, input, dt);
     recover(f, dt);
     if (f.state === 'flying') {
-      if (input.fire) fire(f, dt);
+      if (input.fire && rule(f) !== 'silent') fire(f, dt);
       else f.firing = 0;
       if (input.bomb && !f.bombHeld) bomb(f);
     }
@@ -362,6 +414,7 @@ export function step(f: Flight, input: Input, dt = STEP) {
   const pace = f.bubble > 0 ? PERK.timeBubbleSlow : 1;
   f.bubble = Math.max(0, f.bubble - dt);
   if (f.state === 'flying') spawn(f);
+  moveGround(f, dt * pace);
   moveHazards(f, dt * pace);
   moveEnemies(f, dt * pace);
   moveBullets(f, dt * pace);
@@ -381,6 +434,9 @@ export function step(f: Flight, input: Input, dt = STEP) {
 function finish(f: Flight, won: boolean) {
   f.state = won ? 'won' : 'lost';
   if (won) {
+    // Tajná misia dá prvý raz aspoň epický kus.
+    if (f.mission.secret && !f.replay)
+      f.loot.push(makeItem(f.rng, f.threat, rollRarity(f.rng, f.difficulty * 0.25, 3)));
     f.bullets = [];
     f.beams = [];
     f.vents = [];
@@ -413,8 +469,9 @@ function recover(f: Flight, dt: number) {
   f.streakLeft -= dt;
   if (f.streakLeft <= 0) f.streak = 0;
   f.energy = Math.min(ship.energy, f.energy + ship.energyRegen * dt);
+  const bare = rule(f) === 'bare';
   const resting = f.sinceHurt < ship.shieldDelay && !has(f, 'bastion');
-  if (f.shield < ship.shield && !resting && f.energy > 0) {
+  if (!bare && f.shield < ship.shield && !resting && f.energy > 0) {
     // Obnovuje sa len toľko, na koľko je energia.
     const paid = Math.min(f.energy, SHIELD_DRAW * dt);
     f.shield = Math.min(ship.shield, f.shield + (ship.shieldRegen * paid) / SHIELD_DRAW);
@@ -444,6 +501,7 @@ function bomb(f: Flight) {
   f.events.push({ type: 'bomb' });
   const power = gunPower(f, 'front') * 7 * (has(f, 'bigBomb') ? 1 + PERK.bigBomb : 1);
   for (const e of [...f.enemies]) if (inside(e.x, e.y, 2)) wound(f, e, power, false);
+  for (const t of f.ground) hitTarget(f, t, power);
   // Aj strely, ktoré práve vypustili zničené míny.
   f.bullets = [];
 }
@@ -455,7 +513,8 @@ function gunPower(f: Flight, slot: Slot): number {
   if (!gun) return 0;
   const { stats } = f.ship;
   const source = slot === 'front' ? stats.front : slot === 'rear' ? stats.rear : stats.module;
-  return gun.dps * itemScale(item) * (1 + stats.damage + source);
+  const charged = rule(f) === 'bare' ? 2 : 1;
+  return gun.dps * itemScale(item) * (1 + stats.damage + source) * charged;
 }
 
 /** Tieto bez cieľa nestrieľajú, tak nemajú míňať energiu. */
@@ -475,7 +534,8 @@ function fire(f: Flight, dt: number) {
     f.cooldowns[slot] = (f.cooldowns[slot] ?? 0) - dt * rate;
     const cost = gun.draw * gun.every * drawScale(item);
     if (f.cooldowns[slot]! > 0) continue;
-    if (SEEKING.has(item.base) && !closest(f, f.x, f.y, 40)) {
+    const idle = SEEKING.has(item.base) && !closest(f, f.x, f.y, 40);
+    if (idle && !(item.base === 'arc' && below(f))) {
       f.cooldowns[slot] = 0;
       continue;
     }
@@ -582,6 +642,20 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       break;
     case 'arc':
       zap(f, x, y, damage, 2 + more + pierce, 18);
+      {
+        // Blesk nemá strelu, ktorá by cez cieľ na zemi preletela, preto doň udrie zvlášť.
+        const t = below(f);
+        if (t) {
+          f.events.push({
+            type: 'arc',
+            points: [
+              [x, y + 1],
+              [t.x, t.y],
+            ],
+          });
+          hitTarget(f, t, damage);
+        }
+      }
       break;
     case 'flank':
       for (const side of [-1, 1])
@@ -637,6 +711,57 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
         if (near(at.x, at.y, e.x, e.y, e.radius + 0.9)) damageEnemy(f, e, damage, source);
       break;
     }
+  }
+}
+
+/** Najbližší cieľ na zemi pred loďou v dosahu blesku. */
+function below(f: Flight): Target | null {
+  let best: Target | null = null;
+  for (const t of f.ground)
+    if (!t.dead && t.y > f.y && Math.abs(t.x - f.x) < 6 && inside(t.x, t.y))
+      if (near(t.x, t.y, f.x, f.y, 18) && (!best || t.y < best.y)) best = t;
+  return best;
+}
+
+function moveGround(f: Flight, dt: number) {
+  f.road += dt;
+  f.jam = Math.max(0, f.jam - dt);
+  for (const t of f.ground) t.y = (t.at - f.road) * GROUND;
+}
+
+function hitTarget(f: Flight, t: Target, amount: number) {
+  if (t.dead || !inside(t.x, t.y) || f.state !== 'flying') return;
+  t.hp -= amount;
+  f.events.push({ type: 'hit', x: t.x, y: t.y, crit: false });
+  if (t.hp > 0) return;
+  t.dead = true;
+  f.razed++;
+  f.events.push({ type: 'raze', id: t.id, kind: t.kind });
+  const pay = growth(f.threat) * (f.replay ? 0.5 : 1) * (rule(f) === 'plunder' ? 3 : 1);
+  switch (t.kind) {
+    case 'tank':
+      drop(f, 'credits', t, 6 * pay);
+      for (const e of [...f.enemies])
+        if (!e.parent && !ENEMIES[e.kind].phases && near(t.x, t.y, e.x, e.y, TANK + e.radius))
+          wound(f, e, e.max * 0.5, false);
+      for (const other of f.ground)
+        if (near(t.x, t.y, other.x, other.y, TANK)) hitTarget(f, other, other.max * 0.6);
+      break;
+    case 'depot':
+      for (let i = 0; i < 3; i++) drop(f, 'credits', t, 9 * pay * between(f.rng, 0.8, 1.2));
+      if (next(f.rng) < 0.05 * (1 + f.ship.stats.loot)) {
+        const luck = f.difficulty * 0.25 + f.ship.stats.loot;
+        drop(f, 'item', t, 0, makeItem(f.rng, f.threat, rollRarity(f.rng, luck, 0)));
+      }
+      break;
+    case 'mast':
+      f.jam = JAM;
+      f.events.push({ type: 'jam' });
+      break;
+    case 'hatch':
+      drop(f, 'credits', t, 40 * pay);
+      f.found = SECRETS.find((m) => m.secret!.host === f.mission.id)!.id;
+      f.events.push({ type: 'secret', id: f.found });
   }
 }
 
@@ -929,7 +1054,9 @@ function moveEnemies(f: Flight, dt: number) {
       info.phases || e.parent
         ? f.enemies.some((b) => b.path === 'boss' && b.age > 2.6)
         : e.y > -FIELD.y * 0.45;
-    if (settled && inside(e.x, e.y) && f.state === 'flying')
+    // Anténa riadi obyčajné stroje; boss mieri sám.
+    const mute = f.jam > 0 && !info.phases && !e.parent;
+    if (settled && !mute && inside(e.x, e.y) && f.state === 'flying')
       attacks.forEach((attack, i) => {
         const fury = (1 + f.difficulty * 0.12) * (e.traits.includes('furious') ? 1.6 : 1);
         e.timers[i] = (e.timers[i] ?? attack.every) - own * fury;
@@ -1277,7 +1404,7 @@ function moveBeams(f: Flight, dt: number) {
 }
 
 function moveShots(f: Flight, dt: number) {
-  if (f.state === 'flying' && ready(f, 'thunder', PERK.thunderEvery))
+  if (f.state === 'flying' && rule(f) !== 'silent' && ready(f, 'thunder', PERK.thunderEvery))
     zap(f, f.x, f.y, gunPower(f, 'front') * PERK.thunder, PERK.thunderTargets, 20);
   for (const s of f.shots) {
     s.age += dt;
@@ -1295,6 +1422,11 @@ function moveShots(f: Flight, dt: number) {
       if (s.pierce-- <= 0) s.dead = true;
     }
     if (s.dead) continue;
+    for (const t of f.ground)
+      if (!t.dead && !s.hit.includes(t.id) && near(s.x, s.y, t.x, t.y, TARGET_SIZE)) {
+        s.hit.push(t.id);
+        hitTarget(f, t, s.damage);
+      }
     const reach = s.kind === 'plasma' ? 0.7 : s.kind === 'lance' ? 0.45 : 0.25;
     for (const e of f.enemies) {
       if (e.dead || s.hit.includes(e.id) || !near(s.x, s.y, e.x, e.y, e.radius + reach)) continue;

@@ -39,6 +39,11 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   body (`sights` v `scenes.ts`), nesmú siahať do výšky letu (stráži `tests/unit/scenes.test.ts`). Na kopcoch ležia len nízke `rubble`.
 - Nepriateľské strely majú druhy (`BulletKind`) a každý vlastný obrys (`BULLET` vo `World.ts`), nie len farbu (želanie autora).
   Výbuch do plochy vždy vopred ukáže kruh rovnakej veľkosti (`BLAST`, `landing`) a dá čas ujsť (`LOB`). Nový druh doplň aj botovi.
+- Ciele na zemi (`ground` v misii, `at` je časť misie ako pri `sights`): strely ich zasiahnu a letia ďalej. Spoznať ich podľa
+  svetlých rohov, tie nesmie mať nič iné. Model stojí na krajine cez `seat` vo `World.ts`; ak sa zmení `SCROLL` alebo kamera, uprav `GROUND`.
+  Poklop (`hatch`) svetlé rohy nemá, len bliká fialovo. Obsadené miesta stráži `tests/unit/scenes.test.ts`.
+- Tajné misie sú v `SECRETS`, ich index pokračuje za `MISSIONS`; na čítanie misie podľa indexu použi `ALL`. Každá má vlastné pravidlo (`Rule`),
+  kampaň ani otvorenie obťažnosti neposúva. `npm run balance` ukáže, na koľký pokus ju bot prešiel (×0 = ani na piaty).
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

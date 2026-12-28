@@ -3,7 +3,7 @@ import { Kit } from './kit';
 
 /** Tvar krajiny pod loďou. */
 export type Shape =
-  'hills' | 'canyon' | 'plates' | 'crust' | 'islands' | 'terraces' | 'hive' | 'streets';
+  'hills' | 'canyon' | 'plates' | 'crust' | 'islands' | 'terraces' | 'hive' | 'streets' | 'trench';
 
 export interface Look {
   shape: Shape;
@@ -616,6 +616,77 @@ export const LOOKS: Record<string, Look> = {
     sights: [
       { at: 0.45, x: -13, y: 1.2, r: 14, build: spire },
       { at: 0.85, x: 15, y: 1.2, r: 13, build: square },
+    ],
+  },
+  'ice-x': {
+    ...night,
+    shape: 'trench',
+    fog: '#01080a',
+    sky: '#5f9aa6',
+    ground: '#04181c',
+    moon: '#9fdbe6',
+    lamp: '#c4fbff',
+    low: '#0b171b',
+    high: '#3d6670',
+    liquid: '#0f8a8a',
+    liquidPower: 0.42,
+    light: 0.7,
+    crowd: 26,
+    dust: { color: '#b8fff6', size: 0.09, speed: 2, drift: 0 },
+    prop: (k, p) =>
+      p.roll < 0.5 ? spikes(k, p, P.ice, P.frost) : p.roll < 0.8 ? pod(k, p) : cell(k, p),
+    rubble: P.ice,
+    sights: [
+      { at: 0.3, x: -4, y: 0.4, r: 9, build: wreck(0.2, P.navy) },
+      { at: 0.7, x: 5, y: 0.4, r: 10, build: core },
+    ],
+  },
+  'lava-x': {
+    ...night,
+    shape: 'plates',
+    fog: '#0a0600',
+    sky: '#a8926a',
+    ground: '#2a1a02',
+    moon: '#ffe2a8',
+    lamp: '#fff0c4',
+    low: '#0d0c0e',
+    high: '#2e2a30',
+    liquid: '#c98a14',
+    liquidPower: 0.27,
+    level: 0.4,
+    crowd: 18,
+    dust: { color: '#ffd23a', size: 0.17, speed: 20, drift: -0.6 },
+    prop: (k, p) => (p.roll < 0.6 ? column(k, p) : arch(k, p, P.dark)),
+    rubble: P.basalt,
+    sights: [
+      { at: 0.32, x: -14, y: 0.6, r: 10, build: crater(9, P.basalt, P.spill) },
+      { at: 0.75, x: 14, y: 0.6, r: 10, build: cliff },
+    ],
+  },
+  'colony-x': {
+    ...night,
+    shape: 'streets',
+    fog: '#0b0803',
+    sky: '#a89878',
+    ground: '#1c1408',
+    moon: '#e6d6b0',
+    lamp: '#ffe6b0',
+    low: '#1b1812',
+    high: '#544a38',
+    liquid: '#5e6a1c',
+    liquidPower: 0.4,
+    crowd: 34,
+    dust: { color: '#d8cfa8', size: 0.13, speed: 12, drift: 0.7 },
+    prop: (k, p) =>
+      p.roll < 0.45
+        ? house(k, p, 1.8, P.window, 0.35)
+        : p.roll < 0.8
+          ? tank(k, p, P.sulfur)
+          : pipe(k, p),
+    rubble: P.ash,
+    sights: [
+      { at: 0.24, x: -17, y: 1.2, r: 9, build: greenhouse },
+      { at: 0.72, x: 17, y: 1.2, r: 9, build: greenhouse },
     ],
   },
   'colony-3': {

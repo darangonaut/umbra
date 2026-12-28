@@ -12,24 +12,31 @@ import {
   type Flight,
   type BulletKind,
   type FlightEvent,
+  type Target,
   type Pickup,
   type ShotKind,
   BLAST,
+  GROUND,
+  TANK,
   GATE,
   landing,
   VENT,
 } from '@/game/flight';
 import type { Item, Slot } from '@/game/items';
+import { PERK } from '@/game/stats';
 import { M, RARITY_COLOR, discard } from './kit';
 import { enemyModel, moduleModel, playerShip, stumpModel } from './models';
 import { LOOKS, type Look } from './scenes';
-import { SCROLL, Terrain } from './terrain';
+import { HATCH_LIGHT, ruinModel, targetModel } from './targets';
+import { SCROLL, Terrain, type Pad } from './terrain';
 
 const SPARKS = 900;
 const SHARDS = 260;
 const DUST = 260;
 const SMOKE = 140;
 const BULLETS = 900;
+/** Ako hlboko pod loďou sú strechy cieľov na zemi. */
+const SIGHT = 9;
 /** Ako dlho sa boss rozpadá, kým vybuchne celý. */
 const COLLAPSE = 0.95;
 const METAL = ['#5a2f38', '#6e4236', '#3a4050'];
@@ -148,6 +155,7 @@ export class World {
   private readonly smokes: THREE.InstancedMesh;
   private readonly beams: THREE.Mesh[][] = [];
   private readonly enemies = new Map<number, Enemy3D>();
+  private readonly targets = new Map<number, { model: THREE.Group; pad: Pad; ruin?: boolean }>();
   private dying: { model: THREE.Group; left: number }[] = [];
   private later: { left: number; run: () => void }[] = [];
   private smoke: Wreck[] = [];
@@ -348,8 +356,8 @@ export class World {
     this.camera.lookAt(0, 0, middle);
   }
 
-  /** Krajina podľa označenia misie; `length` sú sekundy letu, v hangári chýba. */
-  use(mission: string, length?: number) {
+  /** Krajina podľa označenia misie; v hangári let chýba. */
+  use(mission: string, flight?: Flight) {
     const look = LOOKS[mission]!;
     this.look = look;
     this.scene.background = new THREE.Color(look.fog);
@@ -370,7 +378,47 @@ export class World {
     const dust = this.dust.material as THREE.PointsMaterial;
     dust.color.set(look.dust.color);
     dust.size = look.dust.size;
-    this.terrain.use(look, length);
+    for (const { model } of this.targets.values()) discard(model);
+    this.targets.clear();
+    for (const target of flight?.ground ?? []) {
+      const model = targetModel(target.kind);
+      this.targets.set(target.id, { model, pad: this.seat(target) });
+      this.scene.add(model);
+    }
+    this.terrain.use(
+      look,
+      flight?.ends,
+      [...this.targets.values()].map((one) => one.pad),
+    );
+  }
+
+  /**
+   * Miesto na zemi, ktoré pilot vidí tam, kde je cieľ na hernom poli: zem je hlbšie, preto je ďalej od stredu.
+   * Sedí presne vtedy, keď je loď pod cieľom; v tej chvíli na ňom záleží.
+   */
+  private seat(target: Target): Pad {
+    const height = this.distance * 0.93;
+    const deeper = (height + SIGHT) / height;
+    const side = target.x * this.follow;
+    const back = this.distance * 0.37 + (this.tall ? -3 : 0.6);
+    const line = 4;
+    return {
+      x: side + (target.x - side) * deeper,
+      z: back + (-line - back) * deeper - SCROLL * (target.at - line / GROUND),
+    };
+  }
+  private placeTargets(dt: number) {
+    // Poklop dvakrát krátko blikne a potom je chvíľu tma.
+    const beat = this.clock % 1.8;
+    const lit = beat < 0.35 || (beat > 0.55 && beat < 0.9);
+    HATCH_LIGHT.color.set('#b06bff').multiplyScalar(lit ? 1.8 : 0.12);
+    for (const one of this.targets.values()) {
+      const at = this.terrain.place(one.pad);
+      one.model.position.copy(at);
+      one.model.visible = Math.abs(at.z) < 90;
+      if (one.ruin && Math.abs(at.z) < 40 && Math.random() < dt * 5)
+        this.puff(at.x, at.z, 0.9, 1, at.y + 1);
+    }
   }
 
   setShip(gear: Partial<Record<Slot, Item>>, twin: boolean) {
@@ -437,11 +485,12 @@ export class World {
   frame(flight: Flight | null, dt: number, still: boolean, draw = true) {
     this.clock += dt;
     if (flight) for (const event of flight.events) this.react(event, flight);
-    this.terrain.move(dt * (flight?.bubble ? 0.5 : 1), this.clock);
+    this.terrain.move(dt * (flight?.bubble ? PERK.timeBubbleSlow : 1), this.clock);
     this.moveDust(dt, flight?.wind ?? 0);
     this.zoom += ((flight ? 1 : 0) - this.zoom) * (1 - Math.exp(-dt * 3.2));
     this.placeShip(flight);
     if (flight) {
+      this.placeTargets(dt);
       this.placeEnemies(flight, dt);
       this.placeShots(flight);
       this.placeBullets(flight, dt);
@@ -920,6 +969,35 @@ export class World {
           event.crit ? 0.6 : 0.3,
         );
         break;
+      case 'raze': {
+        const one = this.targets.get(event.id);
+        if (!one) break;
+        const { x, y, z } = this.terrain.place(one.pad);
+        discard(one.model);
+        one.model = ruinModel();
+        one.model.position.set(x, y, z);
+        one.ruin = true;
+        this.scene.add(one.model);
+        const tank = event.kind === 'tank';
+        const color = tank ? '#ff8a3c' : event.kind === 'depot' ? '#ffd27a' : '#9fc8ff';
+        this.burst(x, z, tank ? 50 : 24, color, tank ? 2.2 : 1.2, y + 1);
+        this.debris(x, z, tank ? 14 : 18, 2, METAL, 1.1, y + 1);
+        for (let i = 0; i < 5; i++) this.puff(x, z, 1.3, 2.5, y + 1);
+        this.flash(x, z, color, tank ? 700 : 260, y + 2);
+        this.shake = Math.min(1.2, this.shake + (tank ? 0.3 : 0.12));
+        if (tank) {
+          this.fountain(x, z, '#ff8a3c');
+          const t = flight.ground.find((one) => one.id === event.id)!;
+          this.ripple(t.x, -t.y, TANK, '#8a94a8', true);
+        }
+        break;
+      }
+      case 'jam':
+        this.ripple(flight.x, -flight.y, 26, '#58c4ff', true);
+        for (const e of flight.enemies)
+          if (!e.dead && !e.parent && e.id !== flight.boss)
+            this.burst(e.x, -e.y, 8, '#8fd4ff', 0.4);
+        break;
       case 'blast':
         // Oranžový kruh presne po okraj: sem výbuch dosiahol.
         this.explode(event.x, -event.y, 2.1, false);
@@ -1030,11 +1108,11 @@ export class World {
       this.after(i * 0.11, () => this.puff(x + (Math.random() - 0.5) * 2, z + i * 0.3, 1.2));
   }
   /** Tmavý dym letí pod strelami, aby ich nezakryl. */
-  private puff(x: number, z: number, size: number, spread = 1) {
+  private puff(x: number, z: number, size: number, spread = 1, y = -1.4) {
     if (this.smoke.length >= SMOKE) return;
     this.smoke.push({
       x,
-      y: -1.4 - Math.random(),
+      y: y - Math.random(),
       z,
       vx: (Math.random() - 0.5) * 2 * spread,
       vy: 0.3,
@@ -1068,13 +1146,13 @@ export class World {
     }
   }
 
-  private burst(x: number, z: number, count: number, color: string, power: number) {
+  private burst(x: number, z: number, count: number, color: string, power: number, y = 0) {
     for (let i = 0; i < count && this.live.length < SPARKS; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = (3 + Math.random() * 11) * (0.5 + power * 0.45);
       this.live.push({
         x,
-        y: 0,
+        y,
         z,
         vx: Math.cos(a) * v,
         vy: (Math.random() - 0.3) * v * 0.6,
@@ -1087,13 +1165,21 @@ export class World {
       });
     }
   }
-  private debris(x: number, z: number, count: number, size: number, colors = METAL, force = 1) {
+  private debris(
+    x: number,
+    z: number,
+    count: number,
+    size: number,
+    colors = METAL,
+    force = 1,
+    y = 0,
+  ) {
     for (let i = 0; i < count && this.wrecks.length < SHARDS; i++) {
       const a = Math.random() * Math.PI * 2;
       const v = (2 + Math.random() * 7) * force;
       this.wrecks.push({
         x,
-        y: 0,
+        y,
         z,
         vx: Math.cos(a) * v,
         vy: 2 + Math.random() * 5,
@@ -1119,11 +1205,11 @@ export class World {
     this.scene.add(mesh);
     this.ripples.push({ mesh, age: 0, life: 0.35 + radius * 0.012, radius });
   }
-  private flash(x: number, z: number, color: string, power: number) {
+  private flash(x: number, z: number, color: string, power: number, y = 0.5) {
     const slot = this.flashes.reduce((a, b) => (b.left < a.left ? b : a));
     slot.left = 1;
     slot.light.color.set(color);
-    slot.light.position.set(x, 0.5, z);
+    slot.light.position.set(x, y, z);
     slot.light.userData.power = power;
   }
   private bolt([ax, ay]: [number, number], [bx, by]: [number, number]) {

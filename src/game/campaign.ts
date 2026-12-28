@@ -24,7 +24,20 @@ export interface Mission {
   harder: [Wave[], Wave[], Wave[]];
   boss?: EnemyKind;
   hazard?: Hazard;
+  ground: Site[];
+  /** Tajná misia: kde je poklop, ktorý ju otvorí, čím je iná a koľkonásobok kreditov dáva. */
+  secret?: { host: string; rule: Rule; prize: number };
 }
+/**
+ * Pravidlo tajnej misie: `silent` vypne zbrane, `bare` vypne štít a zdvojnásobí zbrane,
+ * `plunder` strojnásobí kredity zo zeme.
+ */
+export type Rule = 'silent' | 'bare' | 'plunder';
+/** Nádrž vybuchne, sklad má kredity, anténa po zničení umlčí nepriateľov, poklop vedie do tajnej misie. */
+export const TARGETS = ['tank', 'depot', 'mast', 'hatch'] as const;
+export type TargetKind = (typeof TARGETS)[number];
+/** Cieľ na zemi: kedy ho loď míňa (časť misie 0 až 1, ako `sights` v krajine) a kde naprieč poľom. */
+export type Site = [at: number, kind: TargetKind, x: number];
 /** Prekážka krajiny: vietor znáša loď aj strely, výbuchy spod zeme a brány s medzerou sa opakujú. */
 export type Hazard = { kind: 'wind' } | { kind: 'vents' | 'gates'; every: number };
 
@@ -68,6 +81,14 @@ export const MISSIONS: Mission[] = [
       w(80, 'gunship', 1, { path: 'hover', elite: true }),
       ...both(82, 'fighter', 2, 14, { path: 'flank', gap: 1.5 }),
     ],
+    ground: [
+      [0.24, 'tank', 9],
+      [0.25, 'depot', 6],
+      [0.52, 'mast', 9],
+      [0.6, 'depot', -9],
+      [0.61, 'tank', -6],
+      [0.9, 'depot', -10],
+    ],
     harder: [
       [row(30, 'sniper', 2, 16, { path: 'hover' }), w(48, 'wasp', 5, { spread: 5, gap: 0.5 })],
       [row(24, 'warden', 1, 0, { path: 'dash' }), row(70, 'rock', 6, 5)],
@@ -97,6 +118,16 @@ export const MISSIONS: Mission[] = [
       w(97, 'gunship', 1, { path: 'hover', elite: true }),
       ...both(99, 'dart', 8, 11, { path: 'sine', gap: 0.3 }),
     ],
+    ground: [
+      [0.12, 'depot', -8],
+      [0.32, 'tank', -9],
+      [0.33, 'depot', -6],
+      [0.44, 'mast', 10],
+      [0.62, 'hatch', 14],
+      [0.66, 'tank', 3],
+      [0.67, 'depot', 6],
+      [0.9, 'depot', 6],
+    ],
     harder: [
       [row(24, 'sniper', 2, 18, { path: 'hover' }), row(70, 'bomber', 2, 10, { path: 'cross' })],
       [
@@ -121,6 +152,15 @@ export const MISSIONS: Mission[] = [
       row(48, 'gunship', 2, 13, { path: 'hover' }),
       w(58, 'wasp', 6, { spread: 4, gap: 0.4 }),
       w(66, 'fighter', 1, { path: 'hover', elite: true }),
+    ],
+    ground: [
+      [0.12, 'tank', 8],
+      [0.13, 'tank', 11],
+      [0.42, 'depot', -5],
+      [0.5, 'mast', 9],
+      [0.56, 'tank', -9],
+      [0.57, 'depot', -12],
+      [0.85, 'depot', 4],
     ],
     harder: [
       [
@@ -152,6 +192,16 @@ export const MISSIONS: Mission[] = [
       w(84, 'dart', 16, { path: 'loopLeft', gap: 0.17 }),
       w(91, 'spinner', 1, { path: 'hover', elite: true }),
       row(94, 'fighter', 2, 20, { path: 'hover' }),
+    ],
+    ground: [
+      [0.1, 'depot', -9],
+      [0.3, 'tank', 2],
+      [0.31, 'tank', -1],
+      [0.4, 'mast', 10],
+      [0.62, 'depot', 8],
+      [0.63, 'tank', 5],
+      [0.66, 'mast', -8],
+      [0.9, 'depot', -7],
     ],
     harder: [
       [w(26, 'hauler', 3, { path: 'cross', gap: 1.4 }), row(61, 'warden', 1, 0, { path: 'dash' })],
@@ -185,6 +235,19 @@ export const MISSIONS: Mission[] = [
       w(97, 'gunship', 1, { path: 'hover', elite: true }),
       w(98, 'wasp', 8, { spread: 3.5, gap: 0.5 }),
     ],
+    ground: [
+      [0.1, 'tank', -6],
+      [0.11, 'depot', -9],
+      [0.16, 'depot', 5],
+      [0.42, 'mast', 4],
+      [0.5, 'tank', -10],
+      [0.51, 'tank', -7],
+      [0.52, 'depot', -4],
+      [0.61, 'hatch', -16],
+      [0.68, 'depot', 7],
+      [0.9, 'tank', 5],
+      [0.91, 'depot', 2],
+    ],
     harder: [
       [
         ...both(30, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
@@ -213,6 +276,15 @@ export const MISSIONS: Mission[] = [
       row(57, 'tower', 4, 7),
       row(61, 'gunship', 2, 12, { path: 'dash' }),
       w(72, 'bomber', 1, { path: 'cross', elite: true }),
+    ],
+    ground: [
+      [0.12, 'tank', -8],
+      [0.13, 'depot', -5],
+      [0.22, 'mast', 7],
+      [0.48, 'tank', -9],
+      [0.49, 'tank', -6],
+      [0.6, 'depot', 9],
+      [0.61, 'tank', 6],
     ],
     harder: [
       [
@@ -247,6 +319,17 @@ export const MISSIONS: Mission[] = [
       w(94, 'warden', 1, { path: 'hover', elite: true }),
       ...both(95, 'wasp', 5, 9, { gap: 0.6 }),
     ],
+    ground: [
+      [0.1, 'depot', 7],
+      [0.11, 'tank', 4],
+      [0.2, 'mast', -9],
+      [0.3, 'hatch', -15],
+      [0.54, 'tank', 7],
+      [0.55, 'depot', 10],
+      [0.62, 'depot', -6],
+      [0.68, 'mast', 12],
+      [0.9, 'depot', 4],
+    ],
     harder: [
       [
         ...both(18, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
@@ -277,6 +360,17 @@ export const MISSIONS: Mission[] = [
       row(99, 'spinner', 1, 0, { path: 'hover', elite: true }),
       ...both(101, 'fighter', 4, 14, { path: 'flank', gap: 0.7 }),
     ],
+    ground: [
+      [0.12, 'tank', -6],
+      [0.13, 'depot', -9],
+      [0.24, 'mast', 8],
+      [0.3, 'depot', 3],
+      [0.6, 'tank', 8],
+      [0.61, 'depot', 11],
+      [0.68, 'mast', -7],
+      [0.74, 'depot', -2],
+      [0.95, 'depot', -8],
+    ],
     harder: [
       [
         ...both(22, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
@@ -305,6 +399,15 @@ export const MISSIONS: Mission[] = [
       row(68, 'tower', 5, 6),
       w(72, 'warden', 1, { path: 'hover', elite: true }),
     ],
+    ground: [
+      [0.12, 'depot', -8],
+      [0.13, 'tank', -5],
+      [0.26, 'mast', 6],
+      [0.33, 'depot', -10],
+      [0.64, 'tank', -4],
+      [0.65, 'tank', -7],
+      [0.72, 'depot', 8],
+    ],
     harder: [
       [
         ...both(20, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
@@ -320,7 +423,132 @@ export const MISSIONS: Mission[] = [
   },
 ];
 
+/** Tajné misie; index pokračuje za `MISSIONS`, aby ich let aj hangár brali rovnako. */
+export const SECRETS: Mission[] = [
+  {
+    id: 'ice-x',
+    world: 'ice',
+    secret: { host: 'ice-2', rule: 'silent', prize: 3.5 },
+    waves: [
+      row(3, 'rock', 4, 8),
+      row(7, 'rock', 5, 7),
+      ...both(12, 'wasp', 2, 10, { gap: 1.2 }),
+      row(17, 'mine', 5, 7),
+      ...both(22, 'dart', 7, 10, { path: 'sine', gap: 0.3 }),
+      row(28, 'tower', 2, 18),
+      row(32, 'rock', 6, 6),
+      w(37, 'wasp', 5, { spread: 5, gap: 0.8 }),
+      row(43, 'mine', 6, 6),
+      w(47, 'dart', 12, { path: 'loopLeft', gap: 0.25 }),
+      row(53, 'rock', 6, 6),
+      row(57, 'sniper', 2, 16, { path: 'hover' }),
+    ],
+    harder: [
+      [row(25, 'rock', 5, 7), w(50, 'wasp', 4, { spread: 6, gap: 0.8 })],
+      [w(35, 'dart', 12, { path: 'loopRight', gap: 0.25 }), row(40, 'tower', 3, 11)],
+      [row(15, 'rock', 6, 6), row(48, 'fighter', 3, 10, { path: 'flank' })],
+    ],
+    ground: [],
+  },
+  {
+    id: 'lava-x',
+    world: 'lava',
+    secret: { host: 'lava-2', rule: 'bare', prize: 2.5 },
+    hazard: { kind: 'vents', every: 6 },
+    waves: [
+      ...both(3, 'dart', 8, 10, { path: 'sine', gap: 0.2 }),
+      row(9, 'fighter', 4, 7, { path: 'hover' }),
+      row(16, 'mine', 6, 6),
+      w(20, 'dart', 16, { path: 'loopLeft', gap: 0.16 }),
+      row(26, 'gunship', 2, 14, { path: 'hover' }),
+      ...both(33, 'wasp', 4, 9, { gap: 0.6 }),
+      row(38, 'rock', 7, 5),
+      row(42, 'bomber', 2, 10, { path: 'cross' }),
+      ...both(48, 'dart', 10, 11, { path: 'sine', gap: 0.18 }),
+      row(54, 'warden', 1, 0, { path: 'dash' }),
+      w(62, 'gunship', 1, { path: 'hover', elite: true }),
+    ],
+    harder: [
+      [row(30, 'tower', 4, 8), row(58, 'fighter', 3, 9, { path: 'hover' })],
+      [w(45, 'spinner', 1, { path: 'dash' }), row(23, 'mine', 6, 6)],
+      [w(36, 'carrier', 1, { path: 'hover' }), row(60, 'sniper', 2, 18, { path: 'hover' })],
+    ],
+    ground: [
+      [0.14, 'tank', -9],
+      [0.15, 'tank', -5.5],
+      [0.27, 'mast', 8],
+      [0.42, 'tank', 0],
+      [0.43, 'tank', 3.5],
+      [0.44, 'depot', -3],
+      [0.62, 'tank', 10],
+      [0.63, 'tank', 6.5],
+      [0.84, 'mast', -4],
+      [0.88, 'depot', 5],
+    ],
+  },
+  {
+    id: 'colony-x',
+    world: 'colony',
+    secret: { host: 'colony-1', rule: 'plunder', prize: 2.5 },
+    waves: [
+      row(4, 'tower', 3, 10),
+      ...both(9, 'fighter', 2, 14, { path: 'flank', gap: 0.9 }),
+      w(16, 'hauler', 3, { path: 'cross', gap: 1.5 }),
+      row(22, 'sniper', 2, 14, { path: 'hover' }),
+      ...both(30, 'wasp', 4, 9, { gap: 0.6 }),
+      row(36, 'gunship', 2, 12, { path: 'hover' }),
+      w(45, 'hauler', 4, { path: 'cross', gap: 1.3 }),
+      row(50, 'tower', 4, 9),
+      row(55, 'spinner', 1, 0, { path: 'dash' }),
+      ...both(61, 'dart', 9, 10, { path: 'sine', gap: 0.2 }),
+      w(68, 'warden', 1, { path: 'hover', elite: true }),
+    ],
+    harder: [
+      [row(27, 'bomber', 2, 10, { path: 'cross' }), row(41, 'warden', 1, 0, { path: 'dash' })],
+      [w(20, 'wasp', 7, { spread: 4, gap: 0.4 }), row(58, 'sniper', 3, 10, { path: 'hover' })],
+      [w(33, 'carrier', 1, { path: 'hover' }), row(64, 'gunship', 2, 16, { path: 'dash' })],
+    ],
+    ground: [
+      [0.1, 'depot', -8],
+      [0.11, 'depot', -4],
+      [0.12, 'tank', -6],
+      [0.18, 'depot', 9],
+      [0.19, 'tank', 6],
+      [0.2, 'depot', 3],
+      [0.27, 'mast', -10],
+      [0.3, 'depot', -3],
+      [0.31, 'tank', 0],
+      [0.32, 'depot', 3],
+      [0.41, 'depot', 12],
+      [0.42, 'tank', 9],
+      [0.43, 'depot', 6],
+      [0.52, 'mast', 4],
+      [0.55, 'depot', -11],
+      [0.56, 'tank', -8],
+      [0.57, 'depot', -5],
+      [0.66, 'depot', 0],
+      [0.67, 'tank', 3],
+      [0.68, 'depot', 6],
+      [0.78, 'depot', -7],
+      [0.79, 'tank', -4],
+      [0.8, 'depot', -1],
+      [0.88, 'mast', 7],
+      [0.91, 'depot', 10],
+    ],
+  },
+];
+/** Všetky misie; prvých deväť je kampaň. */
+export const ALL = [...MISSIONS, ...SECRETS];
+
 export const DIFFICULTIES = 4;
 /** Úroveň nepriateľov: prvá misia 1, posledná na najvyššej obťažnosti 99. */
 export const threat = (difficulty: number, mission: number) =>
-  1 + Math.round((difficulty * MISSIONS.length + mission) * 2.8);
+  1 + Math.round((difficulty * MISSIONS.length + rank(mission)) * 2.8);
+/** Tajná misia je o stupeň ťažšia než tá, v ktorej sa našla. */
+const rank = (mission: number) => {
+  const host = hostOf(mission);
+  return host < 0 ? mission : host + 1;
+};
+/** Misia, v ktorej je poklop do tajnej misie; inak −1. */
+export const hostOf = (mission: number) =>
+  MISSIONS.findIndex((m) => m.id === ALL[mission]!.secret?.host);

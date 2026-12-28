@@ -359,6 +359,19 @@ button.main .price {
   grid-auto-flow: column;
   gap: 8px;
 }
+.missions ol.deep {
+  grid-template-rows: repeat(4, auto);
+}
+.missions li .secret svg {
+  color: #b98cff;
+}
+.missions .hint {
+  flex: 1;
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px dashed var(--quiet);
+  font-size: 14px;
+}
 .missions li {
   display: flex;
   flex-direction: column;

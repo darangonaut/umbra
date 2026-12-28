@@ -62,6 +62,11 @@ function land(shape: Shape, x: number, z: number, stage: number): number {
       const canal = Math.abs(x - Math.sin(z * 0.03) * 16);
       return canal < 5 ? -3 : 0.6 + hash(Math.floor(x / 9), Math.floor(z / 9)) * 1.6 + rough * 0.3;
     }
+    case 'trench': {
+      // Hlboká trhlina s kolmými stenami; dno sa zvoľna vlní.
+      const wall = Math.abs(x - Math.sin(z * 0.035) * 6) - 25 - rough * 3;
+      return Math.min(7.5, Math.max(0, wall) * 2.2) + wave(x, z) * 1.6 - 0.9 + rough * 1.2;
+    }
     case 'hive':
       return (
         Math.abs(Math.sin(x * 0.19 + Math.sin(z * 0.09) * 2) * Math.cos(z * 0.16)) * 7 -
@@ -71,6 +76,14 @@ function land(shape: Shape, x: number, z: number, stage: number): number {
       );
   }
 }
+
+/** Rovná plocha pod cieľom na zemi; `z` je vzdialenosť od začiatku misie, dopredu záporná. */
+export interface Pad {
+  x: number;
+  z: number;
+}
+/** Výška rovnej plochy nad dnom krajiny a jej polomer. */
+export const PAD = { y: 1.2, r: 4 } as const;
 
 interface Chunk {
   index: number;
@@ -90,6 +103,7 @@ export class Terrain {
   private start = 0;
   private span = 1;
   private look: Look = LOOKS['ice-1']!;
+  private pads: Pad[] = [];
 
   constructor() {
     for (let i = 0; i < CHUNKS; i++) {
@@ -127,8 +141,9 @@ export class Terrain {
   }
 
   /** `length` je dĺžka misie v sekundách; v hangári sa ukáže jej druhá polovica. */
-  use(look: Look, length?: number) {
+  use(look: Look, length?: number, pads: Pad[] = []) {
     this.look = look;
+    this.pads = pads;
     for (const mesh of this.liquid) mesh.position.y = DEPTH - 1.5 + look.level;
     // Každý let začne nad iným miestom.
     this.distance = Math.random() * 5000;
@@ -138,6 +153,10 @@ export class Terrain {
     this.move(0, 0);
   }
 
+  /** Kde je práve plocha v súradniciach scény. */
+  place(pad: Pad) {
+    return new THREE.Vector3(pad.x, DEPTH + PAD.y, pad.z - this.start + this.distance);
+  }
   /** Poloha pozdĺž trate; `z` je v súradniciach celej krajiny. */
   private stage(z: number) {
     return Math.min(1, Math.max(0, (-z - this.start) / this.span));
@@ -148,6 +167,10 @@ export class Terrain {
     for (const sight of this.look.sights) {
       const far = Math.hypot(x - sight.x, z + this.start + sight.at * this.span) / sight.r;
       if (far < 1.5) y += (sight.y - y) * Math.min(1, (1.5 - far) * 2);
+    }
+    for (const pad of this.pads) {
+      const far = Math.hypot(x - pad.x, z + this.start - pad.z) / PAD.r;
+      if (far < 1.5) y += (PAD.y - y) * Math.min(1, (1.5 - far) * 2);
     }
     return y;
   }
@@ -233,9 +256,11 @@ export class Terrain {
       const y = this.height(x, world);
       // V hladine nič nestojí.
       if (y < look.level - 0.9) continue;
-      const taken = look.sights.some(
-        (one) => Math.hypot(x - one.x, world + this.start + one.at * this.span) < one.r * 1.15,
-      );
+      const taken =
+        look.sights.some(
+          (one) => Math.hypot(x - one.x, world + this.start + one.at * this.span) < one.r * 1.15,
+        ) ||
+        this.pads.some((pad) => Math.hypot(x - pad.x, world + this.start - pad.z) < PAD.r * 1.3);
       if (taken) continue;
       const size = 0.7 + hash(i, index * 3) * 0.6;
       const [roll, a, b] = [0.5, 0.7, 0.9].map((n) => hash(i + n, index * 7 + 3)) as [
