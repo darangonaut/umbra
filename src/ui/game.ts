@@ -52,6 +52,10 @@ export class Game {
   notices: Notice[] = [];
   readonly sound = new Sound();
   private readonly world: World;
+  /** Na skúšanie: násobok rýchlosti hry. Pri nule stojí a posúva ju len `advance`. */
+  tempo = 1;
+  /** Na skúšanie: riadi loď namiesto kláves. */
+  driver: ((flight: Flight) => Input) | null = null;
   private readonly held = new Set<string>();
   /** Miesto dotyku na telefóne; myš loď neovláda. */
   private finger: { x: number; y: number } | null = null;
@@ -219,12 +223,27 @@ export class Game {
     // Po návrate na kartu sa zmeškaný čas nedobieha.
     const dt = Math.min(0.05, (time - this.last) / 1000);
     this.last = time;
+    if (this.tempo <= 0) return;
+    this.tick(dt * this.tempo);
+    if (this.flight && time - this.painted > 66) {
+      this.painted = time;
+      this.changed();
+    }
+  };
+  /** Odohrá kus hry naraz a nakreslí až jeho koniec. */
+  advance(seconds: number) {
+    const { flight } = this;
+    for (let left = seconds; left > 0 && this.flight === flight; left -= 1 / 30)
+      this.tick(Math.min(left, 1 / 30), left <= 1 / 30);
+    this.changed();
+  }
+  private tick(dt: number, draw = true) {
     const { flight } = this;
     if (flight && !this.paused) {
       this.rest += dt;
       const input = this.input();
       while (this.rest >= STEP) {
-        step(flight, input);
+        step(flight, this.driver?.(flight) ?? input);
         this.rest -= STEP;
       }
       for (const event of flight.events) {
@@ -235,17 +254,13 @@ export class Game {
           this.notify(this.itemName(event.item), `r${event.item.rarity}`);
       }
     }
-    this.world.frame(flight, this.paused ? 0 : dt, this.paused);
+    this.world.frame(flight, this.paused ? 0 : dt, this.paused, draw);
     if (flight) {
       flight.events.length = 0;
       if (flight.state !== 'flying' && flight.after > (flight.state === 'won' ? 3 : 2.2))
         this.finish(flight);
-      else if (time - this.painted > 66) {
-        this.painted = time;
-        this.changed();
-      }
     }
-  };
+  }
   /** Názvy sú v textoch rozhrania; nastaví ich `main.tsx`, aby tu nebol kruhový import. */
   itemName: (item: Item) => string = (item) => item.base;
 

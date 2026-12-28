@@ -332,7 +332,7 @@ export class World {
   }
 
   /** `flight` je null v hangári; `dt` nula pri pauze. */
-  frame(flight: Flight | null, dt: number, still: boolean) {
+  frame(flight: Flight | null, dt: number, still: boolean, draw = true) {
     this.clock += dt;
     if (flight) for (const event of flight.events) this.react(event, flight);
     this.terrain.move(dt * (flight?.bubble ? 0.5 : 1), this.clock);
@@ -348,7 +348,7 @@ export class World {
     }
     this.moveEffects(dt);
     this.placeCamera(flight, still ? 0 : dt);
-    this.composer.render();
+    if (draw) this.composer.render();
   }
 
   private placeCamera(flight: Flight | null, dt: number) {

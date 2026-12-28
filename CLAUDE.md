@@ -28,3 +28,5 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Bot, ktorý „prehráva“, mohol len vyčerpať 400 s limit: over `state`, kým zmeníš obťažnosť.
 - Verejné repo `darangonaut/umbra`, hra beží na https://darangonaut.github.io/umbra/ (`npm run deploy:pages`).
   Živú verziu over cez `URL=https://darangonaut.github.io/umbra/ node tests/e2e/controls.mjs`.
+- Hranie na skúšku: `node tests/e2e/play.mjs serve` a potom `node tests/e2e/play.mjs help`. Hra stojí medzi príkazmi, takže ju môže
+  hrať aj agent; let sa odohrá zrýchlene. Rýchlosť sa dá meniť aj v prehliadači: `umbra.tempo = 4` v konzole.

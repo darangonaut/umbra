@@ -100,6 +100,21 @@ function decide(f: Flight, skill: Skill): [number, number] {
   return best;
 }
 
+/** Pilot, ktorý sa rozhoduje len tak často, ako stíha človek s danou šikovnosťou. */
+export function autopilot(skill: Skill): (f: Flight) => Input {
+  const input: Input = { x: 0, y: 0, target: null, fire: true, bomb: false };
+  let wait = 0;
+  return (f) => {
+    wait -= STEP;
+    if (wait <= 0) {
+      wait = skill.react;
+      [input.x, input.y] = decide(f, skill);
+      input.bomb = f.bombs > 0 && f.hull < f.ship.hull * 0.45 && f.bullets.length > 8;
+    }
+    return input;
+  };
+}
+
 /** Najnižší stav trupu počas posledného letu. */
 let lowest = 1;
 
@@ -111,17 +126,10 @@ export function fly(
   skill: Skill,
 ): Flight {
   const f = newFlight(loadout(pilot), difficulty, mission, seed);
-  const input: Input = { x: 0, y: 0, target: null, fire: true, bomb: false };
-  let wait = 0;
+  const pilotage = autopilot(skill);
   lowest = 1;
   while (f.after < 4 && f.time < 400) {
-    wait -= STEP;
-    if (wait <= 0) {
-      wait = skill.react;
-      [input.x, input.y] = decide(f, skill);
-      input.bomb = f.bombs > 0 && f.hull < f.ship.hull * 0.45 && f.bullets.length > 8;
-    }
-    step(f, input);
+    step(f, pilotage(f));
     f.events.length = 0;
     lowest = Math.min(lowest, f.hull / f.ship.hull);
   }
@@ -190,7 +198,13 @@ export interface Log {
   kills: number;
 }
 
-export function campaign(seed: number, skill: Skill, branches?: [Branch, Branch], limit = 160) {
+export function campaign(
+  seed: number,
+  skill: Skill,
+  branches?: [Branch, Branch],
+  limit = 160,
+  until = { difficulty: 4, mission: 0 },
+) {
   const pilot = newPilot(seed);
   const log: Log[] = [];
   let tries = 0;
@@ -198,6 +212,7 @@ export function campaign(seed: number, skill: Skill, branches?: [Branch, Branch]
   while (flights < limit) {
     const { difficulty, mission } = frontier(pilot);
     if (pilot.done[difficulty]! >= MISSIONS.length) break;
+    if (difficulty === until.difficulty && mission === until.mission) break;
     manage(pilot, branches);
     const f = fly(pilot, difficulty, mission, seed * 1000 + flights, skill);
     flights++;
