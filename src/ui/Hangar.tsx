@@ -45,8 +45,10 @@ import {
   xpNeeded,
   type Pilot,
 } from '@/game/pilot';
+import { PAINTS, PAINT_LEGS, endlessOpen } from '@/game/endless';
 import { PERK } from '@/game/stats';
 import { t } from './lang';
+import { Milestones } from './Endless';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
 import { Details, Tile } from './Item';
@@ -56,6 +58,7 @@ import {
   HAZARD,
   MORE,
   MISSION,
+  PAINT,
   PROBLEM,
   SLOT,
   WORLD,
@@ -141,12 +144,14 @@ function Missions({ game }: { game: Game }) {
   const next = frontier(pilot);
   const [difficulty, setDifficulty] = useState(next.difficulty);
   const [chosen, setChosen] = useState(next.mission);
+  const [endless, setEndless] = useState(false);
   const [name, text] = MISSION[ALL[chosen]!.id]!;
   const level = threat(difficulty, chosen);
   const { secret } = ALL[chosen]!;
   const owned = tier(pilot, ALL[chosen]!.id);
   const choose = (mission: number) => {
     setChosen(mission);
+    setEndless(false);
     game.preview(mission);
   };
   const pick = (d: number) => {
@@ -163,7 +168,7 @@ function Missions({ game }: { game: Game }) {
     <button
       className={`${ALL[i]!.world} ${ALL[i]!.secret ? 'secret' : ''}`}
       disabled={!missionOpen(pilot, difficulty, i)}
-      aria-pressed={i === chosen}
+      aria-pressed={i === chosen && !endless}
       onClick={() => choose(i)}
     >
       <b>{MISSION[ALL[i]!.id]![0]}</b>
@@ -181,7 +186,7 @@ function Missions({ game }: { game: Game }) {
           <button
             key={d}
             disabled={!difficultyOpen(pilot, d)}
-            aria-pressed={d === difficulty}
+            aria-pressed={d === difficulty && !endless}
             onClick={() => pick(d)}
           >
             {DIFFICULTY[d]}
@@ -217,43 +222,66 @@ function Missions({ game }: { game: Game }) {
           </Fragment>
         ))}
       </ol>
-      <footer>
-        <div>
-          <h2>{name}</h2>
-          <p>{text}</p>
-          {HAZARD[ALL[chosen]!.id] && <p className="warn">{HAZARD[ALL[chosen]!.id]}</p>}
-          {secret && (
-            <p className="boon">
-              {owned > 0 && <span>{t`Máš natrvalo: ${boon(secret.rule, owned)}.`}</span>}
-              {!missionDone(pilot, difficulty, chosen) && (
-                <span>{t`Za splnenie natrvalo: ${boon(secret.rule, owned + 1)}.`}</span>
-              )}
-              {!enlightened(pilot) && (
-                <span className="quiet">{t`Všetky tri tajné misie dajú lodi fialový náter a prezradia, kto stroje zapol.`}</span>
-              )}
+      {endlessOpen(pilot) && (
+        <button className="endless" aria-pressed={endless} onClick={() => setEndless(true)}>
+          <b>{t`Nekonečný let`}</b>
+          <span>
+            {pilot.endless ? t`rekord: ${pilot.endless}` : t`po každom bossovi si vyberieš úpravu`}
+          </span>
+        </button>
+      )}
+      {endless ? (
+        <footer ref={reveal}>
+          <div>
+            <h2>{t`Nekonečný let`}</h2>
+            <p>{t`Úsek za úsekom, každý ťažší a s bossom na konci. Po ňom si vyberieš jednu z troch úprav.`}</p>
+            <p className="quiet">{t`Čo získaš, je hneď tvoje, aj keď potom prehráš.`}</p>
+            <Milestones best={pilot.endless} />
+          </div>
+          <button className="main" onClick={() => game.launchRun()}>{t`Vzlietnuť`}</button>
+        </footer>
+      ) : (
+        <footer>
+          <div>
+            <h2>{name}</h2>
+            <p>{text}</p>
+            {HAZARD[ALL[chosen]!.id] && <p className="warn">{HAZARD[ALL[chosen]!.id]}</p>}
+            {secret && (
+              <p className="boon">
+                {owned > 0 && <span>{t`Máš natrvalo: ${boon(secret.rule, owned)}.`}</span>}
+                {!missionDone(pilot, difficulty, chosen) && (
+                  <span>{t`Za splnenie natrvalo: ${boon(secret.rule, owned + 1)}.`}</span>
+                )}
+                {!enlightened(pilot) && (
+                  <span className="quiet">{t`Všetky tri tajné misie dajú lodi fialový náter a prezradia, kto stroje zapol.`}</span>
+                )}
+              </p>
+            )}
+            <p className="quiet">
+              {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (missionDone(pilot, difficulty, chosen) ? REPLAY : 1))} kreditov.`}
+              {ALL[chosen]!.secret?.rule !== 'silent' && ` ${t`Za zostrely pribudnú ďalšie.`}`}
+              {ALL[chosen]!.secret &&
+                !missionDone(pilot, difficulty, chosen) &&
+                ` ${t`Prvé splnenie dá aspoň epický nález.`}`}
+              {difficulty > 0 && ` ${MORE[difficulty]}`}
+              {level > pilot.level + 6 && <strong> {t`Na teba sú zatiaľ silní.`}</strong>}
             </p>
-          )}
-          <p className="quiet">
-            {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (missionDone(pilot, difficulty, chosen) ? REPLAY : 1))} kreditov.`}
-            {ALL[chosen]!.secret?.rule !== 'silent' && ` ${t`Za zostrely pribudnú ďalšie.`}`}
-            {ALL[chosen]!.secret &&
-              !missionDone(pilot, difficulty, chosen) &&
-              ` ${t`Prvé splnenie dá aspoň epický nález.`}`}
-            {difficulty > 0 && ` ${MORE[difficulty]}`}
-            {level > pilot.level + 6 && <strong> {t`Na teba sú zatiaľ silní.`}</strong>}
-          </p>
-        </div>
-        <button
-          className="main"
-          onClick={() => game.launch(difficulty, chosen)}
-        >{t`Vzlietnuť`}</button>
-      </footer>
+          </div>
+          <button
+            className="main"
+            onClick={() => game.launch(difficulty, chosen)}
+          >{t`Vzlietnuť`}</button>
+        </footer>
+      )}
       {difficulty === 0 && !difficultyOpen(pilot, 1) && (
-        <p className="quiet">{t`Ťažká obťažnosť sa otvorí po porazení Matky.`}</p>
+        <p className="quiet">{t`Po porazení Matky sa otvorí Ťažká obťažnosť a nekonečný let.`}</p>
       )}
     </section>
   );
 }
+
+/** Na telefóne by tlačidlo na vzlietnutie ostalo pod okrajom. */
+const reveal = (one: HTMLElement | null) => one?.scrollIntoView({ block: 'nearest' });
 
 function Upgrade({ game, item }: { game: Game; item: Item }) {
   const cost = upgradePrice(item);
@@ -293,6 +321,10 @@ function Gear({ game }: { game: Game }) {
   );
   const flow = Math.round(ship.energyRegen);
   const hungry = need > flow;
+  const paints = PAINTS.filter(
+    (one) =>
+      one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
+  );
   return (
     <section className="panel page gear">
       <div className="mounted">
@@ -318,6 +350,20 @@ function Gear({ game }: { game: Game }) {
       </dl>
       {hungry && (
         <p className="warn">{t`Zbrane chcú viac energie, než generátor vyrobí. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
+      )}
+      {paints.length > 1 && (
+        <div className="paints" role="group" aria-label={t`Náter lode`}>
+          <span>{t`Náter lode`}</span>
+          {paints.map((one) => (
+            <button
+              key={one}
+              aria-pressed={pilot.paint === one}
+              onClick={() => game.act((p) => void (p.paint = one))}
+            >
+              {PAINT[one]}
+            </button>
+          ))}
+        </div>
       )}
       <div className="split">
         <div>

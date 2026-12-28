@@ -1,0 +1,128 @@
+import { describe, expect, it } from 'vitest';
+import { MISSIONS } from '@/game/campaign';
+import {
+  LEGEND,
+  MOD,
+  PAINT_LEGS,
+  endlessOpen,
+  land,
+  newRun,
+  nextLeg,
+  offers,
+  type ModId,
+} from '@/game/endless';
+import { FIELD, STEP, step, type Flight, type Input } from '@/game/flight';
+import { newPilot } from '@/game/pilot';
+
+const IDLE: Input = { x: 0, y: 0, target: null, fire: true, bomb: false };
+const veteran = () => {
+  const pilot = newPilot(1);
+  pilot.done = [MISSIONS.length, 0, 0, 0];
+  return pilot;
+};
+const won = (f: Flight) => Object.assign(f, { state: 'won' as const });
+
+describe('nekonečný let', () => {
+  it('otvorí sa až po porazení Matky', () => {
+    const pilot = newPilot(1);
+    pilot.done[0] = MISSIONS.length - 1;
+    expect(endlessOpen(pilot)).toBe(false);
+    expect(endlessOpen(veteran())).toBe(true);
+  });
+  it('každý úsek má bossa, je ťažší a bossovia ani krajina sa hneď neopakujú', () => {
+    const pilot = veteran();
+    const run = newRun(pilot, 5);
+    let before: Flight | null = null;
+    for (let i = 0; i < 12; i++) {
+      const f = nextLeg(run, pilot);
+      expect(f.mission.boss).toBeTruthy();
+      expect(f.total).toBeGreaterThan(20);
+      if (before) {
+        expect(f.threat).toBeGreaterThan(before.threat);
+        expect(f.mission.id).not.toBe(before.mission.id);
+        expect(f.mission.boss).not.toBe(before.mission.boss);
+      }
+      land(run, pilot, won(f));
+      before = f;
+    }
+  });
+  it('korisť sa pripíše po každom úseku a prehra ju nevezme', () => {
+    const pilot = veteran();
+    const run = newRun(pilot, 5);
+    const { credits } = pilot;
+    land(run, pilot, Object.assign(won(nextLeg(run, pilot)), { credits: 500 }));
+    const after = pilot.credits;
+    expect(after).toBeGreaterThan(credits + 500);
+    land(run, pilot, Object.assign(nextLeg(run, pilot), { state: 'lost' as const, credits: 70 }));
+    expect(pilot.credits).toBe(after + 70);
+    expect([run.legs, pilot.endless]).toEqual([1, 1]);
+    expect(pilot.done).toEqual([MISSIONS.length, 0, 0, 0]);
+  });
+  it('poškodenie sa prenáša, po bossovi sa opraví len časť', () => {
+    const pilot = veteran();
+    const run = newRun(pilot, 5);
+    const f = won(nextLeg(run, pilot));
+    f.hull = f.ship.hull * 0.2;
+    land(run, pilot, f);
+    const next = nextLeg(run, pilot);
+    expect(next.hull / next.ship.hull).toBeCloseTo(0.55);
+    expect(next.bombs).toBe(f.bombs + 1);
+  });
+  it('míľniky dajú náter a legendárny kus len prvý raz', () => {
+    const pilot = veteran();
+    const legends = () => {
+      const run = newRun(pilot, 5);
+      for (let i = 0; i < PAINT_LEGS.moss; i++) land(run, pilot, won(nextLeg(run, pilot)));
+      return run.loot.filter((one) => one.rarity === 4).length;
+    };
+    expect(LEGEND).toBeLessThan(PAINT_LEGS.moss);
+    expect(legends()).toBe(1);
+    expect(pilot.paint).toBe('moss');
+    pilot.paint = 'plain';
+    expect(legends()).toBe(0);
+    expect(pilot.paint).toBe('plain');
+  });
+  it('každá úprava let naozaj zmení a pilotovi neostane', () => {
+    const pilot = veteran();
+    const shape = (mods: ModId[]) => {
+      const run = { ...newRun(pilot, 5), mods, legs: 1, bombs: 1 };
+      const f = nextLeg(run, pilot);
+      land(run, veteran(), won(f));
+      return JSON.stringify([
+        f.rules,
+        { ...f.ship, perks: [...f.ship.perks] },
+        run.bombs,
+        run.hull,
+      ]);
+    };
+    const plain = shape([]);
+    for (const id of Object.keys(MOD) as ModId[]) expect(shape([id]), id).not.toBe(plain);
+    expect(shape([])).toBe(plain);
+  });
+  it('ponúkne tri rôzne úpravy a jednorazovú druhýkrát nie', () => {
+    const pilot = veteran();
+    const run = newRun(pilot, 5);
+    run.mods = ['ricochet', 'medic', 'twin'];
+    for (let i = 0; i < 50; i++) {
+      const three = offers(run, pilot);
+      expect(new Set(three).size).toBe(3);
+      expect(three.some((id) => run.mods.includes(id))).toBe(false);
+    }
+  });
+  it('odrazená strela sa vráti do poľa, bez úpravy zmizne', () => {
+    const back = (mods: ModId[]) => {
+      const pilot = veteran();
+      const f = nextLeg({ ...newRun(pilot, 5), mods }, pilot);
+      f.spawns = [];
+      f.ground = [];
+      let seen = false;
+      for (let t = 0; t < 3; t += STEP) {
+        step(f, IDLE);
+        seen ||= f.shots.some((s) => s.vy < 0 && Math.abs(s.y) < FIELD.y);
+      }
+      return seen;
+    };
+    expect(back(['ricochet'])).toBe(true);
+    expect(back([])).toBe(false);
+  });
+});

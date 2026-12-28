@@ -375,6 +375,63 @@ button.main .price {
 .missions .boon span:not(.quiet) {
   color: #c9a6ff;
 }
+.missions .endless {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+  text-align: left;
+  border-left: 6px solid #b98cff;
+}
+.missions .endless span {
+  font-weight: 500;
+  font-size: 14px;
+  color: var(--quiet);
+}
+.box.choice {
+  width: min(760px, 100%);
+}
+.mods {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+.mods button {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  padding: 14px;
+  text-align: left;
+}
+.mods b {
+  font-size: 19px;
+}
+.mods span {
+  font-weight: 500;
+  line-height: 1.25;
+}
+@media (max-width: 600px) {
+  .mods {
+    grid-template-columns: 1fr;
+  }
+}
+.paints {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 10px 0 0;
+}
+.paints span {
+  color: var(--quiet);
+  margin-right: 4px;
+}
+.paints button {
+  padding: 5px 10px;
+  font-size: 14px;
+}
 .missions .hint {
   flex: 1;
   margin: 0;

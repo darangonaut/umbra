@@ -23,6 +23,7 @@ import {
   VENT,
 } from '@/game/flight';
 import type { Item, Slot } from '@/game/items';
+import type { Paint } from '@/game/pilot';
 import { PERK } from '@/game/stats';
 import { M, RARITY_COLOR, discard } from './kit';
 import { enemyModel, moduleModel, playerShip, stumpModel } from './models';
@@ -421,9 +422,9 @@ export class World {
     }
   }
 
-  setShip(gear: Partial<Record<Slot, Item>>, twin: boolean, dark: boolean) {
+  setShip(gear: Partial<Record<Slot, Item>>, twin: boolean, paint: Paint) {
     discard(this.ship);
-    this.ship = playerShip(gear, dark);
+    this.ship = playerShip(gear, paint);
     this.keepPaint(this.ship);
     this.scene.add(this.ship);
     if (this.twin) discard(this.twin);

@@ -63,6 +63,31 @@ assert.ok(
   (await page.evaluate(() => window.umbra.pilot.credits)) > 1200,
   'zatvorenie počas letu nezahodí korisť',
 );
+
+// Nekonečný let: po bossovi výber úpravy, korisť a rekord prežijú zatvorenie stránky.
+await page.evaluate(() => {
+  window.umbra.pilot.done = [9, 0, 0, 0];
+  window.umbra.go('hangar');
+});
+await page.getByRole('button', { name: /^Nekonečný let/ }).click();
+await page.getByRole('button', { name: 'Vzlietnuť' }).click();
+await page.evaluate(() => {
+  const { umbra } = window;
+  Object.assign(umbra.flight, { spawns: [], enemies: [], boss: 1 });
+  for (let i = 0; i < 30 && umbra.flight; i++) umbra.advance(0.5);
+});
+await page.getByRole('dialog', { name: 'Výber úpravy' }).waitFor();
+await page.keyboard.press('Space');
+assert.equal(
+  await page.evaluate(() => window.umbra.screen),
+  'choice',
+  'medzerník nevyberie úpravu',
+);
+await page.locator('.mods button').first().click();
+assert.equal(await page.evaluate(() => window.umbra.run.mods.length), 1, 'úprava platí');
+await page.reload();
+await page.getByRole('button', { name: /Pokračovať, úroveň/ }).waitFor();
+assert.equal(await page.evaluate(() => window.umbra.pilot.endless), 1, 'rekord sa pamätá');
 await page.getByRole('button', { name: 'English' }).click();
 await page.getByRole('button', { name: /Continue, level [3-9]/ }).waitFor();
 await page.reload();

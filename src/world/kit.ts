@@ -34,6 +34,11 @@ export const M = {
   steel: paint('#7b879c'),
   /** Temný náter hráča: svieti viac než ostatné, inak loď nad nočnou krajinou zmizne. */
   shade: paint('#7d8097', { emissiveIntensity: 0.5 }),
+  snow: paint('#c3dbe8', { emissiveIntensity: 0.35 }),
+  frost: paint('#2f8aa3', { emissiveIntensity: 0.4 }),
+  lichen: paint('#98a58a', { emissiveIntensity: 0.35 }),
+  moss: paint('#3f7a55', { emissiveIntensity: 0.45 }),
+  brass: paint('#b58a34', { emissiveIntensity: 0.4 }),
   dusk: paint('#6b4fb0', { emissiveIntensity: 0.6 }),
   dark: paint('#3f4757'),
   gold: paint('#a98c48'),

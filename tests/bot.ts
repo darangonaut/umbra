@@ -1,4 +1,5 @@
 import { MISSIONS, SECRETS, hostOf } from '@/game/campaign';
+import { land, newRun, nextLeg, offers } from '@/game/endless';
 import {
   BEAM,
   BLAST,
@@ -130,7 +131,10 @@ export function fly(
   seed: number,
   skill: Skill,
 ): Flight {
-  const f = newFlight(loadout(pilot), difficulty, mission, seed);
+  return finish(newFlight(loadout(pilot), difficulty, mission, seed), skill);
+}
+
+function finish(f: Flight, skill: Skill): Flight {
   const pilotage = autopilot(skill);
   lowest = 1;
   while (f.after < 4 && f.time < 400) {
@@ -139,6 +143,26 @@ export function fly(
     lowest = Math.min(lowest, f.hull / f.ship.hull);
   }
   return f;
+}
+
+/** Jeden nekonečný let; z ponuky berie prvú úpravu. Vráti aj trvanie, aby sa našiel bot, ktorý len vyčerpal čas. */
+export function endless(pilot: Pilot, seed: number, skill: Skill, limit = 30) {
+  const run = newRun(pilot, seed);
+  let time = 0;
+  let longest = 0;
+  let stuck = false;
+  while (run.legs < limit) {
+    const f = finish(nextLeg(run, pilot), skill);
+    time += f.time;
+    longest = Math.max(longest, f.time);
+    land(run, pilot, f);
+    if (f.state !== 'won') {
+      stuck = f.state === 'flying';
+      break;
+    }
+    run.mods.push(offers(run, pilot)[0]!);
+  }
+  return { run, time, longest, stuck };
 }
 
 export const report = (f: Flight): Report => ({

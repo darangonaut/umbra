@@ -26,7 +26,7 @@ export const BAG = 40;
 const STOCK = 8;
 
 export interface Pilot {
-  version: 2;
+  version: 3;
   rng: Rng;
   level: number;
   /** Skúsenosti od začiatku terajšej úrovne. */
@@ -41,7 +41,12 @@ export interface Pilot {
   done: number[];
   /** Nájdené tajné misie a na ktorých obťažnostiach sú splnené. */
   secrets: Record<string, number[]>;
+  /** Najviac úsekov v nekonečnom lete. */
+  endless: number;
+  paint: Paint;
 }
+/** Fialový je za tajné misie, ostatné za úseky nekonečného letu. */
+export type Paint = 'plain' | 'violet' | 'frost' | 'moss' | 'gold';
 
 /** Rastie rovnako rýchlo ako odmeny za nepriateľov, preto tempo postupu ostáva po celú hru podobné. */
 export const xpGrowth = (level: number) => 1.055 ** (level - 1);
@@ -50,7 +55,7 @@ export const xpNeeded = (level: number) =>
 
 export function newPilot(seed: number): Pilot {
   const pilot: Pilot = {
-    version: 2,
+    version: 3,
     rng: { seed },
     level: 1,
     xp: 0,
@@ -62,6 +67,8 @@ export function newPilot(seed: number): Pilot {
     masteries: [],
     done: Array.from({ length: DIFFICULTIES }, () => 0),
     secrets: {},
+    endless: 0,
+    paint: 'plain',
   };
   const start = { front: 'pulse', shield: 'veil', generator: 'reactor', hull: 'falcon' } as const;
   for (const [slot, base] of Object.entries(start) as [Slot, 'pulse'][])
@@ -298,9 +305,8 @@ export function settle(
   report: Report,
 ): { levels: number; sold: Item[]; bonus: number } {
   let bonus = 0;
-  const levels = gainXp(pilot, report.xp);
   if (report.found) pilot.secrets[report.found] ??= [];
-  pilot.credits += Math.round(report.credits);
+  const known = enlightened(pilot);
   if (report.won) {
     const { difficulty, mission } = report;
     const first = !missionDone(pilot, difficulty, mission);
@@ -313,7 +319,19 @@ export function settle(
         (first ? 1 : REPLAY),
     );
     pilot.credits += bonus;
+    if (!known && enlightened(pilot)) pilot.paint = 'violet';
   }
+  // Až po zápise výhry, aby sa nový tovar riadil už otvorenou misiou.
+  return { ...bank(pilot, report), bonus };
+}
+
+/** Pripíše skúsenosti, kredity a nálezy; spoločné pre misie aj nekonečný let. */
+export function bank(
+  pilot: Pilot,
+  report: Pick<Report, 'xp' | 'credits' | 'loot' | 'kills' | 'won'>,
+): { levels: number; sold: Item[] } {
+  const levels = gainXp(pilot, report.xp);
+  pilot.credits += Math.round(report.credits);
   pilot.bag.push(...report.loot.map((one) => own(pilot, one)));
   // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový.
   const sold = pilot.bag
@@ -322,7 +340,7 @@ export function settle(
     .slice(0, Math.max(0, pilot.bag.length - BAG));
   for (const item of sold) sell(pilot, item.id);
   if (report.won || report.kills >= RESTOCK_KILLS) restock(pilot);
-  return { levels, sold, bonus };
+  return { levels, sold };
 }
 
 export const reward = (difficulty: number, mission: number) =>

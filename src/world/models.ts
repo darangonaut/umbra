@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Paint } from '@/game/pilot';
 import { ENEMIES, type EnemyKind } from '@/game/enemies';
 import type { BaseId, Item, Slot } from '@/game/items';
 import { Kit, M, RARITY_GLOW } from './kit';
@@ -9,21 +10,28 @@ function named<T extends THREE.Object3D>(object: T, name: string): T {
   return object;
 }
 
-/** Náter za všetky tajné misie: grafit s fialovými svetlami, stále svetlejší než krajina pod ním. */
-const DARK = new Map<THREE.Material, THREE.Material>([
-  [M.hull, M.shade],
-  [M.blue, M.dusk],
-  [M.navy, M.dusk],
-  [M.red, M.violet],
-  [M.cyan, M.violet],
-]);
-export function playerShip(gear: Partial<Record<Slot, Item>>, dark = false): THREE.Group {
+/** Nátery: čím sa nahradí biely trup, modré krídla, červené pruhy a svetlo motorov. */
+const dye = (hull: THREE.Material, wing: THREE.Material, glow: THREE.Material) =>
+  new Map<THREE.Material, THREE.Material>([
+    [M.hull, hull],
+    [M.blue, wing],
+    [M.navy, wing],
+    [M.red, glow],
+    [M.cyan, glow],
+  ]);
+const PAINT: Record<Paint, Map<THREE.Material, THREE.Material>> = {
+  plain: new Map(),
+  violet: dye(M.shade, M.dusk, M.violet),
+  frost: dye(M.snow, M.frost, M.cyan),
+  moss: dye(M.lichen, M.moss, M.green),
+  gold: dye(M.shade, M.brass, M.yellow),
+};
+export function playerShip(gear: Partial<Record<Slot, Item>>, paint: Paint = 'plain'): THREE.Group {
   const ship = buildShip(gear);
-  if (dark)
-    ship.traverse((one) => {
-      if (one instanceof THREE.Mesh)
-        one.material = DARK.get(one.material as THREE.Material) ?? one.material;
-    });
+  ship.traverse((one) => {
+    if (one instanceof THREE.Mesh)
+      one.material = PAINT[paint].get(one.material as THREE.Material) ?? one.material;
+  });
   return ship;
 }
 function buildShip(gear: Partial<Record<Slot, Item>>): THREE.Group {

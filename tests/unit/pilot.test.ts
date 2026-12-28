@@ -300,7 +300,14 @@ describe('kampaň', () => {
   it('starší uložený postup sa prevedie a nič nestratí', () => {
     const old = { ...newPilot(1), version: 1, level: 42, done: [9, 3, 0, 0], secrets: undefined };
     const saved = JSON.parse(JSON.stringify(old));
-    expect(migrate(saved)).toEqual({ ...saved, version: 2, secrets: {} });
+    const now = { ...saved, version: 3, endless: 0 };
+    expect(migrate(saved)).toEqual({ ...now, secrets: {}, paint: 'plain' });
+    const secrets = Object.fromEntries(SECRETS.map((one) => [one.id, [0]]));
+    expect(migrate({ ...saved, version: 2, secrets })).toEqual({
+      ...now,
+      secrets,
+      paint: 'violet',
+    });
     expect(migrate(null)).toBeNull();
     expect(migrate({ version: 99 })).toBeNull();
   });

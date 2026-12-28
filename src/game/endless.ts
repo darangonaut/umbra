@@ -1,0 +1,233 @@
+import { ALL, MISSIONS, threat, type Mission, type Wave } from './campaign';
+import { PLAIN, enemyDamage, takeOff, type Flight, type Rules } from './flight';
+import { growth, makeItem, type Item } from './items';
+import { bank, difficultyOpen, frontier, loadout, type Loadout, type Pilot } from './pilot';
+import { next, pick, type Rng } from './random';
+
+/**
+ * Nekonečný let: úseky zložené z vĺn kampane, na konci každého je boss. Po ňom si hráč vyberie úpravu,
+ * ktorá platí do konca letu. Čo v úseku získa, pripíše sa mu hneď.
+ */
+
+/** Čísla úprav; texty si ich odtiaľto berú. Každá niečo dá a niečo vezme. */
+export const MOD = {
+  ricochet: { shield: 0.5 },
+  finder: { loot: 1, foeSpeed: 0.15 },
+  glass: { power: 0.4, hull: 0.35 },
+  fortress: { shield: 0.8, speed: 0.15 },
+  rapid: { rate: 0.35, energy: 0.25 },
+  sharp: { crit: 0.2, foeShots: 0.15 },
+  novas: { bombs: 2, regen: 0.4 },
+  brittle: { foeHp: 0.25, foeFire: 0.25 },
+  medic: { hull: 0.15 },
+  hunter: { boss: 0.6, foeHp: 0.15 },
+  thick: { foeShots: 0.2, speed: 0.12 },
+  twin: { foeFire: 0.2 },
+} as const;
+export type ModId = keyof typeof MOD;
+/** Druhýkrát by už nič nepridali. */
+const ONCE: ModId[] = ['ricochet', 'medic', 'twin'];
+
+function apply(id: ModId, ship: Loadout, rules: Rules) {
+  switch (id) {
+    case 'ricochet':
+      rules.bounce = true;
+      ship.shield *= 1 - MOD.ricochet.shield;
+      break;
+    case 'finder':
+      ship.stats.loot += MOD.finder.loot;
+      rules.foeSpeed *= 1 + MOD.finder.foeSpeed;
+      break;
+    case 'glass':
+      rules.power *= 1 + MOD.glass.power;
+      ship.hull *= 1 - MOD.glass.hull;
+      break;
+    case 'fortress':
+      ship.shield *= 1 + MOD.fortress.shield;
+      ship.speed *= 1 - MOD.fortress.speed;
+      break;
+    case 'rapid':
+      ship.stats.rate += MOD.rapid.rate;
+      ship.energyRegen *= 1 - MOD.rapid.energy;
+      break;
+    case 'sharp':
+      ship.stats.crit += MOD.sharp.crit;
+      rules.foeShots *= 1 + MOD.sharp.foeShots;
+      break;
+    case 'novas':
+      ship.shieldRegen *= 1 - MOD.novas.regen;
+      break;
+    case 'brittle':
+      rules.foeHp *= 1 - MOD.brittle.foeHp;
+      rules.foeFire *= 1 + MOD.brittle.foeFire;
+      break;
+    case 'medic':
+      ship.hull *= 1 - MOD.medic.hull;
+      break;
+    case 'hunter':
+      ship.stats.boss += MOD.hunter.boss;
+      rules.foeHp *= 1 + MOD.hunter.foeHp;
+      break;
+    case 'thick':
+      rules.foeShots *= 1 - MOD.thick.foeShots;
+      ship.speed *= 1 - MOD.thick.speed;
+      break;
+    case 'twin':
+      ship.perks.add('twin');
+      rules.foeFire *= 1 + MOD.twin.foeFire;
+  }
+}
+
+export interface Run {
+  rng: Rng;
+  /** Koľko úsekov je prejdených. */
+  legs: number;
+  mods: ModId[];
+  difficulty: number;
+  threat: number;
+  /** Krajina naposledy a poradie bossov, aby sa hneď neopakovali. */
+  scenery: string;
+  boss: number;
+  /** Stav lode medzi úsekmi. */
+  hull: number;
+  bombs: number | null;
+  /** Súčet za celý let; pilotovi je už pripísaný. */
+  xp: number;
+  credits: number;
+  kills: number;
+  levels: number;
+  loot: Item[];
+  sold: Item[];
+  /** Rekord pred letom. */
+  before: number;
+}
+
+/** Otvorí sa po porazení Matky. */
+export const endlessOpen = (pilot: Pilot) => difficultyOpen(pilot, 1);
+/** Začína kúsok pod tým, čo má pilot v kampani pred sebou, potom každý úsek pritvrdí. */
+const EASE = 8;
+/**
+ * Výdrž nepriateľov, skúsenosti a kredity rastú za úsek len o úroveň: inak by súboj s bossom trval desať minút
+ * a jeden let by preskočil polovicu kampane. Poškodenie rastie rýchlejšie, preto sa let raz skončí.
+ */
+const STEEP = 1;
+const DANGER = 4;
+/** Koľko trupu sa opraví po bossovi. */
+export const PATCH = 0.35;
+/** V sekundách; vlny sa skladajú z dvoch polovíc rôznych misií. */
+const HALF = 36;
+
+export function newRun(pilot: Pilot, seed: number): Run {
+  const { difficulty, mission } = frontier(pilot);
+  const rng = { seed };
+  return {
+    rng,
+    legs: 0,
+    mods: [],
+    difficulty,
+    threat: Math.max(1, threat(difficulty, mission) - EASE),
+    scenery: '',
+    boss: Math.floor(next(rng) * 3),
+    hull: 1,
+    bombs: null,
+    xp: 0,
+    credits: 0,
+    kills: 0,
+    levels: 0,
+    loot: [],
+    sold: [],
+    before: pilot.endless,
+  };
+}
+
+/** Spiaca trhlina je písaná pre let bez zbraní, jej vlny by boli nudné. */
+const SOURCES = ALL.filter((m) => m.secret?.rule !== 'silent');
+const BOSSES = MISSIONS.flatMap((m) => m.boss ?? []);
+
+function plan(run: Run): Mission {
+  const { rng } = run;
+  const place = pick(
+    rng,
+    ALL.filter((m) => m.id !== run.scenery),
+  );
+  const [a, b] = [pick(rng, SOURCES), pick(rng, SOURCES)];
+  const [flipA, flipB] = [next(rng) < 0.5, next(rng) < 0.5];
+  const turn = (flip: boolean) => (wave: Wave) => (flip ? { ...wave, x: -wave.x } : wave);
+  const mix = (one: Wave[], two: Wave[]) => [
+    ...one.filter((w) => w.at < HALF).map(turn(flipA)),
+    ...two.filter((w) => w.at >= HALF && w.at < HALF * 2).map(turn(flipB)),
+  ];
+  return {
+    id: place.id,
+    world: place.world,
+    waves: mix(a.waves, b.waves),
+    harder: [0, 1, 2].map((i) => mix(a.harder[i]!, b.harder[i]!)) as Mission['harder'],
+    boss: BOSSES[(run.boss + run.legs) % BOSSES.length]!,
+    ...(place.hazard && { hazard: place.hazard }),
+    ground: place.ground.filter(([, kind]) => kind !== 'hatch'),
+  };
+}
+
+export function nextLeg(run: Run, pilot: Pilot): Flight {
+  const ship = loadout(pilot);
+  const rules: Rules = { ...PLAIN, foeDamage: enemyDamage(1 + run.legs * DANGER) };
+  for (const id of run.mods) apply(id, ship, rules);
+  const mission = plan(run);
+  run.scenery = mission.id;
+  const f = takeOff({
+    ship,
+    difficulty: Math.min(3, run.difficulty + Math.floor(run.legs / 3)),
+    plan: mission,
+    index: -1,
+    threat: run.threat + run.legs * STEEP,
+    seed: Math.floor(next(run.rng) * 2 ** 31),
+    replay: false,
+    rules,
+  });
+  f.hull = ship.hull * run.hull;
+  if (run.bombs !== null) f.bombs = run.bombs;
+  return f;
+}
+
+/** Pripíše pilotovi, čo v úseku získal, a pripraví loď na ďalší. */
+export function land(run: Run, pilot: Pilot, f: Flight) {
+  const won = f.state === 'won';
+  const prize = won ? Math.round(220 * growth(f.threat)) : 0;
+  const credits = f.credits + prize;
+  const loot = [...f.loot];
+  if (won) {
+    run.legs++;
+    if (run.legs === LEGEND && pilot.endless < LEGEND)
+      loot.push(makeItem(run.rng, Math.min(100, f.threat), 4));
+    if (run.legs > pilot.endless) {
+      pilot.endless = run.legs;
+      for (const [paint, legs] of Object.entries(PAINT_LEGS))
+        if (legs === run.legs) pilot.paint = paint as keyof typeof PAINT_LEGS;
+    }
+    const medic = run.mods.includes('medic');
+    run.hull = medic ? 1 : Math.min(1, f.hull / f.ship.hull + PATCH);
+    const novas = run.mods.filter((id) => id === 'novas').length * MOD.novas.bombs;
+    run.bombs = Math.min(6, f.bombs + 1 + novas);
+  }
+  const { levels, sold } = bank(pilot, { xp: f.xp, credits, loot, kills: f.kills, won });
+  run.xp += f.xp;
+  run.credits += credits;
+  run.kills += f.kills;
+  run.levels += levels;
+  run.loot.push(...loot);
+  run.sold.push(...sold);
+}
+
+/** Tri rôzne úpravy na výber. */
+export function offers(run: Run, pilot: Pilot): ModId[] {
+  const { perks } = loadout(pilot);
+  const pool = (Object.keys(MOD) as ModId[]).filter(
+    (id) => !(ONCE.includes(id) && run.mods.includes(id)) && !(id === 'twin' && perks.has('twin')),
+  );
+  return [0, 1, 2].map(() => pool.splice(Math.floor(next(run.rng) * pool.length), 1)[0]!);
+}
+
+/** Úsek, za ktorý príde prvý raz legendárny kus, a úseky, ktoré otvoria náter. */
+export const LEGEND = 5;
+export const PAINT_LEGS = { frost: 3, moss: 8, gold: 10 } as const;
+export const PAINTS = ['plain', 'violet', 'frost', 'moss', 'gold'] as const;

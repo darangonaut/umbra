@@ -1,10 +1,10 @@
 import { useState } from 'react';
-import { ALL } from '@/game/campaign';
 import { ENEMIES } from '@/game/enemies';
 import { progress } from '@/game/flight';
 import { MAX_LEVEL, xpNeeded } from '@/game/pilot';
 import { t } from './lang';
 import { BOSS, DIFFICULTY, HAZARD, MISSION, TRAIT, short } from './texts';
+import { Mods } from './Endless';
 import type { Game } from './game';
 import { Icon } from './icons';
 import { Switches } from './Title';
@@ -33,7 +33,7 @@ function Bar({
 
 export function FlightScreen({ game }: { game: Game }) {
   const f = game.flight!;
-  const [name, text] = MISSION[ALL[f.missionIndex]!.id]!;
+  const [name, text] = MISSION[f.mission.id]!;
   const boss = f.enemies.find((e) => e.id === f.boss);
   const parts = boss ? f.enemies.filter((e) => e.parent === boss.id) : [];
   const elite = f.enemies.find((e) => e.traits.length > 0);
@@ -102,13 +102,13 @@ export function FlightScreen({ game }: { game: Game }) {
       {/* Najprv nech kamera dosadne, inak sa nápis kreslí cez loď. */}
       {f.state === 'flying' && f.time > 1.1 && f.time < 5.2 && !game.paused && (
         <div className="intro">
-          <h2>{name}</h2>
-          <p>{HAZARD[f.mission.id] ?? text}</p>
+          <h2>{game.run ? t`Úsek ${game.run.legs + 1}` : name}</h2>
+          <p>{game.run ? name : (HAZARD[f.mission.id] ?? text)}</p>
         </div>
       )}
       {f.state === 'won' && (
         <div className="intro">
-          <h2>{t`Misia splnená`}</h2>
+          <h2>{game.run ? t`Úsek prejdený` : t`Misia splnená`}</h2>
         </div>
       )}
       {f.state === 'lost' && (
@@ -135,7 +135,14 @@ function Pause({ game }: { game: Game }) {
     <div className="cover">
       <div className="panel box" role="dialog" aria-label={t`Pauza`}>
         <h2>{t`Pauza`}</h2>
-        <p className="quiet">{t`${DIFFICULTY[game.flight!.difficulty]!} obťažnosť`}</p>
+        {game.run ? (
+          <>
+            <p>{t`Nekonečný let, úsek ${game.run.legs + 1}`}</p>
+            <Mods mods={game.run.mods} />
+          </>
+        ) : (
+          <p className="quiet">{t`${DIFFICULTY[game.flight!.difficulty]!} obťažnosť`}</p>
+        )}
         <button
           className="main"
           autoFocus
@@ -143,10 +150,11 @@ function Pause({ game }: { game: Game }) {
         >{t`Pokračovať`}</button>
         <Switches game={game} />
         {sure ? (
-          <button
-            className="danger"
-            onClick={() => game.leave()}
-          >{t`Naozaj odísť? Misia sa nesplní, nálezy ostanú.`}</button>
+          <button className="danger" onClick={() => game.leave()}>
+            {game.run
+              ? t`Naozaj skončiť let? Nálezy ostanú.`
+              : t`Naozaj odísť? Misia sa nesplní, nálezy ostanú.`}
+          </button>
         ) : (
           <button onClick={() => setSure(true)}>{t`Vrátiť sa do hangára`}</button>
         )}

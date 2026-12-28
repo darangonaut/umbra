@@ -59,6 +59,7 @@ export interface Shot {
   /** Stred vlnenia. */
   axis: number;
   hit: number[];
+  bounced?: boolean;
   dead: boolean;
 }
 /**
@@ -216,6 +217,7 @@ export interface Flight {
   mission: Mission;
   difficulty: number;
   missionIndex: number;
+  rules: Rules;
   threat: number;
   /** Misia je už splnená: kreditov je menej. */
   replay: boolean;
@@ -282,15 +284,69 @@ export interface Flight {
 /** O koľko sú nepriatelia odolnejší a silnejší než na prvej úrovni. */
 export const enemyHp = (level: number) => 1.064 ** (level - 1);
 export const enemyDamage = (level: number) => 1.056 ** (level - 1);
+const foeDamage = (f: Flight) => enemyDamage(f.threat) * f.rules.foeDamage;
 
-export function newFlight(
+/** Čo v nekonečnom lete menia úpravy; v kampani platí `PLAIN`. */
+export interface Rules {
+  /** Násobok poškodenia hráča. */
+  power: number;
+  foeHp: number;
+  foeDamage: number;
+  foeSpeed: number;
+  foeFire: number;
+  /** Rýchlosť nepriateľských striel. */
+  foeShots: number;
+  /** Strely hráča sa raz odrazia od okraja. */
+  bounce: boolean;
+}
+export const PLAIN: Rules = {
+  power: 1,
+  foeHp: 1,
+  foeDamage: 1,
+  foeSpeed: 1,
+  foeFire: 1,
+  foeShots: 1,
+  bounce: false,
+};
+
+export const newFlight = (
   ship: Loadout,
   difficulty: number,
   mission: number,
   seed: number,
   replay = false,
-): Flight {
-  const plan = ALL[mission]!;
+): Flight =>
+  takeOff({
+    ship,
+    difficulty,
+    plan: ALL[mission]!,
+    index: mission,
+    threat: threat(difficulty, mission),
+    seed,
+    replay,
+    rules: PLAIN,
+  });
+
+export function takeOff({
+  ship,
+  difficulty,
+  plan,
+  index,
+  threat: level,
+  seed,
+  replay,
+  rules,
+}: {
+  ship: Loadout;
+  difficulty: number;
+  plan: Mission;
+  /** Miesto v `ALL`; úsek nekonečného letu má −1. */
+  index: number;
+  threat: number;
+  seed: number;
+  replay: boolean;
+  rules: Rules;
+}): Flight {
   // Každá obťažnosť pridá ďalšiu sadu vĺn k tým predošlým.
   const spawns: Spawn[] = [...plan.waves, ...plan.harder.slice(0, difficulty).flat()]
     .flatMap((wave) =>
@@ -308,13 +364,13 @@ export function newFlight(
     .sort((a, b) => a.at - b.at);
   const last = spawns[spawns.length - 1]?.at ?? 0;
   const ends = last + (plan.boss ? 9 : 8);
-  const level = threat(difficulty, mission);
   return {
     rng: { seed },
     ship,
     mission: plan,
     difficulty,
-    missionIndex: mission,
+    missionIndex: index,
+    rules,
     threat: level,
     replay,
     time: 0,
@@ -344,7 +400,7 @@ export function newFlight(
     pickups: [],
     spawns,
     ground: plan.ground.map(([at, kind, x], i) => {
-      const hp = TARGET_HP[kind] * enemyHp(level);
+      const hp = TARGET_HP[kind] * enemyHp(level) * rules.foeHp;
       // Záporné čísla, aby sa neplietli s nepriateľmi v zozname zásahov strely.
       return {
         id: -1 - i,
@@ -519,7 +575,8 @@ function gunPower(f: Flight, slot: Slot): number {
   if (!gun) return 0;
   const { stats } = f.ship;
   const source = slot === 'front' ? stats.front : slot === 'rear' ? stats.rear : stats.module;
-  const charged = (rule(f) === 'bare' ? 2 : 1) * (f.fury > 0 ? 1 + BOON.bare.boost : 1);
+  const charged =
+    (rule(f) === 'bare' ? 2 : 1) * (f.fury > 0 ? 1 + BOON.bare.boost : 1) * f.rules.power;
   return gun.dps * itemScale(item) * (1 + stats.damage + source) * charged;
 }
 
@@ -976,7 +1033,11 @@ function add(
     if (!traits.includes(one)) traits.push(one);
   }
   const max =
-    info.hp * enemyHp(f.threat) * (elite ? 2.6 : 1) * (traits.includes('tough') ? 1.7 : 1);
+    info.hp *
+    enemyHp(f.threat) *
+    f.rules.foeHp *
+    (elite ? 2.6 : 1) *
+    (traits.includes('tough') ? 1.7 : 1);
   const e: Enemy = {
     id: f.nextId++,
     kind,
@@ -1045,7 +1106,11 @@ function moveEnemies(f: Flight, dt: number) {
     e.flash = Math.max(-0.1, e.flash - dt);
     e.slow = Math.max(0, e.slow - dt);
     e.touch = Math.max(0, e.touch - dt);
-    const own = dt * (e.slow > 0 ? 1 - PERK.frost : 1) * (e.traits.includes('fast') ? 1.4 : 1);
+    const own =
+      dt *
+      (e.slow > 0 ? 1 - PERK.frost : 1) *
+      (e.traits.includes('fast') ? 1.4 : 1) *
+      f.rules.foeSpeed;
     e.age += own;
     travel(f, e, info.speed, own);
     if (e.dead) continue;
@@ -1068,7 +1133,8 @@ function moveEnemies(f: Flight, dt: number) {
     const mute = f.jam > 0 && !info.phases && !e.parent;
     if (settled && !mute && inside(e.x, e.y) && f.state === 'flying')
       attacks.forEach((attack, i) => {
-        const fury = (1 + f.difficulty * 0.12) * (e.traits.includes('furious') ? 1.6 : 1);
+        const fury =
+          (1 + f.difficulty * 0.12) * (e.traits.includes('furious') ? 1.6 : 1) * f.rules.foeFire;
         e.timers[i] = (e.timers[i] ?? attack.every) - own * fury;
         if (e.timers[i]! <= 0) {
           e.timers[i]! += attack.every;
@@ -1077,11 +1143,7 @@ function moveEnemies(f: Flight, dt: number) {
       });
     if (f.state === 'flying' && !e.touch && near(e.x, e.y, f.x, f.y, e.radius + 0.7)) {
       e.touch = 0.7;
-      hurt(
-        f,
-        13 * info.ram * enemyDamage(f.threat) * (has(f, 'bumper') ? 1 - PERK.bumper : 1),
-        false,
-      );
+      hurt(f, 13 * info.ram * foeDamage(f) * (has(f, 'bumper') ? 1 - PERK.bumper : 1), false);
       wound(f, e, gunPower(f, 'front') * 0.8, false);
     }
   }
@@ -1161,7 +1223,7 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
   if (e.y < -FIELD.y - OUT) e.dead = true;
 }
 
-const bulletPower = (f: Flight) => 12 * enemyDamage(f.threat);
+const bulletPower = (f: Flight) => 12 * foeDamage(f);
 
 function spit(
   f: Flight,
@@ -1171,7 +1233,8 @@ function spit(
   speed: number,
   extra: Partial<Bullet> = {},
 ) {
-  const v = speed * (1 + f.difficulty * 0.08) * (has(f, 'calm') ? 1 - PERK.calm : 1);
+  const v =
+    speed * (1 + f.difficulty * 0.08) * (has(f, 'calm') ? 1 - PERK.calm : 1) * f.rules.foeShots;
   f.bullets.push({
     kind: 'ball',
     age: 0,
@@ -1422,6 +1485,7 @@ function moveShots(f: Flight, dt: number) {
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     if (s.kind === 'wave') s.x += Math.cos(s.age * 7) * 20 * s.axis * dt;
+    if (f.rules.bounce && !s.bounced && s.kind !== 'wave' && !inside(s.x, s.y)) rebound(s);
     if (s.age > s.life || !inside(s.x, s.y, 1)) {
       s.dead = true;
       continue;
@@ -1458,6 +1522,19 @@ function moveShots(f: Flight, dt: number) {
       }
     }
   }
+}
+
+/** Odraz od okraja; strela potom môže zasiahnuť znova aj toho istého. */
+function rebound(s: Shot) {
+  s.bounced = true;
+  s.hit = [];
+  s.age = 0;
+  if (Math.abs(s.x) >= FIELD.x) s.vx = -Math.sign(s.x) * Math.abs(s.vx);
+  if (Math.abs(s.y) >= FIELD.y) s.vy = -Math.sign(s.y) * Math.abs(s.vy);
+  // Rovné strely by sa vrátili presne po svojej dráhe, preto sa trochu rozídu.
+  s.vx += Math.sign(s.x || 1) * -4;
+  s.x = Math.max(-FIELD.x + 0.1, Math.min(FIELD.x - 0.1, s.x));
+  s.y = Math.max(-FIELD.y + 0.1, Math.min(FIELD.y - 0.1, s.y));
 }
 
 function steer(f: Flight, s: Shot, dt: number) {

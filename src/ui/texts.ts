@@ -11,7 +11,8 @@ import {
 } from '@/game/items';
 import type { Branch, Mastery, MasteryProblem } from '@/game/masteries';
 import { drawScale, flowScale, itemScale } from '@/game/items';
-import { BOON } from '@/game/pilot';
+import { MOD, type ModId } from '@/game/endless';
+import { BOON, type Paint } from '@/game/pilot';
 import { PERK, type Perk, type Special, type Stat } from '@/game/stats';
 import { language, t } from './lang';
 
@@ -141,6 +142,76 @@ export const TRUTH = [
   t`Keď pred dvadsiatimi rokmi odišli z Tisy poslední ľudia, dostala príkaz postarať sa o ich veci, kým sa vrátia. Čakala, počítala hračky a zošity a nikto neprišiel. Nakoniec začala zvážať domov všetko, čo patrilo ľuďom, z každej kolónie, na ktorú dosiahla.`,
   t`Svetlá v oknách nemali nikoho nalákať. Mali ukázať, že je doma.`,
 ];
+export const PAINT: Record<Paint, string> = {
+  plain: t`Biely`,
+  violet: t`Fialový`,
+  frost: t`Ľadový`,
+  moss: t`Machový`,
+  gold: t`Zlatý`,
+};
+/** Úpravy v nekonečnom lete: čo dajú a čo vezmú. */
+export const MOD_TEXT: Record<ModId, { name: string; good: string; bad: string }> = {
+  ricochet: {
+    name: t`Odrazy`,
+    good: t`strely sa raz odrazia od okraja`,
+    bad: t`štít slabší o ${pc(MOD.ricochet.shield)}`,
+  },
+  finder: {
+    name: t`Hľadač`,
+    good: t`šanca na nález ${plus(MOD.finder.loot)}`,
+    bad: t`nepriatelia sú rýchlejší o ${pc(MOD.finder.foeSpeed)}`,
+  },
+  glass: {
+    name: t`Sklenené delo`,
+    good: t`zbrane silnejšie o ${pc(MOD.glass.power)}`,
+    bad: t`trup slabší o ${pc(MOD.glass.hull)}`,
+  },
+  fortress: {
+    name: t`Pevnosť`,
+    good: t`štít silnejší o ${pc(MOD.fortress.shield)}`,
+    bad: t`loď pomalšia o ${pc(MOD.fortress.speed)}`,
+  },
+  rapid: {
+    name: t`Rýchla paľba`,
+    good: t`rýchlosť streľby ${plus(MOD.rapid.rate)}`,
+    bad: t`energia sa obnovuje o ${pc(MOD.rapid.energy)} pomalšie`,
+  },
+  sharp: {
+    name: t`Ostré oko`,
+    good: t`šanca na kritický zásah ${plus(MOD.sharp.crit)}`,
+    bad: t`nepriateľské strely rýchlejšie o ${pc(MOD.sharp.foeShots)}`,
+  },
+  novas: {
+    name: t`Zásoba nov`,
+    good: t`po každom úseku ${MOD.novas.bombs} novy navyše`,
+    bad: t`štít sa obnovuje o ${pc(MOD.novas.regen)} pomalšie`,
+  },
+  brittle: {
+    name: t`Krehký roj`,
+    good: t`nepriatelia vydržia o ${pc(MOD.brittle.foeHp)} menej`,
+    bad: t`nepriatelia strieľajú o ${pc(MOD.brittle.foeFire)} častejšie`,
+  },
+  medic: {
+    name: t`Poľná oprava`,
+    good: t`trup sa po každom úseku opraví celý`,
+    bad: t`trup slabší o ${pc(MOD.medic.hull)}`,
+  },
+  hunter: {
+    name: t`Lovec bossov`,
+    good: t`poškodenie bossov ${plus(MOD.hunter.boss)}`,
+    bad: t`nepriatelia vydržia o ${pc(MOD.hunter.foeHp)} viac`,
+  },
+  thick: {
+    name: t`Hustý vzduch`,
+    good: t`nepriateľské strely pomalšie o ${pc(MOD.thick.foeShots)}`,
+    bad: t`loď pomalšia o ${pc(MOD.thick.speed)}`,
+  },
+  twin: {
+    name: t`Dvojník`,
+    good: t`vedľa teba letí druhá loď a strieľa prednou zbraňou`,
+    bad: t`nepriatelia strieľajú o ${pc(MOD.twin.foeFire)} častejšie`,
+  },
+};
 export const BOSS: Partial<Record<EnemyKind, string>> = {
   icebreaker: t`Ľadoborec`,
   smelter: t`Taviareň`,

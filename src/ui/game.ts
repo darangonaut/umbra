@@ -1,11 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import { Sound } from '@/audio/sound';
-import { ALL } from '@/game/campaign';
+import { ALL, type Mission } from '@/game/campaign';
 import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
 import type { Item } from '@/game/items';
 import {
   REPLAY,
-  enlightened,
   reward,
   frontier,
   loadout,
@@ -14,11 +13,12 @@ import {
   settle,
   type Pilot,
 } from '@/game/pilot';
+import { land, newRun, nextLeg, offers, type ModId, type Run } from '@/game/endless';
 import { World } from '@/world/World';
 import { t } from './lang';
 import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
 
-export type Screen = 'title' | 'hangar' | 'flight' | 'result';
+export type Screen = 'title' | 'hangar' | 'flight' | 'result' | 'choice' | 'run';
 export interface Result {
   won: boolean;
   difficulty: number;
@@ -65,6 +65,9 @@ export class Game {
   flight: Flight | null = null;
   paused = false;
   result: Result | null = null;
+  /** Rozbehnutý alebo práve skončený nekonečný let. */
+  run: Run | null = null;
+  offers: ModId[] = [];
   settings: Settings = loadSettings();
   notices: Notice[] = [];
   /** Koľkokrát v tomto lete dostal zásah trup; každý raz sa červeno rozsvieti okraj obrazovky. */
@@ -119,9 +122,9 @@ export class Game {
     this.changed();
     return done;
   }
-  private dress() {
+  private dress(double = false) {
     const { gear, perks } = loadout(this.pilot);
-    this.world.setShip(gear, perks.has('twin'), enlightened(this.pilot));
+    this.world.setShip(gear, double || perks.has('twin'), this.pilot.paint);
   }
 
   go(screen: Screen) {
@@ -130,9 +133,10 @@ export class Game {
     this.screen = screen;
     if (screen === 'hangar') {
       this.flight = null;
+      this.run = null;
       this.paused = false;
       this.world.clear();
-      this.scene(frontier(this.pilot).mission);
+      this.scene(ALL[frontier(this.pilot).mission]!);
       this.sound.play('hangar');
       this.fresh = false;
       savePilot(this.pilot);
@@ -146,31 +150,50 @@ export class Game {
   }
 
   /** Krajina aj farba panelov podľa misie. */
-  private scene(mission: number, flight?: Flight) {
-    const { id, world } = ALL[mission]!;
+  private scene({ id, world }: Mission, flight?: Flight) {
     this.world.use(id, flight);
     document.documentElement.dataset.world = world;
   }
 
   /** Krajina vybranej misie je v hangári vidno hneď. */
   preview(mission: number) {
-    this.scene(mission);
+    this.scene(ALL[mission]!);
   }
 
   launch(difficulty: number, mission: number) {
-    this.sound.start();
-    this.dress();
-    this.world.clear();
-    const { world } = ALL[mission]!;
-    this.sound.play(world);
-    this.flight = newFlight(
-      loadout(this.pilot),
-      difficulty,
-      mission,
-      Date.now() | 0,
-      missionDone(this.pilot, difficulty, mission),
+    this.run = null;
+    this.takeOff(
+      newFlight(
+        loadout(this.pilot),
+        difficulty,
+        mission,
+        Date.now() | 0,
+        missionDone(this.pilot, difficulty, mission),
+      ),
     );
-    this.scene(mission, this.flight);
+  }
+  launchRun() {
+    this.run = newRun(this.pilot, Date.now() | 0);
+    this.takeOff(nextLeg(this.run, this.pilot));
+  }
+  choose(mod: ModId) {
+    if (!this.run || this.screen !== 'choice') return;
+    this.run.mods.push(mod);
+    this.takeOff(nextLeg(this.run, this.pilot));
+  }
+  /** Dobrovoľný koniec nekonečného letu medzi úsekmi. */
+  land() {
+    this.screen = 'run';
+    this.sound.play('hangar');
+    this.changed();
+  }
+  private takeOff(flight: Flight) {
+    this.sound.start();
+    this.dress(flight.ship.perks.has('twin'));
+    this.world.clear();
+    this.sound.play(flight.mission.world);
+    this.flight = flight;
+    this.scene(flight.mission, flight);
     this.screen = 'flight';
     this.paused = false;
     this.finger = null;
@@ -208,6 +231,10 @@ export class Game {
   }
 
   private finish(flight: Flight) {
+    if (this.run) {
+      this.finishLeg(this.run, flight);
+      return;
+    }
     const won = flight.state === 'won';
     const { difficulty, missionIndex: mission, xp, credits, loot, kills, total } = flight;
     const first = won && !missionDone(this.pilot, difficulty, mission);
@@ -250,6 +277,20 @@ export class Game {
     this.sound.play('hangar');
     this.screen = 'result';
     this.changed();
+  }
+
+  private finishLeg(run: Run, flight: Flight) {
+    land(run, this.pilot, flight);
+    savePilot(this.pilot);
+    this.dress();
+    this.flight = null;
+    this.paused = false;
+    this.world.clear();
+    if (flight.state === 'won') {
+      this.offers = offers(run, this.pilot);
+      this.screen = 'choice';
+      this.changed();
+    } else this.land();
   }
 
   private notify(text: string, tone: string) {
