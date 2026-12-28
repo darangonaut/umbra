@@ -128,7 +128,13 @@ export class World {
     this.moon.position.set(-18, 34, 6);
     this.moon.castShadow = true;
     this.moon.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.moon.shadow.camera, { left: -42, right: 42, top: 42, bottom: -42, far: 90 });
+    Object.assign(this.moon.shadow.camera, {
+      left: -54,
+      right: 54,
+      top: 54,
+      bottom: -54,
+      far: 110,
+    });
     this.moon.shadow.normalBias = 0.05;
     this.lamp.target.position.set(0, -11, -14);
     this.scene.add(this.sky, this.moon, this.lamp, this.lamp.target, this.terrain.group);
@@ -167,7 +173,7 @@ export class World {
     this.scene.add(this.shield);
 
     const specks = new Float32Array(DUST * 3).map(
-      (_, i) => (Math.random() - 0.5) * [70, 16, 60][i % 3]!,
+      (_, i) => (Math.random() - 0.5) * [96, 16, 80][i % 3]!,
     );
     const dust = new THREE.BufferGeometry().setAttribute(
       'position',
@@ -754,7 +760,7 @@ export class World {
     const at = this.dust.geometry.getAttribute('position') as THREE.BufferAttribute;
     for (let i = 0; i < DUST; i++) {
       const z = at.getZ(i) + dt * (SCROLL + 8 + (i % 7));
-      at.setZ(i, z > 30 ? z - 60 : z);
+      at.setZ(i, z > 40 ? z - 80 : z);
     }
     at.needsUpdate = true;
   }

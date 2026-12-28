@@ -70,7 +70,7 @@ function decide(f: Flight, skill: Skill): [number, number] {
       for (const beam of f.beams)
         if (beam.age < BEAM.warn + BEAM.live && Math.abs(beam.x - x) < 1.6 && y < beam.y)
           c += 14 * skill.dodge;
-      c += Math.abs(wantX - x) * 0.09 + Math.abs(-7.5 - y) * 0.12;
+      c += Math.abs(wantX - x) * 0.09 + Math.abs(4.5 - FIELD.y - y) * 0.12;
     }
     if (c < cost) {
       cost = c;

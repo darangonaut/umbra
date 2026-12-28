@@ -16,7 +16,9 @@ import { between, next, pick, type Rng } from './random';
 import { PERK, type Perk } from './stats';
 
 /** Polovica šírky a výšky herného poľa. Kladné y je vpred. */
-export const FIELD = { x: 16, y: 12 } as const;
+export const FIELD = { x: 22, y: 15.5 } as const;
+/** Vlny v kampani sú písané pre pole široké 2 × 16. */
+const WIDE = FIELD.x / 16;
 export const STEP = 1 / 60;
 const OUT = 4;
 
@@ -204,7 +206,9 @@ export function newFlight(
         at: wave.at + i * wave.gap,
         kind: wave.kind,
         // Bez odstupu stoja vedľa seba, s odstupom sa striedajú po stranách.
-        x: wave.x + wave.spread * (wave.gap === 0 ? i - (wave.count - 1) / 2 : ((i * 2) % 5) - 2),
+        x:
+          WIDE *
+          (wave.x + wave.spread * (wave.gap === 0 ? i - (wave.count - 1) / 2 : ((i * 2) % 5) - 2)),
         path: wave.path,
         elite: wave.elite ?? false,
       })),
@@ -222,7 +226,7 @@ export function newFlight(
     state: 'flying',
     after: 0,
     x: 0,
-    y: -8,
+    y: 4 - FIELD.y,
     lean: 0,
     hull: ship.hull,
     shield: ship.shield,
@@ -513,7 +517,7 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       });
       break;
     case 'arc':
-      zap(f, x, y, damage, 2 + more + pierce, 14);
+      zap(f, x, y, damage, 2 + more + pierce, 18);
       break;
     case 'flank':
       for (const side of [-1, 1])
@@ -543,7 +547,7 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       const from = modulePlace(f, slot as 'left' | 'right', base);
       if (base === 'drone') shoot(f, source, from.x, from.y + 0.6, 0, 30, damage);
       else if (base === 'turret') {
-        const goal = closest(f, from.x, from.y, 18);
+        const goal = closest(f, from.x, from.y, 23);
         if (goal)
           shoot(
             f,
@@ -881,14 +885,14 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
       break;
     case 'sine':
       e.y -= speed * 0.8 * dt;
-      e.x = e.ox + Math.sin(t * 2.2) * 4 * Math.sign(-e.ox || 1);
+      e.x = e.ox + Math.sin(t * 2.2) * 4 * WIDE * Math.sign(-e.ox || 1);
       break;
     case 'loopLeft':
     case 'loopRight': {
       const side = e.path === 'loopLeft' ? -1 : 1;
       const a = t * 0.85;
-      e.x = side * (FIELD.x + 1 - 15 * Math.sin(a) + Math.max(0, a - 1.6) * 3);
-      e.y = FIELD.y - 1 - 15 * Math.sin(a * 0.75) + Math.max(0, a - 2) * 12;
+      e.x = side * (FIELD.x + 1 - (FIELD.x - 1) * Math.sin(a) + Math.max(0, a - 1.6) * 3);
+      e.y = FIELD.y - 1 - (FIELD.y + 3) * Math.sin(a * 0.75) + Math.max(0, a - 2) * 12;
       if (a > 3.8) e.dead = true;
       break;
     }
@@ -910,7 +914,7 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
     }
     case 'boss':
       e.y += (FIELD.y - 5 - e.y) * Math.min(1, dt * 1.1);
-      e.x = t > 3 ? Math.sin((t - 3) * 0.45) * 6 : 0;
+      e.x = t > 3 ? Math.sin((t - 3) * 0.45) * 6 * WIDE : 0;
       break;
     case 'part': {
       const boss = f.enemies.find((b) => b.id === e.parent);

@@ -214,7 +214,7 @@ export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'
     shieldDelay: (field?.delay ?? 0) * (perks.has('quickShield') ? 1 - PERK.quickShield : 1),
     energy: (source?.pool ?? 20) * flow,
     energyRegen: (source?.regen ?? 5) * flow,
-    speed: 19 * body.speed * (1 + stats.speed),
+    speed: 23 * body.speed * (1 + stats.speed),
   };
 }
 
