@@ -23,7 +23,7 @@ export const STEP = 1 / 60;
 const OUT = 4;
 
 export interface Input {
-  /** Smer −1 až 1, alebo cieľový bod (myš, prst). */
+  /** Smer −1 až 1, alebo cieľový bod (prst). */
   x: number;
   y: number;
   target: { x: number; y: number } | null;

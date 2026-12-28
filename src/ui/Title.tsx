@@ -41,11 +41,11 @@ export function Title({ game }: { game: Game }) {
       <Switches game={game} />
       <dl className="keys">
         <dt>Let</dt>
-        <dd>myš, šípky alebo WASD</dd>
+        <dd>šípky alebo WASD</dd>
         <dt>Streľba</dt>
         <dd>automatická</dd>
         <dt>Nova</dt>
-        <dd>medzerník alebo pravé tlačidlo</dd>
+        <dd>medzerník</dd>
         <dt>Pauza</dt>
         <dd>Esc</dd>
       </dl>

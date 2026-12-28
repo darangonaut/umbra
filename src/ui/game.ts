@@ -52,7 +52,8 @@ export class Game {
   readonly sound = new Sound();
   private readonly world: World;
   private readonly held = new Set<string>();
-  private pointer: { x: number; y: number; touch: boolean } | null = null;
+  /** Miesto dotyku na telefóne; myš loď neovláda. */
+  private finger: { x: number; y: number } | null = null;
   private bombing = false;
   private last = 0;
   private rest = 0;
@@ -135,7 +136,7 @@ export class Game {
     this.flight = newFlight(loadout(this.pilot), difficulty, mission, Date.now() | 0);
     this.screen = 'flight';
     this.paused = false;
-    this.pointer = null;
+    this.finger = null;
     this.release();
     this.notices = [];
     this.rest = 0;
@@ -254,12 +255,12 @@ export class Game {
       x += KEYS[code]?.[0] ?? 0;
       y += KEYS[code]?.[1] ?? 0;
     }
-    if (x || y) this.pointer = null;
+    if (x || y) this.finger = null;
     let target = null;
-    if (this.pointer) {
-      target = this.world.point(this.pointer.x, this.pointer.y);
+    if (this.finger) {
+      target = this.world.point(this.finger.x, this.finger.y);
       // Prst by loď zakryl, preto letí kúsok pred ním.
-      if (target && this.pointer.touch) target.y += 3;
+      if (target) target.y += 3;
     }
     return { x, y, target, fire: true, bomb: this.bombing || this.held.has('Space') };
   }
@@ -284,10 +285,9 @@ export class Game {
     // Zatvorená karta: čo pilot nazbieral, to sa ešte stihne uložiť.
     window.addEventListener('pagehide', () => this.leave());
     const move = (e: PointerEvent) => {
-      if (this.screen !== 'flight' || (e.target as HTMLElement).closest('button')) return;
-      this.pointer = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
-      // Druhé stlačené tlačidlo hlási prehliadač len ako pohyb, preto sa číta tu.
-      if (e.pointerType === 'mouse') this.bombing = (e.buttons & 2) !== 0;
+      if (e.pointerType === 'mouse' || this.screen !== 'flight') return;
+      if ((e.target as HTMLElement).closest('button')) return;
+      this.finger = { x: e.clientX, y: e.clientY };
     };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerdown', move);

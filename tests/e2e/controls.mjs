@@ -19,30 +19,37 @@ assert.equal(await page.evaluate(() => window.umbra.pilot.gear.rear.base), 'flan
 await page.getByRole('navigation').getByRole('button', { name: 'Misie' }).click();
 await page.getByRole('button', { name: 'Vzlietnuť' }).click();
 
+const start = await flight('x');
+const bombs = await flight('bombs');
 await page.mouse.move(900, 500);
+await page.mouse.down({ button: 'right' });
+await page.waitForTimeout(500);
+await page.mouse.up({ button: 'right' });
+assert.equal(await flight('x'), start, 'myš loďou nehýbe');
+assert.equal(await flight('bombs'), bombs, 'myš neminie novu');
+const touch = (x) =>
+  page.evaluate((clientX) => {
+    const at = { clientX, clientY: 500, pointerType: 'touch', bubbles: true };
+    document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerdown', at));
+  }, x);
+await touch(900);
 await page.waitForTimeout(900);
-assert.ok((await flight('x')) > 4, 'loď letí za myšou');
+assert.ok((await flight('x')) > 4, 'loď letí za prstom');
 await page.keyboard.down('KeyA');
 await page.waitForTimeout(500);
 await page.keyboard.up('KeyA');
 assert.ok((await flight('x')) < 2, 'klávesy majú prednosť');
-const bombs = await flight('bombs');
-await page.mouse.down({ button: 'left' });
-await page.waitForTimeout(100);
-assert.equal(await flight('bombs'), bombs, 'ľavé tlačidlo novu neminie');
-await page.mouse.down({ button: 'right' });
+await page.keyboard.down('Space');
 await page.waitForTimeout(150);
-assert.equal(await flight('bombs'), bombs - 1, 'pravé funguje aj s držaným ľavým');
-await page.mouse.up({ button: 'right' });
-await page.mouse.up({ button: 'left' });
-await page.keyboard.press('Space');
+await page.keyboard.up('Space');
+assert.equal(await flight('bombs'), bombs - 1, 'medzerník odpáli novu');
 await page.keyboard.down('KeyD');
 await page.keyboard.press('Escape');
 const time = await flight('time');
 await page.waitForTimeout(300);
 assert.equal(await flight('time'), time, 'pauza zastaví čas');
 await page.getByRole('button', { name: 'Pokračovať' }).click();
-await page.mouse.move(400, 500);
+await touch(400);
 await page.waitForTimeout(700);
 assert.ok((await flight('x')) < -3, 'po pauze neostal stlačený kláves');
 
