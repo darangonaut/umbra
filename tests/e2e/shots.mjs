@@ -1,7 +1,9 @@
 // Snímky na kontrolu vzhľadu, tri stránky naraz: node tests/e2e/shots.mjs [let-1 let-9 menu …]
 import { chromium } from '@playwright/test';
 const only = process.argv.slice(2);
-const out = 'test-results';
+// LOCALE=en-US nasníma anglickú verziu do test-results/en.
+const locale = process.env.LOCALE ?? 'sk-SK';
+const out = locale === 'sk-SK' ? 'test-results' : 'test-results/en';
 const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--enable-gpu', '--use-angle=metal'],
@@ -48,15 +50,15 @@ const menu = {
   async shoot(page) {
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${out}/uvod.png` });
-    await page.getByRole('button', { name: 'Začať hrať' }).click();
+    await page.locator('.title .main').click();
     await page.waitForTimeout(300);
     for (const [tab, file] of [
-      ['Misie', 'misie'],
-      ['Výbava', 'vybava'],
-      ['Obchod', 'obchod'],
-      ['Schopnosti', 'schopnosti'],
+      [0, 'misie'],
+      [1, 'vybava'],
+      [2, 'obchod'],
+      [3, 'schopnosti'],
     ]) {
-      await page.getByRole('navigation').getByRole('button', { name: tab }).click();
+      await page.getByRole('navigation').getByRole('button').nth(tab).click();
       await page.screenshot({ path: `${out}/${file}.png` });
     }
   },
@@ -119,10 +121,10 @@ const fight = {
     const nav = page.getByRole('navigation');
     await page.waitForTimeout(400);
     await page.screenshot({ path: `${out}/misie-neskor.png` });
-    await nav.getByRole('button', { name: 'Výbava' }).click();
-    await page.getByRole('button', { name: /Plazma/ }).click();
+    await nav.getByRole('button').nth(1).click();
+    await page.locator('.tiles .tile').first().click();
     await page.screenshot({ path: `${out}/vybava-neskor.png` });
-    await nav.getByRole('button', { name: 'Schopnosti' }).click();
+    await nav.getByRole('button').nth(3).click();
     await page.screenshot({ path: `${out}/schopnosti-neskor.png` });
     const fps = await page.evaluate(async () => {
       const g = window.umbra;
@@ -156,13 +158,13 @@ const phone = {
   viewport: { width: 390, height: 844 },
   async shoot(page) {
     await page.screenshot({ path: `${out}/mobil-uvod.png` });
-    await page.getByRole('button', { name: 'Začať hrať' }).click();
+    await page.locator('.title .main').click();
     for (const [tab, file] of [
-      ['Misie', 'misie'],
-      ['Obchod', 'obchod'],
-      ['Schopnosti', 'schopnosti'],
+      [0, 'misie'],
+      [2, 'obchod'],
+      [3, 'schopnosti'],
     ]) {
-      await page.getByRole('navigation').getByRole('button', { name: tab }).click();
+      await page.getByRole('navigation').getByRole('button').nth(tab).click();
       await page.screenshot({ path: `${out}/mobil-${file}.png` });
     }
     await flights[9].shoot(page);
@@ -206,6 +208,7 @@ await Promise.all(
   Array.from({ length: 3 }, async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
       const context = await browser.newContext({
+        locale,
         viewport: job.viewport ?? { width: 1440, height: 810 },
       });
       const page = await context.newPage();

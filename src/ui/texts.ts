@@ -12,256 +12,273 @@ import {
 import type { Branch, Mastery, MasteryProblem } from '@/game/masteries';
 import { drawScale, flowScale, itemScale } from '@/game/items';
 import { PERK, type Perk, type Special, type Stat } from '@/game/stats';
+import { language, t } from './lang';
 
-const pc = (value: number) => `${Math.round(value * 1000) / 10}`.replace('.', ',') + ' %';
+const slovak = language === 'sk';
+const decimal = (value: number | string) => (slovak ? `${value}`.replace('.', ',') : `${value}`);
+export const percent = (value: number | string) => decimal(value) + (slovak ? ' %' : '%');
+const pc = (value: number) => percent(Math.round(value * 1000) / 10);
 export const plus = (value: number) => `+${pc(value)}`;
 /** Veľké čísla skracuje: 12,4 tis. */
 export function short(value: number): string {
-  if (value < 10000) return Math.round(value).toLocaleString('sk-SK');
-  const [n, unit] = value < 1e6 ? [value / 1e3, 'tis.'] : [value / 1e6, 'mil.'];
-  return `${n.toFixed(n < 100 ? 1 : 0).replace('.', ',')} ${unit}`;
+  if (value < 10000) return Math.round(value).toLocaleString(slovak ? 'sk-SK' : 'en-US');
+  const [n, unit] =
+    value < 1e6 ? [value / 1e3, slovak ? ' tis.' : 'k'] : [value / 1e6, slovak ? ' mil.' : 'M'];
+  return decimal(n.toFixed(n < 100 ? 1 : 0)) + unit;
 }
 /** 1 bod, 2 body, 5 bodov */
 export const count = (n: number, one: string, few: string, many: string) =>
   `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
-export const DIFFICULTY = ['Normálna', 'Ťažká', 'Peklo', 'Priepasť'];
+export const DIFFICULTY = [t`Normálna`, t`Ťažká`, t`Peklo`, t`Priepasť`];
 export const WORLD: Record<WorldId, string> = {
-  ice: 'Ľadový mesiac Selna',
-  lava: 'Lávové polia Pyry',
-  colony: 'Mŕtva kolónia Tisa',
+  ice: t`Ľadový mesiac Selna`,
+  lava: t`Lávové polia Pyry`,
+  colony: t`Mŕtva kolónia Tisa`,
 };
 export const MISSION: Record<string, [name: string, text: string]> = {
   'ice-1': [
-    'Ticho v éteri',
-    'Základňa na Selne sa tri dni neozvala. Preleť údolím a zisti, čo tam zostalo.',
+    t`Ticho v éteri`,
+    t`Základňa na Selne sa tri dni neozvala. Preleť údolím a zisti, čo tam zostalo.`,
   ],
   'ice-2': [
-    'Pole mín',
-    'Stroje, ktoré mali ťažiť ľad, teraz rozoberajú základňu. Údolie za sebou zamínovali.',
+    t`Pole mín`,
+    t`Stroje, ktoré mali ťažiť ľad, teraz rozoberajú základňu. Údolie za sebou zamínovali.`,
   ],
   'ice-3': [
-    'Ľadoborec',
-    'Ťažný stroj veľký ako dom si razí cestu k poslednému obývanému krytu. Zastav ho.',
+    t`Ľadoborec`,
+    t`Ťažný stroj veľký ako dom si razí cestu k poslednému obývanému krytu. Zastav ho.`,
   ],
   'lava-1': [
-    'Horúca stopa',
-    'Signál, ktorý strojom velí, ide z Pyry. Drž sa nad lávou a sleduj ho.',
+    t`Horúca stopa`,
+    t`Signál, ktorý strojom velí, ide z Pyry. Drž sa nad lávou a sleduj ho.`,
   ],
-  'lava-2': ['Zásobovacia trasa', 'Materiál z kolónií tu tavia na nové stroje. Preruš im prísun.'],
+  'lava-2': [
+    t`Zásobovacia trasa`,
+    t`Materiál z kolónií tu tavia na nové stroje. Preruš im prísun.`,
+  ],
   'lava-3': [
-    'Taviareň',
-    'Všetko z rozobratých kolónií končí v jednej peci. Najprv zlikviduj bočné výpuste.',
+    t`Taviareň`,
+    t`Všetko z rozobratých kolónií končí v jednej peci. Najprv zlikviduj bočné výpuste.`,
   ],
   'colony-1': [
-    'Svetlá v oknách',
-    'Tisa je dvadsať rokov prázdna, no v oknách sa svieti. Niekto tam stroje znovu zapol.',
+    t`Svetlá v oknách`,
+    t`Tisa je dvadsať rokov prázdna, no v oknách sa svieti. Niekto tam stroje znovu zapol.`,
   ],
   'colony-2': [
-    'Hlboký prelet',
-    'Obrana hustne, si blízko. Lietadlové lode vypúšťajú stíhačky bez prestávky.',
+    t`Hlboký prelet`,
+    t`Obrana hustne, si blízko. Lietadlové lode vypúšťajú stíhačky bez prestávky.`,
   ],
   'colony-3': [
-    'Matka',
-    'Riadiaci stroj, ktorý kedysi stavali na pomoc osadníkom. Odvtedy stavia už len sám seba.',
+    t`Matka`,
+    t`Riadiaci stroj, ktorý kedysi stavali na pomoc osadníkom. Odvtedy stavia už len sám seba.`,
   ],
 };
 export const HAZARD: Record<string, string> = {
-  'ice-2': 'Snehová búrka: vietor znáša loď aj strely.',
-  'ice-3': 'Ľad praská. Z kruhov uhni, kým sa zaplnia.',
-  'lava-1': 'Zem vybuchuje. Kruhy ublížia aj nepriateľom.',
-  'lava-2': 'Letia tadiaľto nákladné lode plné kreditov. Nestrieľajú, ale ujdú.',
-  'lava-3': 'Lávové jazero vybuchuje často, stále sa hýb.',
-  'colony-1': 'Výpadok prúdu: vidíš len to, čo svieti.',
-  'colony-2': 'Mestom prechádzajú laserové brány, preleť medzerou.',
-  'colony-3': 'Úľ ťa skúša zastaviť laserovými bránami.',
+  'ice-2': t`Snehová búrka: vietor znáša loď aj strely.`,
+  'ice-3': t`Ľad praská. Z kruhov uhni, kým sa zaplnia.`,
+  'lava-1': t`Zem vybuchuje. Kruhy ublížia aj nepriateľom.`,
+  'lava-2': t`Letia tadiaľto nákladné lode plné kreditov. Nestrieľajú, ale ujdú.`,
+  'lava-3': t`Lávové jazero vybuchuje často, stále sa hýb.`,
+  'colony-1': t`Výpadok prúdu: vidíš len to, čo svieti.`,
+  'colony-2': t`Mestom prechádzajú laserové brány, preleť medzerou.`,
+  'colony-3': t`Úľ ťa skúša zastaviť laserovými bránami.`,
 };
 export const BOSS: Partial<Record<EnemyKind, string>> = {
-  icebreaker: 'Ľadoborec',
-  smelter: 'Taviareň',
-  mother: 'Matka',
+  icebreaker: t`Ľadoborec`,
+  smelter: t`Taviareň`,
+  mother: t`Matka`,
 };
 export const TRAIT: Record<Trait, string> = {
-  fast: 'rýchly',
-  tough: 'odolný',
-  furious: 'zúrivý',
-  volatile: 'výbušný',
+  fast: t`rýchly`,
+  tough: t`odolný`,
+  furious: t`zúrivý`,
+  volatile: t`výbušný`,
 };
 
 export const RARITY: Record<Rarity, string> = {
-  0: 'Bežné',
-  1: 'Kvalitné',
-  2: 'Vzácne',
-  3: 'Epické',
-  4: 'Legendárne',
+  0: t`Bežné`,
+  1: t`Kvalitné`,
+  2: t`Vzácne`,
+  3: t`Epické`,
+  4: t`Legendárne`,
 };
 export const SLOT: Record<Slot, string> = {
-  front: 'Predná zbraň',
-  rear: 'Zadná zbraň',
-  left: 'Ľavý modul',
-  right: 'Pravý modul',
-  shield: 'Štít',
-  generator: 'Generátor',
-  hull: 'Trup',
+  front: t`Predná zbraň`,
+  rear: t`Zadná zbraň`,
+  left: t`Ľavý modul`,
+  right: t`Pravý modul`,
+  shield: t`Štít`,
+  generator: t`Generátor`,
+  hull: t`Trup`,
 };
 export const KIND: Record<Kind, string> = {
-  front: 'Predná zbraň',
-  rear: 'Zadná zbraň',
-  module: 'Bočný modul',
-  shield: 'Štít',
-  generator: 'Generátor',
-  hull: 'Trup',
+  front: t`Predná zbraň`,
+  rear: t`Zadná zbraň`,
+  module: t`Bočný modul`,
+  shield: t`Štít`,
+  generator: t`Generátor`,
+  hull: t`Trup`,
 };
 export const BASE: Record<BaseId, [name: string, text: string]> = {
-  pulse: ['Impulzné delo', 'Rovné presné strely. S vylepšením ich pribúda.'],
-  fan: ['Vejár', 'Strieľa do šírky. Zblízka najviac poškodenia.'],
-  lance: ['Rezač', 'Prestrelí všetko, čo stojí v rade.'],
-  plasma: ['Plazma', 'Pomalé gule, ktoré vybuchnú a zasiahnu aj okolie.'],
-  arc: ['Oblúk', 'Blesk si cieľ nájde sám a preskočí na ďalších.'],
-  flank: ['Bočné delá', 'Kryjú boky, kam predná zbraň nedočiahne.'],
-  tail: ['Chvostovka', 'Strieľa dozadu po tom, čo ťa obletelo.'],
-  seeker: ['Navádzané rakety', 'Samy hľadajú najbližší cieľ.'],
-  wave: ['Vlnomet', 'Dve strely sa vlnia pred loďou a preletia jedným cieľom.'],
-  drone: ['Dron', 'Letí vedľa teba a strieľa dopredu.'],
-  turret: ['Vežička', 'Sama mieri na najbližšieho nepriateľa.'],
-  pod: ['Raketnica', 'Každé dve sekundy vypustí tri výbušné rakety.'],
-  guard: ['Strážca', 'Krúži okolo lode a chytá strely.'],
-  veil: ['Závoj', 'Menší štít, ktorý sa rýchlo obnoví.'],
-  wall: ['Hradba', 'Veľký štít, obnovuje sa pomaly.'],
-  reactor: ['Reaktor', 'Silný stály prúd, malá zásoba.'],
-  capacitor: ['Kondenzátor', 'Slabší prúd, ale veľká zásoba na dlhú paľbu.'],
-  swift: ['Lastovička', 'Rýchly a ľahký trup.'],
-  falcon: ['Sokol', 'Vyvážený trup.'],
-  anvil: ['Nákova', 'Ťažký trup, veľa znesie, ale je pomalší.'],
+  pulse: [t`Impulzné delo`, t`Rovné presné strely. S vylepšením ich pribúda.`],
+  fan: [t`Vejár`, t`Strieľa do šírky. Zblízka najviac poškodenia.`],
+  lance: [t`Rezač`, t`Prestrelí všetko, čo stojí v rade.`],
+  plasma: [t`Plazma`, t`Pomalé gule, ktoré vybuchnú a zasiahnu aj okolie.`],
+  arc: [t`Oblúk`, t`Blesk si cieľ nájde sám a preskočí na ďalších.`],
+  flank: [t`Bočné delá`, t`Kryjú boky, kam predná zbraň nedočiahne.`],
+  tail: [t`Chvostovka`, t`Strieľa dozadu po tom, čo ťa obletelo.`],
+  seeker: [t`Navádzané rakety`, t`Samy hľadajú najbližší cieľ.`],
+  wave: [t`Vlnomet`, t`Dve strely sa vlnia pred loďou a preletia jedným cieľom.`],
+  drone: [t`Dron`, t`Letí vedľa teba a strieľa dopredu.`],
+  turret: [t`Vežička`, t`Sama mieri na najbližšieho nepriateľa.`],
+  pod: [t`Raketnica`, t`Každé dve sekundy vypustí tri výbušné rakety.`],
+  guard: [t`Strážca`, t`Krúži okolo lode a chytá strely.`],
+  veil: [t`Závoj`, t`Menší štít, ktorý sa rýchlo obnoví.`],
+  wall: [t`Hradba`, t`Veľký štít, obnovuje sa pomaly.`],
+  reactor: [t`Reaktor`, t`Silný stály prúd, malá zásoba.`],
+  capacitor: [t`Kondenzátor`, t`Slabší prúd, ale veľká zásoba na dlhú paľbu.`],
+  swift: [t`Lastovička`, t`Rýchly a ľahký trup.`],
+  falcon: [t`Sokol`, t`Vyvážený trup.`],
+  anvil: [t`Nákova`, t`Ťažký trup, veľa znesie, ale je pomalší.`],
 };
 export const STAT: Record<Stat, string> = {
-  damage: 'poškodenie',
-  rate: 'rýchlosť streľby',
-  crit: 'šanca na kritický zásah',
-  critDamage: 'sila kritických zásahov',
-  front: 'poškodenie prednej zbrane',
-  rear: 'poškodenie zadnej zbrane',
-  module: 'poškodenie modulov',
-  boss: 'poškodenie bossov',
-  hull: 'trup',
-  armor: 'pancier',
-  shield: 'štít',
-  shieldRegen: 'obnova štítu',
-  energy: 'energia',
-  speed: 'rýchlosť lode',
-  magnet: 'dosah zberu',
-  xp: 'skúsenosti',
-  credits: 'kredity',
-  loot: 'šanca na nález a jeho vzácnosť',
+  damage: t`poškodenie`,
+  rate: t`rýchlosť streľby`,
+  crit: t`šanca na kritický zásah`,
+  critDamage: t`sila kritických zásahov`,
+  front: t`poškodenie prednej zbrane`,
+  rear: t`poškodenie zadnej zbrane`,
+  module: t`poškodenie modulov`,
+  boss: t`poškodenie bossov`,
+  hull: t`trup`,
+  armor: t`pancier`,
+  shield: t`štít`,
+  shieldRegen: t`obnova štítu`,
+  energy: t`energia`,
+  speed: t`rýchlosť lode`,
+  magnet: t`dosah zberu`,
+  xp: t`skúsenosti`,
+  credits: t`kredity`,
+  loot: t`šanca na nález a jeho vzácnosť`,
 };
 export const SPECIAL: Record<Special, [name: string, text: string]> = {
-  fork: ['Rozsievač', 'Zničený nepriateľ vypustí dve navádzané iskry.'],
-  leech: ['Pijavica', `Každý zničený nepriateľ opraví ${pc(PERK.leech)} trupu.`],
-  recharge: ['Kovadlina', `Každých ${PERK.recharge} sekúnd pribudne jedna nova.`],
-  frost: ['Námraza', `Zasiahnutí nepriatelia sú o ${pc(PERK.frost)} pomalší.`],
-  greed: ['Chamtivosť', `Každý zobratý kredit obnoví ${pc(PERK.greed)} štítu.`],
-  halo: ['Svätožiara', `Každých ${PERK.haloEvery} sekúnd zmaže strely okolo lode.`],
+  fork: [t`Rozsievač`, t`Zničený nepriateľ vypustí dve navádzané iskry.`],
+  leech: [t`Pijavica`, t`Každý zničený nepriateľ opraví ${pc(PERK.leech)} trupu.`],
+  recharge: [t`Kovadlina`, t`Každých ${PERK.recharge} sekúnd pribudne jedna nova.`],
+  frost: [t`Námraza`, t`Zasiahnutí nepriatelia sú o ${pc(PERK.frost)} pomalší.`],
+  greed: [t`Chamtivosť`, t`Každý zobratý kredit obnoví ${pc(PERK.greed)} štítu.`],
+  halo: [t`Svätožiara`, t`Každých ${PERK.haloEvery} sekúnd zmaže strely okolo lode.`],
 };
 
 const PERK_TEXT: Record<Exclude<Perk, Special>, [name: string, text: string]> = {
-  opener: ['Prvý úder', `${plus(PERK.opener)} poškodenie nepriateľom, ktorí ešte nie sú zranení.`],
+  opener: [
+    t`Prvý úder`,
+    t`${plus(PERK.opener)} poškodenie nepriateľom, ktorí ešte nie sú zranení.`,
+  ],
   finisher: [
-    'Dorážka',
-    `${plus(PERK.finisher)} poškodenie nepriateľom pod ${pc(PERK.finisherBelow)} života.`,
+    t`Dorážka`,
+    t`${plus(PERK.finisher)} poškodenie nepriateľom pod ${pc(PERK.finisherBelow)} života.`,
   ],
   piercing: [
-    'Prierazné strely',
-    `Každá ${PERK.piercingEvery}. salva prednej zbrane prestrelí ďalšie dva ciele. Oblúk vtedy preskočí o dva ciele ďalej, Rezač dá o polovicu väčšie poškodenie.`,
+    t`Prierazné strely`,
+    t`Každá ${PERK.piercingEvery}. salva prednej zbrane prestrelí ďalšie dva ciele. Oblúk vtedy preskočí o dva ciele ďalej, Rezač dá o polovicu väčšie poškodenie.`,
   ],
   heated: [
-    'Rozohriate hlavne',
-    `Po ${PERK.heatedAfter} sekundách súvislej paľby ${plus(PERK.heated)} rýchlosť streľby.`,
+    t`Rozohriate hlavne`,
+    t`Po ${PERK.heatedAfter} sekundách súvislej paľby ${plus(PERK.heated)} rýchlosť streľby.`,
   ],
   streak: [
-    'Séria',
-    `Každý zničený nepriateľ pridá ${pc(PERK.streak)} poškodenia na ${PERK.streakTime} sekundy, najviac ${PERK.streakMax}-krát.`,
+    t`Séria`,
+    t`Každý zničený nepriateľ pridá ${pc(PERK.streak)} poškodenia na ${PERK.streakTime} sekundy, najviac ${PERK.streakMax}-krát.`,
   ],
-  rage: ['Zúrivosť', `${plus(PERK.rage)} poškodenie, kým máš menej než polovicu trupu.`],
+  rage: [t`Zúrivosť`, t`${plus(PERK.rage)} poškodenie, kým máš menej než polovicu trupu.`],
   shrapnel: [
-    'Črepiny',
-    `Kritický zásah vybuchne a zasiahne okolie za ${pc(PERK.shrapnel)} poškodenia.`,
+    t`Črepiny`,
+    t`Kritický zásah vybuchne a zasiahne okolie za ${pc(PERK.shrapnel)} poškodenia.`,
   ],
-  warlord: ['Vojvodca', `Raz za sekundu spôsobí jeden zásah ${PERK.warlord}-násobné poškodenie.`],
-  thunder: ['Hromobitie', `Každých 1,5 sekundy udrie blesk do ${PERK.thunderTargets} nepriateľov.`],
-  bumper: ['Nárazník', `Zrážky bolia o ${pc(PERK.bumper)} menej.`],
-  salvage: ['Zber šrotu', `Každý zničený nepriateľ opraví ${pc(PERK.salvage)} trupu.`],
+  warlord: [t`Vojvodca`, t`Raz za sekundu spôsobí jeden zásah ${PERK.warlord}-násobné poškodenie.`],
+  thunder: [
+    t`Hromobitie`,
+    t`Každých 1,5 sekundy udrie blesk do ${PERK.thunderTargets} nepriateľov.`,
+  ],
+  bumper: [t`Nárazník`, t`Zrážky bolia o ${pc(PERK.bumper)} menej.`],
+  salvage: [t`Zber šrotu`, t`Každý zničený nepriateľ opraví ${pc(PERK.salvage)} trupu.`],
   quickShield: [
-    'Rýchly reštart',
-    `Štít sa po zásahu začne obnovovať o ${pc(PERK.quickShield)} skôr.`,
+    t`Rýchly reštart`,
+    t`Štít sa po zásahu začne obnovovať o ${pc(PERK.quickShield)} skôr.`,
   ],
-  plating: ['Vrstvený pancier', `Strely spôsobia o ${pc(PERK.plating)} menej poškodenia.`],
-  dodge: ['Šťastný manéver', `${pc(PERK.dodge)} šanca, že ti strela neublíži.`],
+  plating: [t`Vrstvený pancier`, t`Strely spôsobia o ${pc(PERK.plating)} menej poškodenia.`],
+  dodge: [t`Šťastný manéver`, t`${pc(PERK.dodge)} šanca, že ti strela neublíži.`],
   burst: [
-    'Posledný záchvev',
-    `Keď sa štít zrúti, zmaže strely naokolo. Najviac raz za ${PERK.burstEvery} sekúnd.`,
+    t`Posledný záchvev`,
+    t`Keď sa štít zrúti, zmaže strely naokolo. Najviac raz za ${PERK.burstEvery} sekúnd.`,
   ],
-  bulkhead: ['Prepážky', `Pod ${pc(PERK.bulkheadBelow)} trupu máš ${plus(PERK.bulkhead)} pancier.`],
-  mirror: ['Zrkadlo', `Štít vráti ${pc(PERK.mirror)} striel späť.`],
-  nanites: ['Nanoboti', `Trup sa opravuje o ${pc(PERK.nanites)} za sekundu.`],
+  bulkhead: [
+    t`Prepážky`,
+    t`Pod ${pc(PERK.bulkheadBelow)} trupu máš ${plus(PERK.bulkhead)} pancier.`,
+  ],
+  mirror: [t`Zrkadlo`, t`Štít vráti ${pc(PERK.mirror)} striel späť.`],
+  nanites: [t`Nanoboti`, t`Trup sa opravuje o ${pc(PERK.nanites)} za sekundu.`],
   afterglow: [
-    'Dozvuk',
-    `Po zásahu trupu si o ${`${PERK.afterglow}`.replace('.', ',')} sekundy dlhšie nezraniteľný.`,
+    t`Dozvuk`,
+    t`Po zásahu trupu si o ${decimal(PERK.afterglow)} sekundy dlhšie nezraniteľný.`,
   ],
-  lastHope: ['Posledná nádej', `Raz za misiu prežiješ zničenie s ${pc(PERK.lastHope)} trupu.`],
-  bastion: ['Bašta', `${plus(PERK.bastion)} štít a jeho obnovu nepreruší ani zásah.`],
-  siphon: ['Odsávanie', `Každý zničený nepriateľ vráti ${PERK.siphon} jednotky energie.`],
-  spareBomb: ['Nova navyše', 'Do každej misie letíš o jednu novu viac.'],
-  bigBomb: ['Ťažká nova', `Nova spôsobí ${plus(PERK.bigBomb)} poškodenie.`],
-  graze: ['Tesný prelet', 'Strela, ktorá ťa tesne minie, ti doplní energiu.'],
-  overcharge: ['Preťaženie', `S takmer plnou energiou ${plus(PERK.overcharge)} poškodenie.`],
-  calm: ['Pokojná hlava', `Nepriateľské strely letia o ${pc(PERK.calm)} pomalšie.`],
+  lastHope: [t`Posledná nádej`, t`Raz za misiu prežiješ zničenie s ${pc(PERK.lastHope)} trupu.`],
+  bastion: [t`Bašta`, t`${plus(PERK.bastion)} štít a jeho obnovu nepreruší ani zásah.`],
+  siphon: [t`Odsávanie`, t`Každý zničený nepriateľ vráti ${PERK.siphon} jednotky energie.`],
+  spareBomb: [t`Nova navyše`, t`Do každej misie letíš o jednu novu viac.`],
+  bigBomb: [t`Ťažká nova`, t`Nova spôsobí ${plus(PERK.bigBomb)} poškodenie.`],
+  graze: [t`Tesný prelet`, t`Strela, ktorá ťa tesne minie, ti doplní energiu.`],
+  overcharge: [t`Preťaženie`, t`S takmer plnou energiou ${plus(PERK.overcharge)} poškodenie.`],
+  calm: [t`Pokojná hlava`, t`Nepriateľské strely letia o ${pc(PERK.calm)} pomalšie.`],
   twin: [
-    'Dvojča',
-    `Vedľa teba letí prízrak a opakuje prednú zbraň za ${pc(PERK.twin)} poškodenia.`,
+    t`Dvojča`,
+    t`Vedľa teba letí prízrak a opakuje prednú zbraň za ${pc(PERK.twin)} poškodenia.`,
   ],
   timeBubble: [
-    'Časová bublina',
-    `Zásah trupu na ${`${PERK.timeBubble}`.replace('.', ',')} sekundy spomalí všetko okolo. Najviac raz za ${PERK.timeBubbleEvery} sekúnd.`,
+    t`Časová bublina`,
+    t`Zásah trupu na ${decimal(PERK.timeBubble)} sekundy spomalí všetko okolo. Najviac raz za ${PERK.timeBubbleEvery} sekúnd.`,
   ],
 };
 const BONUS_NAME: Partial<Record<Stat, string>> = {
-  damage: 'Hrubá sila',
-  crit: 'Presná muška',
-  rate: 'Ľahká spúšť',
-  critDamage: 'Slabé miesto',
-  front: 'Hlavný kaliber',
-  rear: 'Krytý chrbát',
-  boss: 'Lovec obrov',
-  hull: 'Pevný rám',
-  shield: 'Hustejšie pole',
-  armor: 'Kalená oceľ',
-  shieldRegen: 'Studené cievky',
-  energy: 'Čisté palivo',
-  magnet: 'Magnet',
-  credits: 'Obchodník',
-  xp: 'Zápisník pilota',
-  module: 'Zohraná letka',
-  loot: 'Dobrý nos',
-  speed: 'Vyladený motor',
+  damage: t`Hrubá sila`,
+  crit: t`Presná muška`,
+  rate: t`Ľahká spúšť`,
+  critDamage: t`Slabé miesto`,
+  front: t`Hlavný kaliber`,
+  rear: t`Krytý chrbát`,
+  boss: t`Lovec obrov`,
+  hull: t`Pevný rám`,
+  shield: t`Hustejšie pole`,
+  armor: t`Kalená oceľ`,
+  shieldRegen: t`Studené cievky`,
+  energy: t`Čisté palivo`,
+  magnet: t`Magnet`,
+  credits: t`Obchodník`,
+  xp: t`Zápisník pilota`,
+  module: t`Zohraná letka`,
+  loot: t`Dobrý nos`,
+  speed: t`Vyladený motor`,
 };
 export function masteryText(one: Mastery): [name: string, text: string] {
   if (one.perk) return PERK_TEXT[one.perk as Exclude<Perk, Special>];
   const [stat, value] = Object.entries(one.bonus!)[0] as [Stat, number];
-  const name = one.branch === 'tech' && one.row === 3 ? 'Druhé jadro' : BONUS_NAME[stat]!;
+  const name = one.branch === 'tech' && one.row === 3 ? t`Druhé jadro` : BONUS_NAME[stat]!;
   return [name, `${plus(value)} ${STAT[stat]}.`];
 }
 export const BRANCH: Record<Branch, string> = {
-  weapons: 'Zbrane',
-  defense: 'Obrana',
-  tech: 'Technika',
+  weapons: t`Zbrane`,
+  defense: t`Obrana`,
+  tech: t`Technika`,
 };
 export const PROBLEM: Record<MasteryProblem, string> = {
-  owned: 'Už ju máš.',
-  points: 'Nemáš voľný bod.',
-  level: 'Tento rad sa otvorí neskôr.',
-  previous: 'Najprv vezmi niečo z radu nad ňou.',
-  branches: 'Môžeš mať najviac dve vetvy.',
-  top: 'Z posledného radu si môžeš vybrať len jednu.',
+  owned: t`Už ju máš.`,
+  points: t`Nemáš voľný bod.`,
+  level: t`Tento rad sa otvorí neskôr.`,
+  previous: t`Najprv vezmi niečo z radu nad ňou.`,
+  branches: t`Môžeš mať najviac dve vetvy.`,
+  top: t`Z posledného radu si môžeš vybrať len jednu.`,
 };
 
 /** Hlavné čísla kusu výbavy. */
@@ -270,26 +287,26 @@ export function numbers(item: Item): [label: string, value: number][] {
   const scale = itemScale(item);
   if (s.gun)
     return [
-      ['Poškodenie za sekundu', s.gun.dps * scale],
-      ['Odber energie', s.gun.draw * drawScale(item)],
+      [t`Poškodenie za sekundu`, s.gun.dps * scale],
+      [t`Odber energie`, s.gun.draw * drawScale(item)],
     ];
   if (s.shield)
     return [
-      ['Štít', s.shield.size * scale],
-      ['Obnova za sekundu', s.shield.regen * scale],
+      [t`Štít`, s.shield.size * scale],
+      [t`Obnova za sekundu`, s.shield.regen * scale],
     ];
   if (s.generator) {
     const flow = flowScale(item);
     return [
-      ['Prúd za sekundu', s.generator.regen * flow],
-      ['Zásoba', s.generator.pool * flow],
+      [t`Prúd za sekundu`, s.generator.regen * flow],
+      [t`Zásoba`, s.generator.pool * flow],
     ];
   }
   return [
-    ['Trup', s.hull!.size * scale],
-    ['Rýchlosť', s.hull!.speed * 100],
+    [t`Trup`, s.hull!.size * scale],
+    [t`Rýchlosť`, s.hull!.speed * 100],
   ];
 }
 export const itemName = (item: Item) =>
-  BASE[item.base][0] + (item.special ? ` „${SPECIAL[item.special][0]}“` : '');
+  BASE[item.base][0] + (item.special ? t` „${SPECIAL[item.special][0]}“` : '');
 export const slotKind = (slot: Slot) => KIND[kindOf(slot)];

@@ -39,6 +39,7 @@ import {
   type Pilot,
 } from '@/game/pilot';
 import { PERK } from '@/game/stats';
+import { t } from './lang';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
 import { Details, Tile } from './Item';
@@ -57,10 +58,10 @@ import {
 
 type Tab = 'missions' | 'gear' | 'shop' | 'masteries';
 const TABS: [Tab, string][] = [
-  ['missions', 'Misie'],
-  ['gear', 'Výbava'],
-  ['shop', 'Obchod'],
-  ['masteries', 'Schopnosti'],
+  ['missions', t`Misie`],
+  ['gear', t`Výbava`],
+  ['shop', t`Obchod`],
+  ['masteries', t`Schopnosti`],
 ];
 
 const slotsFor = (item: Item) => SLOTS.filter((slot) => kindOf(slot) === spec(item.base).kind);
@@ -89,8 +90,8 @@ export function Hangar({ game }: { game: Game }) {
           <div>
             <span>
               {pilot.level >= MAX_LEVEL
-                ? 'Najvyššia úroveň'
-                : `${short(pilot.xp)} z ${short(xpNeeded(pilot.level))} skúseností`}
+                ? t`Najvyššia úroveň`
+                : t`${short(pilot.xp)} z ${short(xpNeeded(pilot.level))} skúseností`}
             </span>
             <i className="route">
               <em
@@ -119,9 +120,7 @@ export function Hangar({ game }: { game: Game }) {
         <p className="money">
           <Icon glyph="coin" size={18} /> {short(pilot.credits)}
         </p>
-        <button className="quiet" onClick={() => game.go('title')}>
-          Úvod
-        </button>
+        <button className="quiet" onClick={() => game.go('title')}>{t`Úvod`}</button>
       </header>
       {tab === 'missions' && <Missions game={game} />}
       {tab === 'gear' && <Gear game={game} />}
@@ -148,7 +147,7 @@ function Missions({ game }: { game: Game }) {
   };
   return (
     <section className="panel page missions">
-      <div className="tabs" role="group" aria-label="Obťažnosť">
+      <div className="tabs" role="group" aria-label={t`Obťažnosť`}>
         {Array.from({ length: DIFFICULTIES }, (_, d) => (
           <button
             key={d}
@@ -172,7 +171,7 @@ function Missions({ game }: { game: Game }) {
             >
               <b>{MISSION[m.id]![0]}</b>
               <span>
-                {i < pilot.done[difficulty]! ? 'splnená' : `úroveň ${threat(difficulty, i)}`}
+                {i < pilot.done[difficulty]! ? t`splnená` : t`úroveň ${threat(difficulty, i)}`}
               </span>
               {m.boss && <Icon glyph="skull" size={16} />}
             </button>
@@ -185,16 +184,17 @@ function Missions({ game }: { game: Game }) {
           <p>{text}</p>
           {HAZARD[MISSIONS[chosen]!.id] && <p className="warn">{HAZARD[MISSIONS[chosen]!.id]}</p>}
           <p className="quiet">
-            Nepriatelia úrovne {level}. Odmena {short(reward(difficulty, chosen))} kreditov.
-            {level > pilot.level + 6 && <strong> Na teba sú zatiaľ silní.</strong>}
+            {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen))} kreditov.`}
+            {level > pilot.level + 6 && <strong> {t`Na teba sú zatiaľ silní.`}</strong>}
           </p>
         </div>
-        <button className="main" onClick={() => game.launch(difficulty, chosen)}>
-          Vzlietnuť
-        </button>
+        <button
+          className="main"
+          onClick={() => game.launch(difficulty, chosen)}
+        >{t`Vzlietnuť`}</button>
       </footer>
       {difficulty === 0 && !difficultyOpen(pilot, 1) && (
-        <p className="quiet">Ťažká obťažnosť sa otvorí po porazení Matky.</p>
+        <p className="quiet">{t`Ťažká obťažnosť sa otvorí po porazení Matky.`}</p>
       )}
     </section>
   );
@@ -202,13 +202,13 @@ function Missions({ game }: { game: Game }) {
 
 function Upgrade({ game, item }: { game: Game; item: Item }) {
   const cost = upgradePrice(item);
-  if (item.power >= MAX_POWER) return <p className="quiet">Lepšie sa už vylepšiť nedá.</p>;
+  if (item.power >= MAX_POWER) return <p className="quiet">{t`Lepšie sa už vylepšiť nedá.`}</p>;
   return (
     <button
       disabled={game.pilot.credits < cost}
       onClick={() => game.act((p) => upgrade(p, item.id))}
     >
-      Vylepšiť na +{item.power + 1} <Price value={cost} />
+      {t`Vylepšiť na +${item.power + 1}`} <Price value={cost} />
     </button>
   );
 }
@@ -237,7 +237,7 @@ function Gear({ game }: { game: Game }) {
           <div key={s}>
             <Tile
               item={pilot.gear[s]}
-              label={`${SLOT[s]}, prázdne`}
+              label={t`${SLOT[s]}, prázdne`}
               on={pilot.gear[s]?.id === id}
               {...(pilot.gear[s] && { onClick: () => setId(pilot.gear[s]!.id) })}
             />
@@ -246,30 +246,27 @@ function Gear({ game }: { game: Game }) {
         ))}
       </div>
       <dl className="ship">
-        <dt>Trup</dt>
+        <dt>{t`Trup`}</dt>
         <dd>{short(ship.hull)}</dd>
-        <dt>Štít</dt>
+        <dt>{t`Štít`}</dt>
         <dd>{short(ship.shield)}</dd>
-        <dt>Energia</dt>
+        <dt>{t`Energia`}</dt>
         <dd className={need > ship.energyRegen ? 'dn' : 'up'}>
           {Math.round(ship.energyRegen)} / {Math.round(need)}
         </dd>
       </dl>
       {need > ship.energyRegen && (
-        <p className="warn">
-          Zbrane a štít chcú viac energie, než generátor dáva. Pri dlhej paľbe budú strieľať
-          pomalšie.
-        </p>
+        <p className="warn">{t`Zbrane a štít chcú viac energie, než generátor dáva. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
       )}
       <div className="split">
         <div>
           <div className="row">
             <h3>
-              Sklad {pilot.bag.length}/{BAG}
+              {t`Sklad`} {pilot.bag.length}/{BAG}
             </h3>
             {junk.length > 0 && (
               <button onClick={() => game.act((p) => junk.forEach((one) => sell(p, one.id)))}>
-                Predať slabšie ({junk.length}){' '}
+                {t`Predať slabšie (${junk.length})`}{' '}
                 <Price value={junk.reduce((sum, one) => sum + sellPrice(one), 0)} />
               </button>
             )}
@@ -285,9 +282,7 @@ function Gear({ game }: { game: Game }) {
               />
             ))}
             {bag.length === 0 && (
-              <p className="quiet">
-                Sklad je prázdny. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.
-              </p>
+              <p className="quiet">{t`Sklad je prázdny. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.`}</p>
             )}
           </div>
         </div>
@@ -302,13 +297,17 @@ function Gear({ game }: { game: Game }) {
                     className="main"
                     onClick={() => game.act((p) => equip(p, item.id, s))}
                   >
-                    Namontovať{slotsFor(item).length > 1 && (s === 'left' ? ' vľavo' : ' vpravo')}
+                    {slotsFor(item).length === 1
+                      ? t`Namontovať`
+                      : s === 'left'
+                        ? t`Namontovať vľavo`
+                        : t`Namontovať vpravo`}
                   </button>
                 ))}
               <Upgrade game={game} item={item} />
               {!slot && (
                 <button onClick={() => game.act((p) => sell(p, item.id))}>
-                  Predať <Price value={sellPrice(item)} />
+                  {t`Predať`} <Price value={sellPrice(item)} />
                 </button>
               )}
             </div>
@@ -329,7 +328,7 @@ function Shop({ game }: { game: Game }) {
     <section className="panel page shop">
       <div className="split">
         <div>
-          <h3>Tovar</h3>
+          <h3>{t`Tovar`}</h3>
           <ul className="stock">
             {pilot.stock.map((one) => (
               <li key={one.id}>
@@ -343,11 +342,8 @@ function Shop({ game }: { game: Game }) {
               </li>
             ))}
           </ul>
-          {pilot.stock.length === 0 && <p>Všetko si vykúpil.</p>}
-          <p className="quiet">
-            Po každom lete príde nový tovar. Legendárne kusy sa kúpiť nedajú, padajú len z
-            nepriateľov.
-          </p>
+          {pilot.stock.length === 0 && <p>{t`Všetko si vykúpil.`}</p>}
+          <p className="quiet">{t`Po každom lete príde nový tovar. Legendárne kusy sa kúpiť nedajú, padajú len z nepriateľov.`}</p>
         </div>
         {item && slot && (
           <div>
@@ -358,18 +354,16 @@ function Shop({ game }: { game: Game }) {
                 disabled={pilot.credits < price(item) || full}
                 onClick={() => game.act((p) => buy(p, item.id) && equip(p, item.id, slot))}
               >
-                Kúpiť a namontovať <Price value={price(item)} />
+                {t`Kúpiť a namontovať`} <Price value={price(item)} />
               </button>
               <button
                 disabled={pilot.credits < price(item) || full}
                 onClick={() => game.act((p) => buy(p, item.id))}
-              >
-                Kúpiť do skladu
-              </button>
+              >{t`Kúpiť do skladu`}</button>
               {pilot.credits < price(item) && (
-                <p className="quiet">Chýba ti {short(price(item) - pilot.credits)} kreditov.</p>
+                <p className="quiet">{t`Chýba ti ${short(price(item) - pilot.credits)} kreditov.`}</p>
               )}
-              {full && <p className="quiet">Sklad je plný.</p>}
+              {full && <p className="quiet">{t`Sklad je plný.`}</p>}
             </div>
           </div>
         )}
@@ -390,14 +384,16 @@ function Masteries({ game }: { game: Game }) {
     <section className="panel page masteries">
       <div className="row">
         <h3>
-          {free > 0 ? count(free, 'voľný bod', 'voľné body', 'voľných bodov') : 'Žiadny voľný bod'}
+          {free > 0
+            ? count(free, t`voľný bod`, t`voľné body`, t`voľných bodov`)
+            : t`Žiadny voľný bod`}
         </h3>
         <span className="quiet">
-          {nextPoint <= MAX_LEVEL && `Ďalší bod na úrovni ${nextPoint}.`} Najviac dve vetvy a jedna
-          schopnosť z posledného radu.
+          {nextPoint <= MAX_LEVEL && t`Ďalší bod na úrovni ${nextPoint}.`}{' '}
+          {t`Najviac dve vetvy a jedna schopnosť z posledného radu.`}
         </span>
         {pilot.masteries.length > 0 && (
-          <button onClick={() => game.act(forget)}>Rozdeliť body znova</button>
+          <button onClick={() => game.act(forget)}>{t`Rozdeliť body znova`}</button>
         )}
       </div>
       <div className="trees">
@@ -422,7 +418,7 @@ function Masteries({ game }: { game: Game }) {
                     </button>
                   );
                 })}
-                {pilot.level < level && <small>úr. {level}</small>}
+                {pilot.level < level && <small>{t`úr. ${level}`}</small>}
               </div>
             ))}
           </div>
@@ -435,12 +431,15 @@ function Masteries({ game }: { game: Game }) {
         </div>
         {problem ? (
           <p className="quiet">
-            {problem === 'level' ? `Otvorí sa na úrovni ${ROW_LEVEL[one.row]}.` : PROBLEM[problem]}
+            {problem === 'level'
+              ? t`Otvorí sa na úrovni ${ROW_LEVEL[one.row]!}.`
+              : PROBLEM[problem]}
           </p>
         ) : (
-          <button className="main" onClick={() => game.act((p) => learn(p, id))}>
-            Naučiť sa
-          </button>
+          <button
+            className="main"
+            onClick={() => game.act((p) => learn(p, id))}
+          >{t`Naučiť sa`}</button>
         )}
       </footer>
     </section>

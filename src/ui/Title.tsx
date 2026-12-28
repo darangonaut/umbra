@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { Game } from './game';
+import { language, setLanguage, t } from './lang';
 
 export function Switches({ game }: { game: Game }) {
   const { settings } = game;
@@ -11,7 +12,7 @@ export function Switches({ game }: { game: Game }) {
           aria-pressed={settings[key]}
           onClick={() => game.configure({ ...settings, [key]: !settings[key] })}
         >
-          {key === 'music' ? 'Hudba' : 'Zvuky'}: {settings[key] ? 'zapnuté' : 'vypnuté'}
+          {key === 'music' ? t`Hudba` : t`Zvuky`}: {settings[key] ? t`zapnuté` : t`vypnuté`}
         </button>
       ))}
     </div>
@@ -23,30 +24,31 @@ export function Title({ game }: { game: Game }) {
   return (
     <div className="title">
       <h1>Umbra</h1>
-      <p>
-        Tri kolónie stíchli v jednom týždni. Stroje, ktoré mali ľuďom stavať domy, ich začali
-        rozoberať.
-      </p>
+      <p>{t`Tri kolónie stíchli v jednom týždni. Stroje, ktoré mali ľuďom stavať domy, ich začali rozoberať.`}</p>
       <button className="main" onClick={() => game.go('hangar')}>
-        {game.fresh ? 'Začať hrať' : `Pokračovať, úroveň ${game.pilot.level}`}
+        {game.fresh ? t`Začať hrať` : t`Pokračovať, úroveň ${game.pilot.level}`}
       </button>
       {!game.fresh &&
         (sure ? (
-          <button className="danger" onClick={() => game.restart()}>
-            Zmazať postup a začať odznova
-          </button>
+          <button
+            className="danger"
+            onClick={() => game.restart()}
+          >{t`Zmazať postup a začať odznova`}</button>
         ) : (
-          <button onClick={() => setSure(true)}>Nová hra</button>
+          <button onClick={() => setSure(true)}>{t`Nová hra`}</button>
         ))}
       <Switches game={game} />
+      <button onClick={() => setLanguage(language === 'sk' ? 'en' : 'sk')}>
+        {language === 'sk' ? 'English' : 'Slovensky'}
+      </button>
       <dl className="keys">
-        <dt>Let</dt>
-        <dd>šípky alebo WASD</dd>
-        <dt>Streľba</dt>
-        <dd>automatická</dd>
-        <dt>Nova</dt>
-        <dd>medzerník</dd>
-        <dt>Pauza</dt>
+        <dt>{t`Let`}</dt>
+        <dd>{t`šípky alebo WASD`}</dd>
+        <dt>{t`Streľba`}</dt>
+        <dd>{t`automatická`}</dd>
+        <dt>{t`Nova`}</dt>
+        <dd>{t`medzerník`}</dd>
+        <dt>{t`Pauza`}</dt>
         <dd>Esc</dd>
       </dl>
     </div>

@@ -1,6 +1,7 @@
 import { DIFFICULTIES, MISSIONS } from '@/game/campaign';
 import { pointsAt } from '@/game/masteries';
 import { reward } from '@/game/pilot';
+import { t } from './lang';
 import type { Game } from './game';
 import { Tile } from './Item';
 import { DIFFICULTY, MISSION, count, itemName, short } from './texts';
@@ -16,35 +17,28 @@ export function ResultScreen({ game }: { game: Game }) {
   const free = pointsAt(pilot.level) - pilot.masteries.length;
   return (
     <div className="cover">
-      <div className="panel box result" role="dialog" aria-label="Výsledok misie">
-        <h2>{r.won ? 'Misia splnená' : 'Misia sa nepodarila'}</h2>
+      <div className="panel box result" role="dialog" aria-label={t`Výsledok misie`}>
+        <h2>{r.won ? t`Misia splnená` : t`Misia sa nepodarila`}</h2>
         <p>{MISSION[MISSIONS[r.mission]!.id]![0]}</p>
         {!r.won && (
-          <p className="quiet">
-            Skúsenosti, kredity aj nálezy ti ostávajú. Skús vylepšiť výbavu alebo zopakovať staršiu
-            misiu.
-          </p>
+          <p className="quiet">{t`Skúsenosti, kredity aj nálezy ti ostávajú. Skús vylepšiť výbavu alebo zopakovať staršiu misiu.`}</p>
         )}
         {finale && r.difficulty < 3 && (
           <p>
-            Matka je zničená, no signál sa ozval znova a silnejšie. Otvorila sa obťažnosť{' '}
-            {DIFFICULTY[r.difficulty + 1]}.
+            {t`Matka je zničená, no signál sa ozval znova a silnejšie. Otvorila sa obťažnosť ${DIFFICULTY[r.difficulty + 1]!}.`}
           </p>
         )}
         {finale && r.difficulty === 3 && (
-          <p>
-            Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú
-            ľudia.
-          </p>
+          <p>{t`Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú ľudia.`}</p>
         )}
         <dl>
-          <dt>Zničené stroje</dt>
+          <dt>{t`Zničené stroje`}</dt>
           <dd>{r.kills}</dd>
-          <dt>Skúsenosti</dt>
+          <dt>{t`Skúsenosti`}</dt>
           <dd>+{short(r.xp)}</dd>
-          <dt>Kredity</dt>
+          <dt>{t`Kredity`}</dt>
           <dd>+{short(r.credits + (r.won ? reward(r.difficulty, r.mission) : 0))}</dd>
-          <dt>Úroveň</dt>
+          <dt>{t`Úroveň`}</dt>
           <dd>
             {pilot.level}
             {r.levels > 0 && <b className="up"> +{r.levels}</b>}
@@ -52,7 +46,7 @@ export function ResultScreen({ game }: { game: Game }) {
         </dl>
         {r.loot.length > 0 && (
           <>
-            <h3>Nálezy</h3>
+            <h3>{t`Nálezy`}</h3>
             <ul className="found">
               {r.loot.map((item, i) => (
                 <li key={i} className={`r${item.rarity}`}>
@@ -65,27 +59,28 @@ export function ResultScreen({ game }: { game: Game }) {
         )}
         {r.sold.length > 0 && (
           <p className="quiet">
-            Sklad bol plný,{' '}
-            {count(r.sold.length, 'kus sa predal', 'kusy sa predali', 'kusov sa predalo')}.
+            {t`Sklad bol plný, ${count(r.sold.length, t`kus sa predal`, t`kusy sa predali`, t`kusov sa predalo`)}.`}
           </p>
         )}
         {free > 0 && (
           <p className="up">
-            Máš {count(free, 'voľný bod', 'voľné body', 'voľných bodov')} na schopnosti.
+            {t`Máš ${count(free, t`voľný bod`, t`voľné body`, t`voľných bodov`)} na schopnosti.`}
           </p>
         )}
         <div className="actions">
-          <button className="main" autoFocus onClick={() => game.go('hangar')}>
-            Do hangára
-          </button>
+          <button
+            className="main"
+            autoFocus
+            onClick={() => game.go('hangar')}
+          >{t`Do hangára`}</button>
           {r.won ? (
             next.difficulty < DIFFICULTIES && (
-              <button onClick={() => game.launch(next.difficulty, next.mission)}>
-                Rovno ďalšia misia
-              </button>
+              <button
+                onClick={() => game.launch(next.difficulty, next.mission)}
+              >{t`Rovno ďalšia misia`}</button>
             )
           ) : (
-            <button onClick={() => game.launch(r.difficulty, r.mission)}>Skúsiť znova</button>
+            <button onClick={() => game.launch(r.difficulty, r.mission)}>{t`Skúsiť znova`}</button>
           )}
         </div>
       </div>

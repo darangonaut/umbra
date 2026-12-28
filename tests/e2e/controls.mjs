@@ -5,7 +5,7 @@ const browser = await chromium.launch({
   channel: 'chromium',
   args: ['--enable-gpu', '--use-angle=metal'],
 });
-const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+const page = await browser.newPage({ locale: 'sk-SK', viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -63,6 +63,14 @@ assert.ok(
   (await page.evaluate(() => window.umbra.pilot.credits)) > 1200,
   'zatvorenie počas letu nezahodí korisť',
 );
+await page.getByRole('button', { name: 'English' }).click();
+await page.getByRole('button', { name: /Continue, level [3-9]/ }).waitFor();
+await page.reload();
+await page.getByRole('button', { name: /Continue, level/ }).waitFor();
+assert.equal(await page.evaluate(() => document.documentElement.lang), 'en', 'jazyk sa pamätá');
+const foreign = await browser.newPage({ locale: 'de-DE' });
+await foreign.goto(page.url());
+await foreign.getByRole('button', { name: 'Start playing' }).waitFor();
 assert.deepEqual(errors, []);
 await browser.close();
 console.log('ovládanie v poriadku');

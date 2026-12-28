@@ -3,6 +3,7 @@ import { MISSIONS } from '@/game/campaign';
 import { ENEMIES } from '@/game/enemies';
 import { progress } from '@/game/flight';
 import { MAX_LEVEL, xpNeeded } from '@/game/pilot';
+import { t } from './lang';
 import { BOSS, DIFFICULTY, HAZARD, MISSION, TRAIT, short } from './texts';
 import type { Game } from './game';
 import { Icon } from './icons';
@@ -40,19 +41,19 @@ export function FlightScreen({ game }: { game: Game }) {
     <div className="flight">
       <aside className="panel left">
         <Bar
-          label="Trup"
+          label={t`Trup`}
           value={f.hull}
           max={f.ship.hull}
           tone={f.hull < f.ship.hull * 0.3 ? 'hull low' : 'hull'}
         />
-        <Bar label="Štít" value={f.shield} max={f.ship.shield} tone="shield" />
-        <Bar label="Energia" value={f.energy} max={f.ship.energy} tone="energy" />
+        <Bar label={t`Štít`} value={f.shield} max={f.ship.shield} tone="shield" />
+        <Bar label={t`Energia`} value={f.energy} max={f.ship.energy} tone="energy" />
       </aside>
       <aside className="panel right">
         <div className="level">
           <strong>{f.level}</strong>
           <Bar
-            label="Skúsenosti"
+            label={t`Skúsenosti`}
             value={f.level >= MAX_LEVEL ? 1 : f.levelXp}
             max={f.level >= MAX_LEVEL ? 1 : xpNeeded(f.level)}
             tone="xp"
@@ -65,10 +66,10 @@ export function FlightScreen({ game }: { game: Game }) {
           <em style={{ transform: `scaleX(${progress(f)})` }} />
         </i>
       </aside>
-      <button className="nova" onPointerDown={() => game.bomb(true)} aria-label="Nova">
+      <button className="nova" onPointerDown={() => game.bomb(true)} aria-label={t`Nova`}>
         <Icon glyph="burst" size={26} /> <b>{f.bombs}</b>
       </button>
-      <button className="stop" onClick={() => game.pause(true)} aria-label="Pauza">
+      <button className="stop" onClick={() => game.pause(true)} aria-label={t`Pauza`}>
         II
       </button>
       {boss && (
@@ -76,8 +77,8 @@ export function FlightScreen({ game }: { game: Game }) {
           <b>{BOSS[boss.kind]}</b>
           <span>
             {boss.guarded
-              ? `Chránia ho časti: ${parts.length}`
-              : ENEMIES[boss.kind].phases && `Fáza ${boss.phase + 1} z 3`}
+              ? t`Chránia ho časti: ${parts.length}`
+              : ENEMIES[boss.kind].phases && t`Fáza ${boss.phase + 1} z 3`}
           </span>
           <i className={boss.guarded ? 'guarded' : ''}>
             <em style={{ transform: `scaleX(${boss.hp / boss.max})` }} />
@@ -86,7 +87,7 @@ export function FlightScreen({ game }: { game: Game }) {
       )}
       {!boss && elite && (
         <div className="boss small">
-          <b>Veliteľ</b>
+          <b>{t`Veliteľ`}</b>
           <span>{elite.traits.map((t) => TRAIT[t]).join(', ')}</span>
         </div>
       )}
@@ -98,12 +99,12 @@ export function FlightScreen({ game }: { game: Game }) {
       )}
       {f.state === 'won' && (
         <div className="intro">
-          <h2>Misia splnená</h2>
+          <h2>{t`Misia splnená`}</h2>
         </div>
       )}
       {f.state === 'lost' && (
         <div className="intro lost">
-          <h2>Loď je zničená</h2>
+          <h2>{t`Loď je zničená`}</h2>
         </div>
       )}
       <ul className="notices">
@@ -122,19 +123,22 @@ function Pause({ game }: { game: Game }) {
   const [sure, setSure] = useState(false);
   return (
     <div className="cover">
-      <div className="panel box" role="dialog" aria-label="Pauza">
-        <h2>Pauza</h2>
-        <p className="quiet">{DIFFICULTY[game.flight!.difficulty]} obťažnosť</p>
-        <button className="main" autoFocus onClick={() => game.pause(false)}>
-          Pokračovať
-        </button>
+      <div className="panel box" role="dialog" aria-label={t`Pauza`}>
+        <h2>{t`Pauza`}</h2>
+        <p className="quiet">{t`${DIFFICULTY[game.flight!.difficulty]!} obťažnosť`}</p>
+        <button
+          className="main"
+          autoFocus
+          onClick={() => game.pause(false)}
+        >{t`Pokračovať`}</button>
         <Switches game={game} />
         {sure ? (
-          <button className="danger" onClick={() => game.leave()}>
-            Naozaj odísť? Misia sa nesplní, nálezy ostanú.
-          </button>
+          <button
+            className="danger"
+            onClick={() => game.leave()}
+          >{t`Naozaj odísť? Misia sa nesplní, nálezy ostanú.`}</button>
         ) : (
-          <button onClick={() => setSure(true)}>Vrátiť sa do hangára</button>
+          <button onClick={() => setSure(true)}>{t`Vrátiť sa do hangára`}</button>
         )}
       </div>
     </div>

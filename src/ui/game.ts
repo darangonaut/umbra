@@ -5,6 +5,7 @@ import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
 import type { Item } from '@/game/items';
 import { frontier, loadout, newPilot, settle, type Pilot } from '@/game/pilot';
 import { World } from '@/world/World';
+import { t } from './lang';
 import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
 
 export type Screen = 'title' | 'hangar' | 'flight' | 'result';
@@ -228,8 +229,8 @@ export class Game {
       }
       for (const event of flight.events) {
         this.sound.hear(event);
-        if (event.type === 'level') this.notify(`Úroveň ${event.level}`, 'gold');
-        if (event.type === 'saved') this.notify('Posledná nádej', 'gold');
+        if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'gold');
+        if (event.type === 'saved') this.notify(t`Posledná nádej`, 'gold');
         if (event.type === 'pickup' && event.item)
           this.notify(this.itemName(event.item), `r${event.item.rarity}`);
       }

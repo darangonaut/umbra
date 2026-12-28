@@ -19,7 +19,9 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Lieta sa klávesmi, na telefóne prstom. Myš ovláda len ponuky, loď ani novu nie (želanie autora).
 - `src/world/` len kreslí stav. Modely sú z tvarov v kóde (`models.ts`, `Kit`), žiadne súbory s grafikou.
   Nepriateľské strely sú vždy červené alebo oranžové s bielym stredom, hráčove modré, zelené a žlté; čitateľnosť má prednosť.
-- Texty sú v `src/ui/texts.ts` a v komponentoch, zatiaľ len po slovensky.
+- Texty sú po slovensky v `src/ui/texts.ts` a v komponentoch, vždy ako `` t`…` `` z `src/ui/lang.ts`. Slovenský text je kľúč do
+  `src/ui/translations.json` s angličtinou; kto text zmení, doplní preklad (stráži `tests/unit/lang.test.ts`).
+  Anglické snímky: `LOCALE=en-US node tests/e2e/shots.mjs`.
 - Zmena tvaru `Pilot`: zvýš `version` a doplň prevod v `save.ts`, inak hráč príde o postup.
 - Overenie: `npm run typecheck && npm run lint && npm test`; pri zmene vzhľadu spusti `npm run build && npm run preview -- --port 4191`,
   potom `node tests/e2e/controls.mjs` (ovládanie, uloženie) a `node tests/e2e/shots.mjs` a pozri `test-results/`.

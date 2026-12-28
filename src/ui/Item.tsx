@@ -1,6 +1,18 @@
 import { rating, type Item } from '@/game/items';
+import { t } from './lang';
 import { Icon, baseGlyph } from './icons';
-import { BASE, KIND, RARITY, SPECIAL, STAT, itemName, numbers, plus, short } from './texts';
+import {
+  BASE,
+  KIND,
+  RARITY,
+  SPECIAL,
+  STAT,
+  itemName,
+  numbers,
+  percent,
+  plus,
+  short,
+} from './texts';
 import { spec } from '@/game/items';
 
 export function Tile({
@@ -21,14 +33,16 @@ export function Tile({
       className={`tile ${item ? `r${item.rarity}` : 'empty'} ${on ? 'on' : ''}`}
       onClick={onClick}
       disabled={!onClick}
-      aria-label={item ? `${itemName(item)}, ${RARITY[item.rarity]}, úroveň ${item.level}` : label}
+      aria-label={
+        item ? `${itemName(item)}, ${RARITY[item.rarity]}, ${t`úroveň ${item.level}`}` : label
+      }
     >
       {item ? (
         <>
           <Icon glyph={baseGlyph(item.base)} size={28} />
           <small>{item.level}</small>
           {item.power > 0 && <sup>+{item.power}</sup>}
-          {mark && <mark aria-label="lepšie než namontované">▲</mark>}
+          {mark && <mark aria-label={t`lepšie než namontované`}>▲</mark>}
         </>
       ) : (
         <span>+</span>
@@ -51,13 +65,14 @@ export function Details({ item, against }: { item: Item; against?: Item | undefi
         {item.power > 0 && ` +${item.power}`}
       </h3>
       <p className="kind">
-        {RARITY[item.rarity]} · {KIND[spec(item.base).kind].toLowerCase()} · úroveň {item.level}
+        {RARITY[item.rarity]} · {KIND[spec(item.base).kind].toLowerCase()} ·{' '}
+        {t`úroveň ${item.level}`}
       </p>
       <p>{BASE[item.base][1]}</p>
       <table>
         <tbody>
           <tr>
-            <th>Celková sila</th>
+            <th>{t`Celková sila`}</th>
             <td>{short(rating(item))}</td>
             <Change now={rating(item)} old={compare && rating(compare)} />
           </tr>
@@ -68,7 +83,7 @@ export function Details({ item, against }: { item: Item; against?: Item | undefi
               <Change
                 now={value}
                 old={others?.get(label) ?? null}
-                less={label === 'Odber energie'}
+                less={label === t`Odber energie`}
               />
             </tr>
           ))}
@@ -93,7 +108,7 @@ function Change({ now, old, less }: { now: number; old: number | null; less?: bo
   return (
     <td className={diff > 0 !== Boolean(less) ? 'up' : 'dn'}>
       {diff > 0 ? '+' : '−'}
-      {Math.abs(diff)} %
+      {percent(Math.abs(diff))}
     </td>
   );
 }

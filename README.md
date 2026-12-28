@@ -2,7 +2,7 @@
 
 A top-down space shooter in the spirit of Tyrian. Three colonies went silent within a week, and the machines that were
 supposed to build homes for people have started taking them apart. Runs in the browser, on a computer or a phone.
-The game is in Slovak only for now.
+In English and Slovak.
 
 TypeScript · React · Vite · Three.js · Vitest · Playwright
 
@@ -36,4 +36,4 @@ npm run balance        # how bots of different skill get through the campaign
 npm run deploy:pages   # publish to GitHub Pages (gh-pages branch)
 ```
 
-Code comments and commits are in Slovak.
+Code comments and commits are in Slovak. Texts are written in Slovak and translated in `src/ui/translations.json`.

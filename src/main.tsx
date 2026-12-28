@@ -4,9 +4,11 @@ import '@fontsource/saira-semi-condensed/500.css';
 import '@fontsource/saira-semi-condensed/700.css';
 import { App } from './ui/App';
 import { Game } from './ui/game';
+import { language, t } from './ui/lang';
 import { itemName } from './ui/texts';
 import './ui/styles.css';
 
+document.documentElement.lang = language;
 const root = createRoot(document.getElementById('root')!);
 try {
   const game = new Game(document.getElementById('world') as HTMLCanvasElement);
@@ -23,11 +25,8 @@ try {
   root.render(
     <div className="cover">
       <div className="panel box">
-        <h2>Hra sa nespustila</h2>
-        <p>
-          Prehliadač nemá zapnuté 3D (WebGL). Skús zapnúť hardvérovú akceleráciu alebo iný
-          prehliadač.
-        </p>
+        <h2>{t`Hra sa nespustila`}</h2>
+        <p>{t`Prehliadač nemá zapnuté 3D (WebGL). Skús zapnúť hardvérovú akceleráciu alebo iný prehliadač.`}</p>
       </div>
     </div>,
   );
