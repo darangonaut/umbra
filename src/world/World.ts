@@ -305,8 +305,8 @@ export class World {
     this.camera.lookAt(0, 0, middle);
   }
 
-  /** Krajina podľa označenia misie. */
-  use(mission: string) {
+  /** Krajina podľa označenia misie; `length` sú sekundy letu, v hangári chýba. */
+  use(mission: string, length?: number) {
     const look = LOOKS[mission]!;
     this.look = look;
     this.scene.background = new THREE.Color(look.fog);
@@ -327,7 +327,7 @@ export class World {
     const dust = this.dust.material as THREE.PointsMaterial;
     dust.color.set(look.dust.color);
     dust.size = look.dust.size;
-    this.terrain.use(look);
+    this.terrain.use(look, length);
   }
 
   setShip(gear: Partial<Record<Slot, Item>>, twin: boolean) {
@@ -988,7 +988,9 @@ export class World {
   }
   private ripple(x: number, z: number, radius: number, color: string, thin = false) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(thin ? 0.94 : 0.86, 1, 28).rotateX(-Math.PI / 2),
+      new THREE.RingGeometry(thin ? 1 - Math.min(0.08, 0.35 / radius) : 0.86, 1, 28).rotateX(
+        -Math.PI / 2,
+      ),
       glowing({ color, side: THREE.DoubleSide }),
     );
     mesh.position.set(x, 0.05, z);
