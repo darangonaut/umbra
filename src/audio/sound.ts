@@ -274,6 +274,13 @@ export class Sound {
         this.tone(effects, 'sawtooth', note(24), at, 0.5, 0.16, 1400);
         this.tone(effects, 'sawtooth', note(31), at + 0.08, 0.6, 0.16, 1800);
         break;
+      case 'relic':
+        this.drop(effects, 300, 1100, at, 0.3, 0.14, 'sawtooth');
+        this.tone(effects, 'triangle', note(36), at + 0.05, 0.5, 0.18);
+        break;
+      case 'charged':
+        this.tone(effects, 'triangle', note(43), at, 0.25, 0.09);
+        break;
       case 'jam':
         this.drop(effects, 1200, 90, at, 0.6, 0.12, 'square');
         break;

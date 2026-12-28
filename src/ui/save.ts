@@ -1,4 +1,5 @@
 import { enlightened, type Pilot } from '@/game/pilot';
+import { relicTier } from '@/game/relics';
 
 const KEY = 'umbra';
 const SETTINGS = 'umbra-settings';
@@ -8,7 +9,7 @@ export interface Settings {
   music: boolean;
 }
 
-/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie, verzia 2 nekonečný let a nátery. */
+/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie, verzia 2 nekonečný let a nátery, verzia 3 relikty. */
 export function migrate(saved: unknown): Pilot | null {
   let pilot = saved as { version?: number } | null;
   if (pilot?.version === 1) pilot = { ...pilot, version: 2, secrets: {} } as { version: number };
@@ -16,7 +17,12 @@ export function migrate(saved: unknown): Pilot | null {
     const paint = enlightened(pilot as unknown as Pilot) ? 'violet' : 'plain';
     pilot = { ...pilot, version: 3, endless: 0, paint } as { version: number };
   }
-  return pilot?.version === 3 ? (pilot as Pilot) : null;
+  if (pilot?.version === 3) {
+    const old = { ...pilot, version: 4, relic: null, trophies: [] } as unknown as Pilot;
+    old.relic = relicTier(old, 'talon') ? 'talon' : null;
+    return old;
+  }
+  return pilot?.version === 4 ? (pilot as Pilot) : null;
 }
 export function loadPilot(): Pilot | null {
   try {

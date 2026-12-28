@@ -21,6 +21,7 @@ import {
 } from './items';
 import { mastery, masteryProblem } from './masteries';
 import type { Rng } from './random';
+import { relicTier, type RelicId } from './relics';
 import { PERK, STATS, type Perk, type Stat, SETS, SET_IDS } from './stats';
 
 export const MAX_LEVEL = 100;
@@ -28,7 +29,7 @@ export const BAG = 40;
 const STOCK = 8;
 
 export interface Pilot {
-  version: 3;
+  version: 4;
   rng: Rng;
   level: number;
   /** Skúsenosti od začiatku terajšej úrovne. */
@@ -46,6 +47,9 @@ export interface Pilot {
   /** Najviac úsekov v nekonečnom lete. */
   endless: number;
   paint: Paint;
+  /** Nasadený relikt a relikty zosilnené v nekonečnom lete. */
+  relic: RelicId | null;
+  trophies: RelicId[];
 }
 /** Fialový je za tajné misie, ostatné za úseky nekonečného letu. */
 export type Paint = 'plain' | 'violet' | 'frost' | 'moss' | 'gold';
@@ -57,7 +61,7 @@ export const xpNeeded = (level: number) =>
 
 export function newPilot(seed: number): Pilot {
   const pilot: Pilot = {
-    version: 3,
+    version: 4,
     rng: { seed },
     level: 1,
     xp: 0,
@@ -71,6 +75,8 @@ export function newPilot(seed: number): Pilot {
     secrets: {},
     endless: 0,
     paint: 'plain',
+    relic: null,
+    trophies: [],
   };
   const start = { front: 'pulse', shield: 'veil', generator: 'reactor', hull: 'falcon' } as const;
   for (const [slot, base] of Object.entries(start) as [Slot, 'pulse'][])
@@ -207,6 +213,7 @@ export interface Loadout {
   stats: Record<Stat, number>;
   perks: Set<Perk>;
   boons: Record<Rule, number>;
+  relic: { id: RelicId; tier: number } | null;
   hull: number;
   shield: number;
   shieldRegen: number;
@@ -220,7 +227,10 @@ export interface Loadout {
 const CAPS: Partial<Record<Stat, number>> = { armor: 0.45, crit: 0.75, speed: 0.4 };
 
 export function loadout(
-  pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries' | 'secrets'>,
+  pilot: Pick<
+    Pilot,
+    'level' | 'xp' | 'gear' | 'masteries' | 'secrets' | 'done' | 'relic' | 'trophies'
+  >,
 ): Loadout {
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
   const perks = new Set<Perk>();
@@ -264,6 +274,7 @@ export function loadout(
     boons: Object.fromEntries(
       SECRETS.map((m) => [m.secret!.rule, tier(pilot, m.id)]),
     ) as Loadout['boons'],
+    relic: pilot.relic && { id: pilot.relic, tier: relicTier(pilot, pilot.relic) },
     hull: body.size * strength(hull) * (1 + stats.hull),
     shield: field ? field.size * strength(shield) * (1 + stats.shield) : 0,
     shieldRegen: field ? field.regen * strength(shield) * (1 + stats.shieldRegen) : 0,
@@ -320,6 +331,7 @@ export function settle(
     const first = !missionDone(pilot, difficulty, mission);
     if (first && hostOf(mission) >= 0) (pilot.secrets[ALL[mission]!.id] ??= []).push(difficulty);
     else if (first) pilot.done[difficulty] = mission + 1;
+    pilot.relic ??= (ALL[mission]!.boss as RelicId | undefined) ?? null;
     pilot.credits += Math.round(reward(report.difficulty, report.mission) * (first ? 1 : REPLAY));
     bonus = Math.round(
       reward(report.difficulty, report.mission) *

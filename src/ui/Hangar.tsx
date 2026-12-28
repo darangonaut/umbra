@@ -54,6 +54,7 @@ import { Milestones } from './Endless';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
 import { Details, Tile } from './Item';
+import { Relics } from './Relics';
 import {
   BRANCH,
   DIFFICULTY,
@@ -389,6 +390,7 @@ function Gear({ game }: { game: Game }) {
       {hungry && (
         <p className="warn">{t`Zbrane chcú viac energie, než generátor vyrobí. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
       )}
+      <Relics game={game} />
       {paints.length > 1 && (
         <div className="paints" role="group" aria-label={t`Náter lode`}>
           <span>{t`Náter lode`}</span>

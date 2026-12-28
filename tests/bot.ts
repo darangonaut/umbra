@@ -6,6 +6,7 @@ import {
   FIELD,
   landing,
   newFlight,
+  relicOf,
   step,
   STEP,
   type Flight,
@@ -116,6 +117,15 @@ export function autopilot(skill: Skill): (f: Flight) => Input {
     if (wait <= 0) {
       wait = skill.react;
       [input.x, input.y] = decide(f, skill);
+      const relic = relicOf(f)?.id;
+      const target = f.enemies.some((e) => !e.guarded && e.y > f.y && Math.abs(e.x - f.x) < 3);
+      const pressed = f.bullets.filter((b) => Math.hypot(b.x - f.x, b.y - f.y) < 7).length > 3;
+      const want =
+        relic === 'smelter'
+          ? target
+          : f.relic >= 1 && (pressed || (f.boss > 0 && relic !== 'talon'));
+      // Okrem lúča treba tlačidlo medzi použitiami pustiť.
+      input.relic = want && (relic === 'smelter' || !input.relic);
       input.bomb = f.bombs > 0 && f.hull < f.ship.hull * 0.45 && f.bullets.length > 8;
     }
     return input;

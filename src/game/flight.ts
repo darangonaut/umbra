@@ -1,3 +1,4 @@
+import { RELIC, type RelicId } from './relics';
 import { ALL, SECRETS, threat, type Mission, type TargetKind } from './campaign';
 import {
   ENEMIES,
@@ -37,6 +38,18 @@ export interface Input {
   target: { x: number; y: number } | null;
   fire: boolean;
   bomb: boolean;
+  /** Tlačidlo reliktu. */
+  relic?: boolean;
+}
+
+/** Stroj, ktorý na chvíľu bojuje za hráča, alebo vagón za jeho loďou. */
+export interface Ally {
+  id: number;
+  kind: EnemyKind;
+  x: number;
+  y: number;
+  left: number;
+  reload: number;
 }
 
 export type ShotKind = 'bolt' | 'lance' | 'plasma' | 'rocket' | 'wave' | 'mirror' | 'spark';
@@ -206,6 +219,8 @@ export type FlightEvent =
   | { type: 'jam' }
   | { type: 'fury' }
   | { type: 'reload' }
+  | { type: 'relic'; id: RelicId }
+  | { type: 'charged' }
   | { type: 'secret'; id: string }
   | { type: 'end'; won: boolean };
 
@@ -271,13 +286,20 @@ export interface Flight {
   boss: number;
   cooldowns: Partial<Record<Slot, number>>;
   /** Odpočty masteries a legendárnych vlastností. */
-  clocks: Partial<Record<Perk, number>>;
+  clocks: Partial<Record<Perk | 'forge', number>>;
   volleys: number;
   bubble: number;
   hoped: boolean;
   /** Zničené stroje do ďalšej novy zo sady. */
   charge: number;
   bombHeld: boolean;
+  /** Nabitie reliktu 0 až 1. */
+  relic: number;
+  relicHeld: boolean;
+  /** Lúč Žeravej pece práve páli. */
+  forging: boolean;
+  dash: { x: number; y: number; left: number; hit: number[] } | null;
+  allies: Ally[];
   nextId: number;
   xp: number;
   credits: number;
@@ -436,6 +458,11 @@ export function takeOff({
     hoped: false,
     charge: 0,
     bombHeld: false,
+    relic: 1,
+    relicHeld: false,
+    forging: false,
+    dash: null,
+    allies: [],
     nextId: 1,
     xp: 0,
     credits: 0,
@@ -474,9 +501,11 @@ export function step(f: Flight, input: Input, dt = STEP) {
       if (input.fire && rule(f) !== 'silent') fire(f, dt);
       else f.firing = 0;
       if (input.bomb && !f.bombHeld) bomb(f);
+      moveRelic(f, input, dt);
     }
   }
   f.bombHeld = input.bomb;
+  f.relicHeld = input.relic ?? false;
   for (const perk of Object.keys(f.clocks) as Perk[])
     f.clocks[perk] = Math.max(0, f.clocks[perk]! - dt);
 
@@ -501,6 +530,7 @@ export function step(f: Flight, input: Input, dt = STEP) {
 }
 
 function finish(f: Flight, won: boolean) {
+  f.forging = false;
   f.state = won ? 'won' : 'lost';
   if (won) {
     // Tajná misia dá prvý raz aspoň epický kus.
@@ -515,6 +545,11 @@ function finish(f: Flight, won: boolean) {
 }
 
 function moveShip(f: Flight, input: Input, dt: number) {
+  if (f.dash) {
+    f.x = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, f.x + f.dash.x * dt));
+    f.y = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, f.y + f.dash.y * dt));
+    return;
+  }
   let { x, y } = input;
   const speed = f.ship.speed;
   if (input.target) {
@@ -564,6 +599,164 @@ const heal = (f: Flight, amount: number) => {
 function wipe(f: Flight, x: number, y: number, radius: number) {
   for (const b of f.bullets) if (near(b.x, b.y, x, y, radius)) b.dead = true;
   f.events.push({ type: 'pulse', x, y, radius });
+}
+
+// -------------------------------------------------------------------- relikty
+
+/** V misii bez zbraní relikt nefunguje, tam má pilot len novu. */
+export const relicOf = (f: Pick<Flight, 'ship' | 'mission'>) =>
+  f.mission.secret?.rule === 'silent' ? null : f.ship.relic;
+
+function charge(f: Flight, seconds: number) {
+  if (!relicOf(f) || f.relic >= 1 || f.forging) return;
+  f.relic = Math.min(1, f.relic + seconds / RELIC.charge);
+  if (f.relic >= 1) f.events.push({ type: 'charged' });
+}
+
+function moveRelic(f: Flight, input: Input, dt: number) {
+  const relic = relicOf(f);
+  if (!relic) return;
+  charge(f, dt);
+  const pressed = input.relic && !f.relicHeld;
+  if (relic.id === 'smelter') forge(f, relic.tier, input.relic ?? false, Boolean(pressed), dt);
+  else if (pressed && f.relic >= 1) {
+    f.relic = 0;
+    f.events.push({ type: 'relic', id: relic.id });
+    invoke(f, relic.id, relic.tier, input);
+  }
+  if (f.dash) rush(f, relic.tier, dt);
+  moveAllies(f, relic.id, relic.tier, dt);
+}
+
+function invoke(f: Flight, id: Exclude<RelicId, 'smelter'>, tier: number, input: Input) {
+  switch (id) {
+    case 'talon': {
+      const [dx, dy] = input.target
+        ? [input.target.x - f.x, input.target.y - f.y]
+        : [input.x, input.y];
+      const length = Math.hypot(dx, dy);
+      // Stojaca loď uskočí na tú stranu, kde má viac miesta.
+      const [x, y] = length > 0.5 ? [dx / length, dy / length] : [f.x < 0 ? 1 : -1, 0];
+      const { speed, time, safe } = RELIC.talon;
+      f.dash = { x: x * speed, y: y * speed, left: time, hit: [] };
+      f.safe = Math.max(f.safe, time + safe);
+      break;
+    }
+    case 'icebreaker': {
+      const { radius, power } = RELIC.icebreaker;
+      const reach = radius(tier);
+      const damage = gunPower(f, 'front') * power(tier);
+      for (const b of f.bullets) {
+        if (!near(b.x, b.y, f.x, f.y, reach)) continue;
+        b.dead = true;
+        // Granát stojí nad svojím cieľom, preto sa smer berie od lode.
+        const angle = b.vx || b.vy ? Math.atan2(-b.vx, -b.vy) : Math.atan2(b.x - f.x, b.y - f.y);
+        shoot(f, 'module', b.x, b.y, angle, 28, damage, { kind: 'mirror', homing: true });
+      }
+      for (const e of f.enemies) if (near(e.x, e.y, f.x, f.y, reach + e.radius)) e.slow = 3;
+      f.safe = Math.max(f.safe, 0.5);
+      f.events.push({ type: 'pulse', x: f.x, y: f.y, radius: reach });
+      break;
+    }
+    case 'convoy': {
+      const side = f.x < 0 ? 1 : -1;
+      f.allies = [1, 2, 3].map((i) => ({
+        id: f.nextId++,
+        kind: 'wagon',
+        x: f.x + side * i * RELIC.convoy.gap,
+        y: f.y,
+        left: RELIC.convoy.time(tier),
+        reload: i * 0.1,
+      }));
+      break;
+    }
+    case 'orloj':
+      f.bubble = Math.max(f.bubble, RELIC.orloj.time(tier));
+      break;
+    case 'mother': {
+      const count = RELIC.mother.count(tier);
+      const join = (kind: EnemyKind, x: number, y: number, i: number) =>
+        f.allies.push({ id: f.nextId++, kind, x, y, left: RELIC.mother.time, reload: i * 0.08 });
+      const weak = f.enemies
+        .filter((e) => !e.dead && !e.parent && WEAK.has(e.kind) && inside(e.x, e.y))
+        .slice(0, count);
+      weak.forEach((e, i) => {
+        kill(f, e, true);
+        join(e.kind, e.x, e.y, i);
+      });
+      // Pri bossovi nie je koho pozvať, preto aspoň dva stroje priletia samy.
+      for (let i = weak.length; i < 2; i++) join('dart', f.x + (i ? 3 : -3), -FIELD.y, i);
+    }
+  }
+}
+/** Koho Materské znamenie presvedčí. */
+const WEAK = new Set<EnemyKind>(['dart', 'fighter', 'wasp', 'gunship', 'sniper', 'bomber']);
+
+/** Pazúr: loď letí skrz nepriateľov a každého raz zasiahne. */
+function rush(f: Flight, tier: number, dt: number) {
+  const dash = f.dash!;
+  for (const e of f.enemies) {
+    if (e.dead || dash.hit.includes(e.id) || !near(e.x, e.y, f.x, f.y, e.radius + 1.4)) continue;
+    dash.hit.push(e.id);
+    wound(f, e, gunPower(f, 'front') * RELIC.talon.power(tier), false);
+  }
+  dash.left -= dt;
+  if (dash.left <= 0) f.dash = null;
+}
+
+/** Žeravá pec páli, kým hráč drží tlačidlo; čo nevypáli, to mu ostane. */
+function forge(f: Flight, tier: number, held: boolean, pressed: boolean, dt: number) {
+  if (pressed && f.relic >= RELIC.smelter.least && !f.forging) {
+    f.forging = true;
+    f.events.push({ type: 'relic', id: 'smelter' });
+  }
+  if (!f.forging) return;
+  const { time, width, power } = RELIC.smelter;
+  f.relic = Math.max(0, f.relic - dt / time);
+  const before = f.clocks.forge ?? 0;
+  if (before <= 0) {
+    // Desaťkrát za sekundu, aby zásahy blikali a nezahltili zvuk.
+    f.clocks.forge = 0.1;
+    const damage = gunPower(f, 'front') * power(tier) * 0.1;
+    for (const e of [...f.enemies])
+      if (!e.dead && e.y > f.y && inside(e.x, e.y, 1) && Math.abs(e.x - f.x) < width + e.radius)
+        wound(f, e, damage, false);
+    for (const t of f.ground)
+      if (!t.dead && t.y > f.y && inside(t.x, t.y) && Math.abs(t.x - f.x) < width + 1)
+        hitTarget(f, t, damage);
+  }
+  if (!held || f.relic <= 0) f.forging = false;
+}
+
+function moveAllies(f: Flight, id: RelicId, tier: number, dt: number) {
+  const { convoy, mother } = RELIC;
+  f.allies.forEach((a, i) => {
+    a.left -= dt;
+    a.reload -= dt;
+    if (id === 'convoy') {
+      const front = f.allies[i - 1] ?? f;
+      const far = Math.hypot(front.x - a.x, front.y - a.y);
+      const pull = far > convoy.gap ? (far - convoy.gap) / far : 0;
+      a.x += (front.x - a.x) * pull;
+      a.y += (front.y - a.y) * pull;
+    } else {
+      // Rad pred loďou, striedavo vľavo a vpravo.
+      const place = Math.ceil(i / 2) * (i % 2 ? -1 : 1) * 3.4;
+      const goal = { x: f.x + place, y: Math.min(FIELD.y - 3, f.y + 6 - Math.abs(place) * 0.3) };
+      a.x += (goal.x - a.x) * Math.min(1, dt * 3);
+      a.y += (goal.y - a.y) * Math.min(1, dt * 3);
+    }
+    const goal = a.reload <= 0 && closest(f, a.x, a.y, 40);
+    if (goal) {
+      const every = id === 'convoy' ? 0.3 : 0.4;
+      const power = id === 'convoy' ? convoy.power(tier) / 3 : mother.power;
+      a.reload = every;
+      const angle = Math.atan2(goal.x - a.x, goal.y - a.y);
+      shoot(f, 'module', a.x, a.y, angle, 30, gunPower(f, 'front') * power * every);
+    }
+    if (a.left <= 0) f.events.push({ type: 'boom', x: a.x, y: a.y, size: 0.7, tone: 'plasma' });
+  });
+  f.allies = f.allies.filter((a) => a.left > 0);
 }
 
 function bomb(f: Flight) {
@@ -924,7 +1117,8 @@ function wound(f: Flight, e: Enemy, amount: number, crit: boolean) {
   if (e.hp <= 0) kill(f, e);
 }
 
-function kill(f: Flight, e: Enemy) {
+/** `joined`: stroj nevybuchol, len prešiel na stranu hráča; odmena je rovnaká. */
+function kill(f: Flight, e: Enemy, joined = false) {
   e.dead = true;
   const info = ENEMIES[e.kind];
   const { stats } = f.ship;
@@ -932,13 +1126,15 @@ function kill(f: Flight, e: Enemy) {
   const elite = e.traits.length > 0;
   const worth = elite ? 3 : 1;
   if (!boss && !e.parent && !e.bred) f.kills++;
-  f.events.push({
-    type: 'boom',
-    x: e.x,
-    y: e.y,
-    size: boss ? info.radius * 2.4 : has(f, 'chain') ? PERK.chainRadius : info.radius * 1.3,
-    tone: boss ? 'boss' : 'enemy',
-  });
+  if (!e.bred && !joined) charge(f, RELIC.kill);
+  if (!joined)
+    f.events.push({
+      type: 'boom',
+      x: e.x,
+      y: e.y,
+      size: boss ? info.radius * 2.4 : has(f, 'chain') ? PERK.chainRadius : info.radius * 1.3,
+      tone: boss ? 'boss' : 'enemy',
+    });
 
   // Slabší nepriatelia pilota veľa nenaučia, na úroveň 100 treba ísť ďalej.
   const ahead = Math.max(0, f.level - f.threat - 9);
@@ -992,6 +1188,7 @@ function kill(f: Flight, e: Enemy) {
         life: 1.5,
       });
 
+  if (joined) return;
   if (has(f, 'reload') && !e.bred && ++f.charge >= PERK.reloadKills) {
     f.charge = 0;
     refill(f);

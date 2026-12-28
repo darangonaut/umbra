@@ -3,7 +3,8 @@ import { pointsAt } from '@/game/masteries';
 import { t } from './lang';
 import type { Game } from './game';
 import { Tile } from './Item';
-import { MOD_TEXT, PAINT, count, itemName, percent, short } from './texts';
+import { relicTier } from '@/game/relics';
+import { MOD_TEXT, PAINT, RELIC_TEXT, count, itemName, percent, short } from './texts';
 
 const legs = (n: number) => count(n, t`úsek`, t`úseky`, t`úsekov`);
 
@@ -50,6 +51,11 @@ export function ChoiceScreen({ game }: { game: Game }) {
         <p className="quiet">
           {t`Trup ${percent(Math.round(run.hull * 100))}, novy ${run.bombs ?? 0}. Úprava platí do konca letu.`}
         </p>
+        {run.trophy && (
+          <p className="warn">
+            {t`Relikt ${RELIC_TEXT[run.trophy][0]} zosilnel na stupeň ${relicTier(game.pilot, run.trophy)}.`}
+          </p>
+        )}
         {run.mythic && (
           <p className="mythic r5">
             <Tile item={run.mythic} /> {t`Mýtický nález: ${itemName(run.mythic)}`}

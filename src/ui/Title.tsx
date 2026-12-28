@@ -49,6 +49,8 @@ export function Title({ game }: { game: Game }) {
         <dd>{t`automatická`}</dd>
         <dt>{t`Nova`}</dt>
         <dd>{touch ? t`tlačidlo vľavo dole` : t`medzerník`}</dd>
+        <dt>{t`Relikt`}</dt>
+        <dd>{touch ? t`tlačidlo nad novou` : t`Shift alebo E`}</dd>
         <dt>{t`Ciele na zemi`}</dt>
         <dd>{t`stavby so svetlými rohmi sa dajú zničiť`}</dd>
         <dt>{t`Pauza`}</dt>

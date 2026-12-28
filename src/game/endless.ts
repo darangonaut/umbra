@@ -3,6 +3,7 @@ import { PLAIN, enemyDamage, takeOff, type Flight, type Rules } from './flight';
 import { MYTHIC, growth, makeItem, type Item } from './items';
 import { bank, difficultyOpen, frontier, loadout, type Loadout, type Pilot } from './pilot';
 import { next, pick, type Rng } from './random';
+import { TROPHY_FROM, type RelicId } from './relics';
 
 /**
  * Nekonečný let: úseky zložené z vĺn kampane, na konci každého je boss. Po ňom si hráč vyberie úpravu,
@@ -100,6 +101,8 @@ export interface Run {
   sold: Item[];
   /** Mýtický kus z posledného úseku. */
   mythic: Item | null;
+  /** Relikt, ktorý v poslednom úseku zosilnel. */
+  trophy: RelicId | null;
   /** Rekord pred letom. */
   before: number;
 }
@@ -139,6 +142,7 @@ export function newRun(pilot: Pilot, seed: number): Run {
     loot: [],
     sold: [],
     mythic: null,
+    trophy: null,
     before: pilot.endless,
   };
 }
@@ -199,10 +203,16 @@ export function land(run: Run, pilot: Pilot, f: Flight) {
   const credits = f.credits + prize;
   const loot = [...f.loot];
   run.mythic = null;
+  run.trophy = null;
   if (won) {
     run.legs++;
     if (run.legs === LEGEND && pilot.endless < LEGEND)
       loot.push(makeItem(run.rng, Math.min(100, f.threat), 4));
+    const boss = f.mission.boss as RelicId;
+    if (run.legs >= TROPHY_FROM && !pilot.trophies.includes(boss)) {
+      pilot.trophies.push(boss);
+      run.trophy = boss;
+    }
     const sure = run.legs === SURE && pilot.endless < SURE;
     if (sure || next(run.rng) < mythicChance(run.legs)) {
       run.mythic = makeItem(run.rng, Math.min(100, f.threat), MYTHIC);

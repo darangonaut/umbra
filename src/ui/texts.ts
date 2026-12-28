@@ -13,6 +13,7 @@ import type { Branch, Mastery, MasteryProblem } from '@/game/masteries';
 import { drawScale, flowScale, itemScale } from '@/game/items';
 import { MOD, type ModId } from '@/game/endless';
 import { BOON, type Paint } from '@/game/pilot';
+import { RELIC, type RelicId } from '@/game/relics';
 import {
   PERK,
   SETS,
@@ -227,6 +228,39 @@ export const BOSS: Partial<Record<EnemyKind, string>> = {
   icebreaker: t`Ľadoborec`,
   smelter: t`Taviareň`,
   mother: t`Matka`,
+};
+const times = (value: number) => short(Math.round(value * 10) / 10);
+/** Názov reliktu a čo robí na danom stupni; sila je násobok poškodenia prednej zbrane za sekundu. */
+export const RELIC_TEXT: Record<RelicId, [name: string, text: (tier: number) => string]> = {
+  talon: [
+    t`Pazúr`,
+    (tier) =>
+      t`Prudký úskok v smere letu. Nič ťa pri ňom nezraní a všetko v ceste zasiahne silou ${times(RELIC.talon.power(tier))} sekundy paľby.`,
+  ],
+  icebreaker: [
+    t`Ľadové jadro`,
+    (tier) =>
+      t`Zmrazí strely do vzdialenosti ${RELIC.icebreaker.radius(tier)} a pošle ich späť. Stroje nablízku spomalí.`,
+  ],
+  convoy: [
+    t`Spriahlo`,
+    (tier) =>
+      t`Na ${RELIC.convoy.time(tier)} sekúnd za tebou letia tri vagóny a strieľajú silou ${pc(RELIC.convoy.power(tier))} prednej zbrane.`,
+  ],
+  smelter: [
+    t`Žeravá pec`,
+    (tier) =>
+      t`Kým držíš tlačidlo, páli široký lúč silou ${pc(RELIC.smelter.power(tier))} prednej zbrane, najviac ${times(RELIC.smelter.time)} sekundy.`,
+  ],
+  orloj: [
+    t`Kyvadlo`,
+    (tier) => t`Spomalí nepriateľov aj ich strely, trvá ${times(RELIC.orloj.time(tier))} s.`,
+  ],
+  mother: [
+    t`Materské znamenie`,
+    (tier) =>
+      t`Najviac ${RELIC.mother.count(tier)} slabších strojov prejde na ${RELIC.mother.time} sekúnd k tebe. Ak žiadne nie sú, dva priletia.`,
+  ],
 };
 /** Rada pri príchode bossa, ktorý sa správa inak než ostatní. */
 export const BOSS_HINT: Partial<Record<EnemyKind, string>> = {

@@ -25,6 +25,7 @@ import {
 } from '@/game/flight';
 import type { Item, Slot } from '@/game/items';
 import type { Paint } from '@/game/pilot';
+import { RELIC } from '@/game/relics';
 import { PERK } from '@/game/stats';
 import { M, RARITY_COLOR, discard } from './kit';
 import { enemyModel, moduleModel, playerShip, stumpModel } from './models';
@@ -156,6 +157,18 @@ export class World {
   private readonly shield: THREE.Mesh;
   private readonly smokes: THREE.InstancedMesh;
   private readonly beams: THREE.Mesh[][] = [];
+  private readonly allies = new Map<number, THREE.Group>();
+  private readonly friendly = new THREE.MeshLambertMaterial({
+    color: '#5b8fc4',
+    emissive: '#2f6fb0',
+    emissiveIntensity: 0.55,
+    flatShading: true,
+  });
+  private readonly forge = ['#1f7fae', '#e6fbff'].map((color) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), glowing({ color }));
+    mesh.visible = false;
+    return mesh;
+  });
   private readonly lane = [0.1, 0.14].map(
     (opacity) =>
       new THREE.Mesh(
@@ -237,6 +250,7 @@ export class World {
       this.lamp.target,
       this.terrain.group,
       ...this.lane,
+      ...this.forge,
     );
     for (let i = 0; i < FLASHES; i++) {
       const light = new THREE.PointLight('#ff9a4a', 0, 26, 1.5);
@@ -489,6 +503,9 @@ export class World {
       if (halo) discard(halo);
     }
     this.enemies.clear();
+    for (const model of this.allies.values()) discard(model);
+    this.allies.clear();
+    for (const mesh of this.forge) mesh.visible = false;
     for (const { model } of this.dying) discard(model);
     this.dying = [];
     this.later = [];
@@ -514,6 +531,7 @@ export class World {
     if (flight) {
       this.placeTargets(dt);
       this.placeEnemies(flight, dt);
+      this.placeAllies(flight, dt);
       this.placeShots(flight);
       this.placeBullets(flight, dt);
       this.placePickups(flight);
@@ -584,6 +602,45 @@ export class World {
         // Po zásahu trupu je loď tiež chvíľu nezraniteľná, no štít nevydržal: nesmie svietiť.
         (flight && flight.safe > 0 && flight.time > 2 && !this.wound ? 0.45 : 0)
       : 0;
+  }
+
+  /** Spojenci a vagóny majú modrý náter, aby si ich nikto neplietol s nepriateľmi. */
+  private placeAllies(flight: Flight, dt: number) {
+    const seen = new Set(flight.allies.map((a) => a.id));
+    for (const a of flight.allies) {
+      let model = this.allies.get(a.id);
+      if (!model) {
+        model = enemyModel(a.kind);
+        this.keepPaint(model);
+        this.repaint(model, this.friendly);
+        model.scale.setScalar(a.kind === 'wagon' ? 0.7 : 0.85);
+        model.position.set(a.x, 0, -a.y);
+        model.rotation.y = Math.PI;
+        this.allies.set(a.id, model);
+        this.scene.add(model);
+        this.burst(a.x, -a.y, 12, '#6fe0ff', 0.7);
+      }
+      const [dx, dz] = [a.x - model.position.x, -a.y - model.position.z];
+      if (a.kind === 'wagon' && dt && Math.hypot(dx, dz) > dt) {
+        const turn = Math.atan2(dx, dz) - model.rotation.y;
+        model.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 9);
+      }
+      model.position.set(a.x, 0, -a.y);
+    }
+    for (const [id, model] of this.allies)
+      if (!seen.has(id)) {
+        discard(model);
+        this.allies.delete(id);
+      }
+    const power = flight.forging ? 1 : 0;
+    const length = FIELD.y + 6 - flight.y;
+    this.forge.forEach((mesh, i) => {
+      mesh.visible = power > 0;
+      const flicker = 1 + Math.sin(this.clock * 50 + i) * 0.1;
+      mesh.position.set(flight.x, i * 0.1, -flight.y - 1.5 - length / 2);
+      mesh.scale.set(RELIC.smelter.width * (i ? 0.7 : 2) * flicker, 1, length);
+    });
+    if (flight.dash) this.burst(flight.x, -flight.y, 5, '#9fe8ff', 0.4);
   }
 
   private placeEnemies(flight: Flight, dt: number) {
@@ -1044,6 +1101,19 @@ export class World {
       case 'fury':
         this.ripple(flight.x, -flight.y, 5, '#b06bff');
         this.burst(flight.x, -flight.y, 26, '#b98cff', 1.4);
+        break;
+      case 'relic':
+        this.ripple(
+          flight.x,
+          -flight.y,
+          event.id === 'orloj' ? 24 : 5,
+          '#6fe0ff',
+          event.id === 'orloj',
+        );
+        this.flash(flight.x, -flight.y, '#8fdcff', 260);
+        break;
+      case 'charged':
+        this.ripple(flight.x, -flight.y, 2.6, '#6fe0ff', true);
         break;
       case 'jam':
         this.ripple(flight.x, -flight.y, 26, '#58c4ff', true);

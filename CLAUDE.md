@@ -54,6 +54,9 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Mýtické kusy (`MYTHIC`) padajú len v nekonečnom lete (`mythicChance`, želanie autora), nikdy v kampani ani v obchode. Vždy patria do sady,
   legendárne v polovici prípadov. Sady sú v `SETS` (`stats.ts`): dva kusy dajú číslo, štyri správanie. Sady majú byť podobne silné,
   zmeraj ich na rovnakej výbave; obranná bez oddychu (`crustEvery`) kedysi doletela dvakrát ďalej než ostatné.
+- Relikty (`relics.ts`) sú schopnosť na tlačidlo (Shift alebo E, na telefóne nad novou), každý od jedného bossa a nasadený vždy len jeden. Stupeň sa počíta
+  z `pilot.done` a `pilot.trophies` (nekonečný let od `TROPHY_FROM`). Spojenci sú vždy modrí (`friendly`). Botovi pridajú asi pol až jeden úsek
+  nekonečného letu; ak niektorý vyčnieva, uprav `RELIC`. Tlačidlá v lete idú cez `tapped`, inak sa krátke ťuknutie stratí.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

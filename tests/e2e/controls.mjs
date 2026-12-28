@@ -64,6 +64,22 @@ assert.ok(
   'zatvorenie počas letu nezahodí korisť',
 );
 
+// Relikt: vyberie sa vo Výbave a stlačenie ho v lete minie.
+await page.evaluate(() => {
+  window.umbra.pilot.done = [9, 0, 0, 0];
+  window.umbra.go('hangar');
+});
+await page
+  .getByRole('navigation')
+  .getByRole('button', { name: /^Výbava/ })
+  .click();
+await page.getByRole('button', { name: 'Kyvadlo' }).click();
+await page.evaluate(() => window.umbra.launch(0, 0));
+await page.waitForTimeout(300);
+await page.keyboard.press('Shift');
+await page.waitForFunction(() => window.umbra.flight.bubble > 0, null, { timeout: 2000 });
+await page.evaluate(() => window.umbra.go('hangar'));
+
 // Nekonečný let: po bossovi výber úpravy, korisť a rekord prežijú zatvorenie stránky.
 await page.evaluate(() => {
   window.umbra.pilot.done = [9, 0, 0, 0];

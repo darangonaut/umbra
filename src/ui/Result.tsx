@@ -1,10 +1,21 @@
 import { ALL, DIFFICULTIES, MISSIONS } from '@/game/campaign';
 import { pointsAt } from '@/game/masteries';
 import { enlightened, tier } from '@/game/pilot';
+import { relicTier, type RelicId } from '@/game/relics';
 import { t } from './lang';
 import type { Game } from './game';
 import { Tile } from './Item';
-import { AFTER, DIFFICULTY, MISSION, TRUTH, boon, count, itemName, short } from './texts';
+import {
+  AFTER,
+  DIFFICULTY,
+  MISSION,
+  RELIC_TEXT,
+  TRUTH,
+  boon,
+  count,
+  itemName,
+  short,
+} from './texts';
 
 export function ResultScreen({ game }: { game: Game }) {
   const r = game.result!;
@@ -16,6 +27,7 @@ export function ResultScreen({ game }: { game: Game }) {
     : { difficulty: r.difficulty, mission: r.mission + 1 };
   const { secret } = ALL[r.mission]!;
   const earned = secret && r.first;
+  const relic = r.first && (ALL[r.mission]!.boss as RelicId | undefined);
   /** Práve pribudla posledná chýbajúca tajná misia. */
   const last3 = earned && enlightened(pilot) && tier(pilot, ALL[r.mission]!.id) === 1;
   const over = pilot.done[0]! >= MISSIONS.length;
@@ -36,6 +48,13 @@ export function ResultScreen({ game }: { game: Game }) {
         )}
         {finale && r.difficulty === 3 && (
           <p>{t`Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú ľudia.`}</p>
+        )}
+        {relic && (
+          <p className="warn">
+            {relicTier(pilot, relic) === 1
+              ? t`Nový relikt: ${RELIC_TEXT[relic][0]}. Vyberieš si ho vo Výbave.`
+              : t`Relikt ${RELIC_TEXT[relic][0]} zosilnel na stupeň ${relicTier(pilot, relic)}.`}
+          </p>
         )}
         {earned && secret && (
           <p className="warn">{t`Natrvalo: ${boon(secret.rule, tier(pilot, ALL[r.mission]!.id))}.`}</p>

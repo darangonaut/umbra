@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { ENEMIES } from '@/game/enemies';
-import { progress } from '@/game/flight';
+import { progress, relicOf } from '@/game/flight';
 import { MAX_LEVEL, xpNeeded } from '@/game/pilot';
+import { RELIC } from '@/game/relics';
 import { t } from './lang';
-import { BOSS, DIFFICULTY, HAZARD, MISSION, TRAIT, short } from './texts';
+import { BOSS, DIFFICULTY, HAZARD, MISSION, RELIC_TEXT, TRAIT, short } from './texts';
 import { Mods } from './Endless';
 import type { Game } from './game';
-import { Icon } from './icons';
+import { Icon, RELIC_GLYPH } from './icons';
 import { Switches } from './Title';
 
 function Bar({
@@ -36,6 +37,7 @@ export function FlightScreen({ game }: { game: Game }) {
   const [name, text] = MISSION[f.mission.id]!;
   const boss = f.enemies.find((e) => e.id === f.boss);
   const parts = boss ? f.enemies.filter((e) => e.parent === boss.id) : [];
+  const relic = relicOf(f);
   const elite = f.enemies.find((e) => e.traits.length > 0);
   return (
     <div className="flight">
@@ -77,6 +79,18 @@ export function FlightScreen({ game }: { game: Game }) {
       <button className="nova" onPointerDown={() => game.bomb(true)} aria-label={t`Nova`}>
         <Icon glyph="burst" size={26} /> <b>{f.bombs}</b>
       </button>
+      {relic && (
+        <button
+          className={`relic ${f.relic >= (relic.id === 'smelter' ? RELIC.smelter.least : 1) ? 'ready' : ''}`}
+          onPointerDown={() => game.relic(true)}
+          aria-label={RELIC_TEXT[relic.id][0]}
+        >
+          <Icon glyph={RELIC_GLYPH[relic.id]} size={28} />
+          <i>
+            <em style={{ transform: `scaleX(${f.relic})` }} />
+          </i>
+        </button>
+      )}
       <button className="stop" onClick={() => game.pause(true)} aria-label={t`Pauza`}>
         II
       </button>

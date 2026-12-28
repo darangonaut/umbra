@@ -58,6 +58,9 @@ const KEYS: Record<string, [number, number]> = {
   ArrowRight: [1, 0],
 };
 
+/** E je pre systémy, kde päť stlačení Shiftu otvorí nastavenia. */
+const RELIC_KEYS = ['ShiftLeft', 'ShiftRight', 'KeyE'];
+
 /** Spája simuláciu, obraz, zvuk a ovládanie; React len číta stav a volá metódy. */
 export class Game {
   screen: Screen = 'title';
@@ -83,6 +86,9 @@ export class Game {
   /** Miesto dotyku na telefóne; myš loď neovláda. */
   private finger: { x: number; y: number } | null = null;
   private bombing = false;
+  private relicOn = false;
+  /** Ťuknutie kratšie než jedna snímka by sa inak stratilo. */
+  private readonly tapped = new Set<'bomb' | 'relic'>();
   private last = 0;
   private rest = 0;
   private painted = 0;
@@ -221,14 +227,20 @@ export class Game {
     this.sound.set(settings);
     this.changed();
   }
+  relic(on: boolean) {
+    this.relicOn = on;
+    if (on) this.tapped.add('relic');
+  }
   bomb(on: boolean) {
     this.bombing = on;
+    if (on) this.tapped.add('bomb');
   }
 
   /** Po strate okna alebo pred letom nesmie ostať nič stlačené. */
   private release() {
     this.held.clear();
-    this.bombing = false;
+    this.bombing = this.relicOn = false;
+    this.tapped.clear();
   }
 
   private finish(flight: Flight) {
@@ -329,9 +341,10 @@ export class Game {
     if (flight && heavy && flight.after < 0.3) dt *= 0.4;
     if (flight && !this.paused) {
       this.rest += dt;
-      const input = this.input();
+      // Na rýchlejšom displeji nemá každá snímka krok; ovládanie sa číta, až keď sa naozaj použije.
+      const input = this.rest >= STEP ? this.input() : null;
       while (this.rest >= STEP) {
-        step(flight, this.driver?.(flight) ?? input);
+        step(flight, this.driver?.(flight) ?? input!);
         this.rest -= STEP;
       }
       for (const event of flight.events) {
@@ -374,7 +387,11 @@ export class Game {
       // Prst by loď zakryl, preto letí kúsok pred ním.
       if (target) target.y += 3;
     }
-    return { x, y, target, fire: true, bomb: this.bombing || this.held.has('Space') };
+    const bomb = this.bombing || this.held.has('Space') || this.tapped.has('bomb');
+    const relic =
+      this.relicOn || this.tapped.has('relic') || RELIC_KEYS.some((code) => this.held.has(code));
+    this.tapped.clear();
+    return { x, y, target, fire: true, bomb, relic };
   }
 
   private listen() {
@@ -382,9 +399,11 @@ export class Game {
       if (this.screen !== 'flight') return;
       if (e.code === 'Escape' || e.code === 'KeyP') {
         if (!e.repeat) this.pause();
-      } else if (e.code in KEYS || e.code === 'Space') {
+      } else if (e.code in KEYS || e.code === 'Space' || RELIC_KEYS.includes(e.code)) {
         if (!this.paused) {
           this.held.add(e.code);
+          if (!e.repeat && e.code === 'Space') this.tapped.add('bomb');
+          if (!e.repeat && RELIC_KEYS.includes(e.code)) this.tapped.add('relic');
           e.preventDefault();
         }
       }
@@ -404,7 +423,13 @@ export class Game {
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerdown', move);
     for (const type of ['pointerup', 'pointercancel'])
-      window.addEventListener(type, () => (this.bombing = false));
+      window.addEventListener(type, (event) => {
+        const e = event as PointerEvent;
+        this.bombing = false;
+        // Lúč sa drží jedným prstom, kým druhý riadi: zdvihnutie toho druhého ho nesmie vypnúť.
+        if (e.pointerType === 'mouse' || (e.target as HTMLElement).closest('.relic'))
+          this.relicOn = false;
+      });
     window.addEventListener('contextmenu', (e) => {
       if (this.screen === 'flight') e.preventDefault();
     });

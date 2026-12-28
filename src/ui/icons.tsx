@@ -1,5 +1,6 @@
 import type { BaseId } from '@/game/items';
 import type { Mastery } from '@/game/masteries';
+import type { RelicId } from '@/game/relics';
 import type { Perk, Stat } from '@/game/stats';
 
 /** Jednoduché hranaté značky v mriežke 24 × 24, aby sadli k low-poly svetu. */
@@ -129,6 +130,14 @@ const PERKS: Partial<Record<Perk, Glyph>> = {
   calm: 'moon',
   twin: 'ship',
   timeBubble: 'hourglass',
+};
+export const RELIC_GLYPH: Record<RelicId, Glyph> = {
+  talon: 'dash',
+  icebreaker: 'mirror',
+  convoy: 'layers',
+  smelter: 'flame',
+  orloj: 'hourglass',
+  mother: 'crown',
 };
 export const masteryGlyph = (one: Mastery): Glyph =>
   one.perk ? (PERKS[one.perk] ?? 'burst') : STAT[Object.keys(one.bonus!)[0] as Stat];
