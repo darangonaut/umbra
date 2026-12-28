@@ -3,7 +3,7 @@ import { Sound } from '@/audio/sound';
 import { MISSIONS } from '@/game/campaign';
 import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
 import type { Item } from '@/game/items';
-import { frontier, loadout, newPilot, settle, type Pilot } from '@/game/pilot';
+import { REPLAY, reward, frontier, loadout, newPilot, settle, type Pilot } from '@/game/pilot';
 import { World } from '@/world/World';
 import { t } from './lang';
 import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
@@ -18,6 +18,9 @@ export interface Result {
   loot: Item[];
   sold: Item[];
   levels: number;
+  /** Kredity za misiu a zvlášť za zostrely. */
+  prize: number;
+  bonus: number;
   /** Misia je splnená prvý raz. */
   first: boolean;
   kills: number;
@@ -184,7 +187,8 @@ export class Game {
     const won = flight.state === 'won';
     const { difficulty, missionIndex: mission, xp, credits, loot, kills, total } = flight;
     const first = won && mission >= this.pilot.done[difficulty]!;
-    const { levels, sold } = settle(this.pilot, {
+    const prize = won ? Math.round(reward(difficulty, mission) * (first ? 1 : REPLAY)) : 0;
+    const { levels, sold, bonus } = settle(this.pilot, {
       won,
       difficulty,
       mission,
@@ -204,6 +208,8 @@ export class Game {
       loot,
       sold,
       levels,
+      prize,
+      bonus,
       first,
       kills,
       total,

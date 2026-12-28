@@ -1,5 +1,16 @@
 export type PathId =
-  'down' | 'sine' | 'loopLeft' | 'loopRight' | 'hover' | 'cross' | 'boss' | 'part';
+  | 'down'
+  | 'sine'
+  | 'loopLeft'
+  | 'loopRight'
+  | 'hover'
+  /** Drží sa hore, ale každé dve sekundy uskočí inam. */
+  | 'dash'
+  /** Priletí z boku, chvíľu strieľa od kraja a prefrčí na druhú stranu. */
+  | 'flank'
+  | 'cross'
+  | 'boss'
+  | 'part';
 
 /** Vzory streľby. */
 export type Fire =
@@ -24,6 +35,8 @@ export interface EnemySpec {
   attack?: Attack;
   /** Boss strieda útoky; s každou fázou pribudne ďalší. */
   phases?: Attack[][];
+  /** Čo pribudne na vyšších obťažnostiach: na Ťažkej v prvej fáze, v Pekle aj v druhej, v Priepasti aj v tretej. */
+  harder?: Attack[];
   parts?: { kind: EnemyKind; x: number; y: number }[];
 }
 
@@ -107,7 +120,7 @@ const SPEC = {
     attack: { fire: 'ring', every: 2.4, count: 14, speed: 6 },
   },
   cannon: {
-    hp: 300,
+    hp: 180,
     radius: 1.4,
     xp: 30,
     credits: 60,
@@ -116,7 +129,7 @@ const SPEC = {
     attack: { fire: 'aimed', every: 1.5, speed: 9 },
   },
   furnace: {
-    hp: 340,
+    hp: 205,
     radius: 1.5,
     xp: 36,
     credits: 70,
@@ -125,7 +138,7 @@ const SPEC = {
     attack: { fire: 'drop', every: 1.3, speed: 6 },
   },
   pylon: {
-    hp: 340,
+    hp: 205,
     radius: 1.4,
     xp: 40,
     credits: 80,
@@ -143,6 +156,11 @@ const SPEC = {
     parts: [
       { kind: 'cannon', x: -5.4, y: -0.6 },
       { kind: 'cannon', x: 5.4, y: -0.6 },
+    ],
+    harder: [
+      { fire: 'burst', every: 2.6, count: 4, speed: 10 },
+      { fire: 'rain', every: 0.5, speed: 6 },
+      { fire: 'beam', every: 3 },
     ],
     phases: [
       [{ fire: 'fan', every: 1.5, count: 7, speed: 7.5 }],
@@ -166,6 +184,11 @@ const SPEC = {
     parts: [
       { kind: 'furnace', x: -6.2, y: 0 },
       { kind: 'furnace', x: 6.2, y: 0 },
+    ],
+    harder: [
+      { fire: 'ring', every: 3, count: 14, speed: 5.5 },
+      { fire: 'beam', every: 3 },
+      { fire: 'burst', every: 2.2, count: 5, speed: 10 },
     ],
     phases: [
       [{ fire: 'rain', every: 0.28, speed: 6 }],
@@ -192,6 +215,11 @@ const SPEC = {
       { kind: 'pylon', x: 7, y: 1 },
       { kind: 'cannon', x: -3.6, y: -3.4 },
       { kind: 'cannon', x: 3.6, y: -3.4 },
+    ],
+    harder: [
+      { fire: 'burst', every: 2.6, count: 5, speed: 10 },
+      { fire: 'ring', every: 3, count: 16, speed: 5.5 },
+      { fire: 'beam', every: 3 },
     ],
     phases: [
       [

@@ -888,6 +888,11 @@ button.main .price {
   .notices {
     top: 198px;
   }
+  .levelup {
+    top: 34%;
+    font-size: 32px;
+    white-space: nowrap;
+  }
   .line.locked {
     padding-top: 17px;
   }

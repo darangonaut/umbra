@@ -24,6 +24,7 @@ import {
 } from '@/game/masteries';
 import {
   BAG,
+  REPLAY,
   MAX_LEVEL,
   buy,
   demand,
@@ -49,6 +50,7 @@ import {
   BRANCH,
   DIFFICULTY,
   HAZARD,
+  MORE,
   MISSION,
   PROBLEM,
   SLOT,
@@ -183,7 +185,8 @@ function Missions({ game }: { game: Game }) {
           <p>{text}</p>
           {HAZARD[MISSIONS[chosen]!.id] && <p className="warn">{HAZARD[MISSIONS[chosen]!.id]}</p>}
           <p className="quiet">
-            {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen))} kreditov.`}
+            {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (chosen < pilot.done[difficulty]! ? REPLAY : 1))} kreditov, viac za zostrely.`}
+            {difficulty > 0 && ` ${MORE[difficulty]}`}
             {level > pilot.level + 6 && <strong> {t`Na teba sú zatiaľ silní.`}</strong>}
           </p>
         </div>

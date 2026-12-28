@@ -249,7 +249,7 @@ export const LOOKS: Record<string, Look> = {
     low: '#191714',
     high: '#48423a',
     liquid: '#a8790c',
-    liquidPower: 0.6,
+    liquidPower: 0.42,
     crowd: 26,
     dust: { color: '#d9b45a', size: 0.12, speed: 10, drift: 0.5 },
     prop: (k, p) =>

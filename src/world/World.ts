@@ -381,8 +381,8 @@ export class World {
     this.aim(this.distance);
     const side = (flight?.x ?? 0) * this.follow;
     const wide = this.camera.aspect > 1.2;
-    const near = new THREE.Vector3(wide ? -2.2 : 0, 6, 12.5);
-    const look = new THREE.Vector3(wide ? -3.4 : 0, wide ? -0.6 : -4, 0);
+    const near = new THREE.Vector3(wide ? -2.2 : 0, wide ? 6 : 9, wide ? 12.5 : 18);
+    const look = new THREE.Vector3(wide ? -3.4 : 0, wide ? -0.6 : -3.6, 0);
     const ease = this.zoom * this.zoom * (3 - 2 * this.zoom);
     const from = this.camera.position.clone().add(new THREE.Vector3(side, 0, 0));
     this.camera.position.copy(near.lerp(from, ease));
@@ -463,6 +463,7 @@ export class World {
       model.position.set(e.x, 0, -e.y);
       if (e.kind === 'rock' || e.kind === 'mine') model.rotation.set(e.age * 0.7, e.age * 0.9, 0);
       else if (e.path === 'cross') model.rotation.set(0, (e.id % 2 ? -1 : 1) * 0.9, 0);
+      else if (e.path === 'flank') model.rotation.set(0, e.ox < 0 ? 1.1 : -1.1, 0);
       else if (e.kind === 'warden') model.rotation.y = e.age * 0.8;
       else if (!e.parent && e.kind !== 'tower')
         model.rotation.z += (Math.max(-0.6, Math.min(0.6, -lean * 0.05)) - model.rotation.z) * 0.15;

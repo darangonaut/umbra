@@ -1,5 +1,13 @@
 import { MISSIONS, threat, type Mission } from './campaign';
-import { ENEMIES, TRAITS, type Attack, type EnemyKind, type PathId, type Trait } from './enemies';
+import {
+  ENEMIES,
+  TRAITS,
+  type Attack,
+  type EnemyKind,
+  type PathId,
+  type Trait,
+  type EnemySpec,
+} from './enemies';
 import {
   drawScale,
   growth,
@@ -195,6 +203,8 @@ export interface Flight {
   enemies: Enemy[];
   pickups: Pickup[];
   spawns: Spawn[];
+  /** Kedy podľa plánu misia skončí alebo príde boss. */
+  ends: number;
   bossAt: number;
   boss: number;
   cooldowns: Partial<Record<Slot, number>>;
@@ -227,7 +237,8 @@ export function newFlight(
   replay = false,
 ): Flight {
   const plan = MISSIONS[mission]!;
-  const spawns: Spawn[] = plan.waves
+  // Každá obťažnosť pridá ďalšiu sadu vĺn k tým predošlým.
+  const spawns: Spawn[] = [...plan.waves, ...plan.harder.slice(0, difficulty).flat()]
     .flatMap((wave) =>
       Array.from({ length: wave.count }, (_, i): Spawn => ({
         at: wave.at + i * wave.gap,
@@ -276,6 +287,7 @@ export function newFlight(
     enemies: [],
     pickups: [],
     spawns,
+    ends: last + (plan.boss ? 9 : 8),
     bossAt: plan.boss ? last + 9 : Infinity,
     boss: 0,
     cooldowns: {},
@@ -309,10 +321,7 @@ const near = (ax: number, ay: number, bx: number, by: number, r: number) =>
   (ax - bx) ** 2 + (ay - by) ** 2 < r * r;
 
 /** Priebeh misie 0 až 1 pre ukazovateľ. */
-export const progress = (f: Flight) => {
-  const end = f.mission.boss ? f.bossAt : (f.mission.waves.at(-1)?.at ?? 1) + 8;
-  return Math.min(1, f.time / end);
-};
+export const progress = (f: Flight) => Math.min(1, f.time / f.ends);
 
 export function step(f: Flight, input: Input, dt = STEP) {
   f.time += dt;
@@ -763,6 +772,7 @@ function kill(f: Flight, e: Enemy) {
       piece.spin = side * 2.5;
     }
   if (boss) {
+    // Čo práve letí s bossom, padá s ním.
     for (const other of f.enemies)
       if (!other.dead) {
         other.dead = true;
@@ -825,9 +835,7 @@ function add(
     age: 0,
     path,
     traits,
-    timers: (info.phases?.[0] ?? (info.attack ? [info.attack] : [])).map(
-      (a) => a.every * between(f.rng, 0.5, 1),
-    ),
+    timers: attacksOf(info, 0, f.difficulty).map((a) => a.every * between(f.rng, 0.5, 1)),
     spin: 0,
     flash: 0,
     slow: 0,
@@ -867,7 +875,14 @@ function spawn(f: Flight) {
   }
 }
 
+function attacksOf(info: EnemySpec, phase: number, difficulty: number): Attack[] {
+  if (!info.phases) return info.attack ? [info.attack] : [];
+  const more = difficulty > phase ? info.harder?.[phase] : undefined;
+  return more ? [...info.phases[phase]!, more] : info.phases[phase]!;
+}
+
 const HOVER = 11;
+const FLANK = 6;
 function moveEnemies(f: Flight, dt: number) {
   for (const e of f.enemies) {
     if (e.dead) continue;
@@ -884,12 +899,12 @@ function moveEnemies(f: Flight, dt: number) {
       const phase = Math.min(2, Math.floor((1 - e.hp / e.max) * 3));
       if (phase > e.phase) {
         e.phase = phase;
-        e.timers = info.phases[phase]!.map((a) => a.every + 0.8);
+        e.timers = attacksOf(info, phase, f.difficulty).map((a) => a.every + 0.8);
         f.bullets = [];
         f.events.push({ type: 'phase' });
       }
     }
-    const attacks = info.phases?.[e.phase] ?? (info.attack ? [info.attack] : []);
+    const attacks = attacksOf(info, e.phase, f.difficulty);
     const settled =
       info.phases || e.parent
         ? f.enemies.some((b) => b.path === 'boss' && b.age > 2.6)
@@ -944,6 +959,26 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
         e.y += (depth - e.y) * Math.min(1, dt * 1.6);
         e.x = e.ox + Math.sin(t * 0.9 + (e.id % 2) * Math.PI) * 2.2;
       }
+      break;
+    }
+    case 'dash': {
+      if (t > HOVER) {
+        e.y -= (speed + 3) * dt;
+        break;
+      }
+      e.y += (FIELD.y - 3.5 - (e.id % 3) * 2 - e.y) * Math.min(1, dt * 1.6);
+      // Nové miesto závisí len od čísla stroja a poradia skoku, aby bol let opakovateľný.
+      const jump = Math.floor(t / 2.2);
+      const goal = jump ? Math.sin(e.id * 7.3 + jump * 2.4) * (FIELD.x - 4) : e.ox;
+      e.x += Math.max(-26 * dt, Math.min(26 * dt, (goal - e.x) * Math.min(1, dt * 5)));
+      break;
+    }
+    case 'flank': {
+      const side = Math.sign(e.ox) || 1;
+      e.y = 9 - (e.id % 4) * 3 + Math.sin(t * 1.4 + e.id) * 0.9;
+      if (t < FLANK) e.x = side * (FIELD.x - 2.5 + 5 * Math.exp(-t * 2));
+      else e.x -= side * (speed + 9) * dt;
+      if (t > FLANK && Math.abs(e.x) > FIELD.x + 2) e.dead = true;
       break;
     }
     case 'cross': {

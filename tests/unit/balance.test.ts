@@ -15,7 +15,8 @@ it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 },
           log
             .filter((l) => l.difficulty === d)
             .map(
-              (l) => `${l.mission + 1}:×${l.tries} L${l.level} ${l.hull}% ${l.time}s k${l.kills}`,
+              (l) =>
+                `${l.mission + 1}:×${l.tries} L${l.level} ${l.hull}% ${l.time}s${l.boss ? ` b${l.boss}` : ''} k${l.kills}`,
             )
             .join(' | '),
         );

@@ -195,6 +195,7 @@ export interface Log {
   tries: number;
   level: number;
   time: number;
+  boss: number;
   hull: number;
   kills: number;
 }
@@ -226,6 +227,7 @@ export function campaign(
         tries,
         level: pilot.level,
         time: Math.round(f.time),
+        boss: f.boss ? Math.round(f.time - f.ends) : 0,
         hull: Math.round(100 * lowest),
         kills: Math.round((100 * f.kills) / f.total),
       });

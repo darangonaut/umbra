@@ -20,6 +20,8 @@ export interface Mission {
   id: string;
   world: WorldId;
   waves: Wave[];
+  /** Čo k vlnám pridá Ťažká, Peklo a Priepasť. */
+  harder: [Wave[], Wave[], Wave[]];
   boss?: EnemyKind;
   hazard?: Hazard;
 }
@@ -50,10 +52,11 @@ export const MISSIONS: Mission[] = [
     id: 'ice-1',
     world: 'ice',
     waves: [
-      w(3, 'dart', 5, { x: -7, path: 'sine' }),
-      w(8, 'dart', 5, { x: 7, path: 'sine' }),
-      row(14, 'dart', 5, 4),
-      row(20, 'fighter', 2, 12, { path: 'hover' }),
+      w(1.5, 'dart', 5, { x: -7, path: 'sine' }),
+      w(5, 'dart', 5, { x: 7, path: 'sine' }),
+      row(9, 'fighter', 2, 12, { path: 'hover' }),
+      row(15, 'dart', 5, 4),
+      ...both(20, 'fighter', 1, 14, { path: 'flank' }),
       w(26, 'dart', 8, { path: 'loopLeft', gap: 0.25 }),
       w(32, 'dart', 8, { path: 'loopRight', gap: 0.25 }),
       row(39, 'tower', 2, 16),
@@ -61,8 +64,14 @@ export const MISSIONS: Mission[] = [
       ...both(52, 'dart', 6, 10, { path: 'sine' }),
       row(59, 'mine', 4, 7),
       row(66, 'fighter', 4, 6, { path: 'hover' }),
-      w(76, 'dart', 14, { path: 'sine', gap: 0.2 }),
-      w(84, 'gunship', 1, { path: 'hover', elite: true }),
+      w(74, 'dart', 14, { path: 'sine', gap: 0.2 }),
+      w(80, 'gunship', 1, { path: 'hover', elite: true }),
+      ...both(82, 'fighter', 2, 14, { path: 'flank', gap: 1.5 }),
+    ],
+    harder: [
+      [row(30, 'sniper', 2, 16, { path: 'hover' }), w(48, 'wasp', 5, { spread: 5, gap: 0.5 })],
+      [row(24, 'warden', 1, 0, { path: 'dash' }), row(70, 'rock', 6, 5)],
+      [w(36, 'carrier', 1, { path: 'hover' }), row(78, 'spinner', 2, 16, { path: 'dash' })],
     ],
   },
   {
@@ -81,12 +90,20 @@ export const MISSIONS: Mission[] = [
       row(51, 'mine', 5, 6),
       row(55, 'tower', 2, 20),
       w(57, 'dart', 12, { path: 'loopRight', gap: 0.2 }),
-      row(64, 'fighter', 5, 5.5, { path: 'hover' }),
+      ...both(64, 'fighter', 3, 14, { path: 'flank', gap: 0.8 }),
       row(74, 'rock', 5, 6),
-      row(78, 'gunship', 2, 12, { path: 'hover' }),
+      row(78, 'gunship', 2, 12, { path: 'dash' }),
       w(90, 'wasp', 8, { spread: 3.5, gap: 0.4 }),
       w(97, 'gunship', 1, { path: 'hover', elite: true }),
       ...both(99, 'dart', 8, 11, { path: 'sine', gap: 0.3 }),
+    ],
+    harder: [
+      [row(24, 'sniper', 2, 18, { path: 'hover' }), row(70, 'bomber', 2, 10, { path: 'cross' })],
+      [
+        row(46, 'spinner', 1, 0, { path: 'dash' }),
+        ...both(86, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
+      ],
+      [row(18, 'mine', 7, 5), row(60, 'warden', 2, 14, { path: 'hover' })],
     ],
   },
   {
@@ -105,6 +122,14 @@ export const MISSIONS: Mission[] = [
       w(58, 'wasp', 6, { spread: 4, gap: 0.4 }),
       w(66, 'fighter', 1, { path: 'hover', elite: true }),
     ],
+    harder: [
+      [
+        ...both(14, 'fighter', 2, 14, { path: 'flank', gap: 0.8 }),
+        row(54, 'spinner', 1, 0, { path: 'dash' }),
+      ],
+      [row(33, 'bomber', 3, 8, { path: 'cross' }), w(62, 'carrier', 1, { path: 'hover' })],
+      [row(24, 'warden', 2, 16, { path: 'dash' }), w(45, 'wasp', 8, { spread: 3.5, gap: 0.35 })],
+    ],
     boss: 'icebreaker',
   },
   {
@@ -115,7 +140,7 @@ export const MISSIONS: Mission[] = [
       row(3, 'rock', 5, 6),
       ...both(7, 'dart', 7, 10, { path: 'sine', gap: 0.25 }),
       row(14, 'bomber', 2, 12, { path: 'cross' }),
-      row(21, 'fighter', 4, 7, { path: 'hover' }),
+      ...both(21, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
       row(29, 'tower', 4, 7),
       w(33, 'wasp', 7, { spread: 4, gap: 0.4 }),
       row(41, 'sniper', 2, 12, { path: 'hover' }),
@@ -123,10 +148,18 @@ export const MISSIONS: Mission[] = [
       row(52, 'spinner', 1, 0, { path: 'hover' }),
       ...both(55, 'dart', 8, 11, { path: 'sine', gap: 0.25 }),
       row(66, 'bomber', 3, 8, { path: 'cross' }),
-      row(73, 'gunship', 2, 12, { path: 'hover' }),
+      row(73, 'gunship', 2, 12, { path: 'dash' }),
       w(84, 'dart', 16, { path: 'loopLeft', gap: 0.17 }),
       w(91, 'spinner', 1, { path: 'hover', elite: true }),
       row(94, 'fighter', 2, 20, { path: 'hover' }),
+    ],
+    harder: [
+      [w(26, 'hauler', 3, { path: 'cross', gap: 1.4 }), row(61, 'warden', 1, 0, { path: 'dash' })],
+      [row(37, 'mine', 7, 5), row(80, 'sniper', 3, 10, { path: 'hover' })],
+      [
+        w(48, 'carrier', 2, { spread: 14, gap: 0, path: 'hover' }),
+        ...both(88, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
+      ],
     ],
   },
   {
@@ -144,13 +177,24 @@ export const MISSIONS: Mission[] = [
       row(48, 'bomber', 2, 10, { path: 'cross' }),
       w(54, 'hauler', 4, { path: 'cross', gap: 1.4 }),
       row(58, 'rock', 7, 4.5),
-      row(63, 'spinner', 2, 14, { path: 'hover' }),
+      row(63, 'spinner', 2, 14, { path: 'dash' }),
       ...both(74, 'dart', 9, 9, { path: 'sine', gap: 0.2 }),
       w(82, 'carrier', 1, { path: 'hover' }),
-      row(85, 'fighter', 4, 7, { path: 'hover' }),
+      ...both(85, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
       w(90, 'hauler', 5, { path: 'cross', gap: 1.2 }),
       w(97, 'gunship', 1, { path: 'hover', elite: true }),
       w(98, 'wasp', 8, { spread: 3.5, gap: 0.5 }),
+    ],
+    harder: [
+      [
+        ...both(30, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
+        row(70, 'warden', 1, 0, { path: 'dash' }),
+      ],
+      [row(42, 'spinner', 2, 18, { path: 'dash' }), row(79, 'mine', 8, 4.5)],
+      [
+        w(22, 'gunship', 1, { path: 'dash', elite: true }),
+        row(94, 'sniper', 4, 8, { path: 'hover' }),
+      ],
     ],
   },
   {
@@ -167,8 +211,19 @@ export const MISSIONS: Mission[] = [
       w(43, 'carrier', 1, { path: 'hover' }),
       w(46, 'wasp', 8, { spread: 3.5, gap: 0.4 }),
       row(57, 'tower', 4, 7),
-      row(61, 'gunship', 2, 12, { path: 'hover' }),
+      row(61, 'gunship', 2, 12, { path: 'dash' }),
       w(72, 'bomber', 1, { path: 'cross', elite: true }),
+    ],
+    harder: [
+      [
+        ...both(26, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
+        row(52, 'spinner', 2, 16, { path: 'dash' }),
+      ],
+      [row(40, 'warden', 1, 0, { path: 'dash' }), w(66, 'wasp', 10, { spread: 2.8, gap: 0.3 })],
+      [
+        w(14, 'gunship', 1, { path: 'dash', elite: true }),
+        row(68, 'sniper', 3, 10, { path: 'hover' }),
+      ],
     ],
     boss: 'smelter',
   },
@@ -181,16 +236,24 @@ export const MISSIONS: Mission[] = [
       row(13, 'sniper', 3, 9, { path: 'hover' }),
       w(22, 'wasp', 8, { spread: 3.5, gap: 0.35 }),
       row(29, 'warden', 1, 0, { path: 'hover' }),
-      row(31, 'fighter', 4, 7, { path: 'hover' }),
+      ...both(32, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
       row(42, 'tower', 5, 6),
       row(45, 'bomber', 3, 8, { path: 'cross' }),
       row(53, 'spinner', 2, 14, { path: 'hover' }),
       w(56, 'dart', 16, { path: 'loopLeft', gap: 0.16 }),
       row(67, 'warden', 2, 13, { path: 'hover' }),
       row(70, 'mine', 6, 5),
-      row(80, 'gunship', 3, 9, { path: 'hover' }),
+      row(80, 'gunship', 3, 9, { path: 'dash' }),
       w(94, 'warden', 1, { path: 'hover', elite: true }),
       ...both(95, 'wasp', 5, 9, { gap: 0.6 }),
+    ],
+    harder: [
+      [
+        ...both(18, 'fighter', 3, 14, { path: 'flank', gap: 0.7 }),
+        w(62, 'carrier', 1, { path: 'hover' }),
+      ],
+      [row(38, 'spinner', 2, 18, { path: 'dash' }), row(76, 'rock', 8, 4.5)],
+      [row(48, 'gunship', 2, 16, { path: 'dash' }), row(88, 'sniper', 4, 8, { path: 'hover' })],
     ],
   },
   {
@@ -202,7 +265,7 @@ export const MISSIONS: Mission[] = [
       row(14, 'sniper', 3, 10, { path: 'hover' }),
       w(17, 'dart', 16, { path: 'loopRight', gap: 0.16 }),
       row(27, 'tower', 5, 6),
-      row(30, 'spinner', 2, 12, { path: 'hover' }),
+      row(30, 'spinner', 2, 12, { path: 'dash' }),
       ...both(42, 'wasp', 6, 8, { gap: 0.4 }),
       row(49, 'warden', 2, 12, { path: 'hover' }),
       row(52, 'bomber', 3, 8, { path: 'cross' }),
@@ -212,7 +275,18 @@ export const MISSIONS: Mission[] = [
       w(86, 'carrier', 1, { path: 'hover' }),
       row(89, 'sniper', 2, 16, { path: 'hover' }),
       row(99, 'spinner', 1, 0, { path: 'hover', elite: true }),
-      row(101, 'fighter', 4, 7, { path: 'hover' }),
+      ...both(101, 'fighter', 4, 14, { path: 'flank', gap: 0.7 }),
+    ],
+    harder: [
+      [
+        ...both(22, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
+        row(74, 'spinner', 1, 0, { path: 'dash' }),
+      ],
+      [row(38, 'gunship', 2, 16, { path: 'dash' }), w(94, 'wasp', 10, { spread: 2.8, gap: 0.3 })],
+      [
+        w(58, 'warden', 1, { path: 'dash', elite: true }),
+        row(83, 'bomber', 4, 7, { path: 'cross' }),
+      ],
     ],
   },
   {
@@ -225,11 +299,22 @@ export const MISSIONS: Mission[] = [
       row(13, 'sniper', 2, 8, { path: 'hover' }),
       w(24, 'wasp', 10, { spread: 2.8, gap: 0.3 }),
       row(31, 'gunship', 3, 9, { path: 'hover' }),
-      row(43, 'spinner', 2, 14, { path: 'hover' }),
+      row(43, 'spinner', 2, 14, { path: 'dash' }),
       row(46, 'bomber', 3, 8, { path: 'cross' }),
       w(57, 'carrier', 2, { spread: 14, gap: 0, path: 'hover' }),
       row(68, 'tower', 5, 6),
       w(72, 'warden', 1, { path: 'hover', elite: true }),
+    ],
+    harder: [
+      [
+        ...both(20, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
+        row(62, 'gunship', 2, 16, { path: 'dash' }),
+      ],
+      [row(38, 'warden', 2, 18, { path: 'dash' }), row(53, 'mine', 8, 4.5)],
+      [
+        w(28, 'spinner', 1, { path: 'dash', elite: true }),
+        row(66, 'sniper', 4, 8, { path: 'hover' }),
+      ],
     ],
     boss: 'mother',
   },

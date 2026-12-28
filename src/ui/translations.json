@@ -236,7 +236,6 @@
   "Obťažnosť": "Difficulty",
   "splnená": "completed",
   "úroveň {0}": "level {0}",
-  "Nepriatelia úrovne {0}. Odmena {1} kreditov.": "Level {0} enemies. Reward {1} credits.",
   "Na teba sú zatiaľ silní.": "They are too strong for you yet.",
   "Vzlietnuť": "Take off",
   "Ťažká obťažnosť sa otvorí po porazení Matky.": "Hard difficulty opens once you defeat Mother.",
@@ -307,5 +306,19 @@
   "tlačidlo vľavo dole": "button at the bottom left",
   "tlačidlo vpravo dole": "button at the bottom right",
   "Keď je striel priveľa, nova ich zmaže a zraní všetko naokolo: medzerník alebo ikona vľavo dole.": "Too many bullets? A nova clears them and hurts everything around: space or the icon at the bottom left.",
-  "Vietor znáša loď aj strely. Zostrelená mína vystrelí do kruhu.": "The wind pushes your ship and the bullets. A mine fires in all directions when shot."
+  "Vietor znáša loď aj strely. Zostrelená mína vystrelí do kruhu.": "The wind pushes your ship and the bullets. A mine fires in all directions when shot.",
+  "Pribudli vlny a boss má nový útok hneď od začiatku.": "There are new waves, and the boss has a new attack right from the start.",
+  "Vĺn je ešte viac, velitelia majú dve vlastnosti a boss pritvrdí v druhej fáze.": "Even more waves, commanders have two traits and the boss gets tougher in its second phase.",
+  "Najviac vĺn a boss má nový útok v každej fáze.": "The most waves, and the boss has a new attack in every phase.",
+  "Základňa je prázdna a rozobratá na kusy. Neurobili to ľudia.": "The base is empty and taken to pieces. People didn't do this.",
+  "Za mínami vedú stopy k poslednému krytu. Niečo veľké k nemu práve kope.": "Beyond the mines, tracks lead to the last shelter. Something big is digging towards it.",
+  "V kryte prežilo dvadsaťsedem ľudí. Stroj dostával príkazy z Pyry.": "Twenty-seven people survived in the shelter. The machine was taking orders from Pyra.",
+  "Signál strojom neradí, čo stavať. Pýta si od nich materiál.": "The signal doesn't tell the machines what to build. It asks them for material.",
+  "Na nákladných lodiach boli steny domov aj s obrazmi.": "The freighters carried walls of houses, with the pictures still on them.",
+  "Pec zhasla. Nové stroje však mali na trupe značku Tisy.": "The furnace has gone out. But the new machines had Tisa's mark on their hulls.",
+  "V oknách nikto nebol. Svetlá zapínali stroje, aby niekoho prilákali.": "There was no one in the windows. The machines turned the lights on to lure someone in.",
+  "Pod mestom počuť jeden motor, ktorý nikdy neutíchne.": "Under the city, a single engine can be heard that never goes quiet.",
+  "Nepriatelia úrovne {0}. Odmena {1} kreditov, viac za zostrely.": "Level {0} enemies. Reward {1} credits, more for kills.",
+  "Odmena za zostrely": "Kill bonus",
+  "od 60 %": "from 60%"
 }

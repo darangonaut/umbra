@@ -241,11 +241,20 @@ export interface Report {
 }
 /** Splnenú misiu sa oplatí opakovať pre nálezy, nie pre kredity. */
 export const REPLAY = 0.3;
+/** Kredity navyše za zničené stroje, ako podiel odmeny za misiu. */
+export const sweep = (kills: number, total: number) => {
+  const share = total ? kills / total : 0;
+  return share >= 0.9 ? 1 : share >= 0.75 ? 0.6 : share >= 0.6 ? 0.3 : 0;
+};
 /** Od koľkých zničených strojov príde nový tovar; inak by sa obchod dal pretáčať odletom a návratom. */
 const RESTOCK_KILLS = 10;
 
 /** Čo pilot vyletel, to mu ostáva aj po prehre. Vráti kusy predané pre plný sklad. */
-export function settle(pilot: Pilot, report: Report): { levels: number; sold: Item[] } {
+export function settle(
+  pilot: Pilot,
+  report: Report,
+): { levels: number; sold: Item[]; bonus: number } {
+  let bonus = 0;
   const levels = gainXp(pilot, report.xp);
   pilot.credits += Math.round(report.credits);
   if (report.won) {
@@ -253,6 +262,12 @@ export function settle(pilot: Pilot, report: Report): { levels: number; sold: It
     const first = report.mission >= done;
     pilot.done[report.difficulty] = Math.max(done, report.mission + 1);
     pilot.credits += Math.round(reward(report.difficulty, report.mission) * (first ? 1 : REPLAY));
+    bonus = Math.round(
+      reward(report.difficulty, report.mission) *
+        sweep(report.kills, report.total) *
+        (first ? 1 : REPLAY),
+    );
+    pilot.credits += bonus;
   }
   pilot.bag.push(...report.loot.map((one) => own(pilot, one)));
   // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový.
@@ -261,7 +276,7 @@ export function settle(pilot: Pilot, report: Report): { levels: number; sold: It
     .slice(0, Math.max(0, pilot.bag.length - BAG));
   for (const item of sold) sell(pilot, item.id);
   if (report.won || report.kills >= RESTOCK_KILLS) restock(pilot);
-  return { levels, sold };
+  return { levels, sold, bonus };
 }
 
 export const reward = (difficulty: number, mission: number) =>

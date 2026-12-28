@@ -31,6 +31,24 @@ export const count = (n: number, one: string, few: string, many: string) =>
   `${n} ${n === 1 ? one : n >= 2 && n <= 4 ? few : many}`;
 
 export const DIFFICULTY = [t`Normálna`, t`Ťažká`, t`Peklo`, t`Priepasť`];
+/** Čím sa obťažnosť líši okrem čísel. */
+export const MORE = [
+  '',
+  t`Pribudli vlny a boss má nový útok hneď od začiatku.`,
+  t`Vĺn je ešte viac, velitelia majú dve vlastnosti a boss pritvrdí v druhej fáze.`,
+  t`Najviac vĺn a boss má nový útok v každej fáze.`,
+];
+/** Čo pilot zistil; ukáže sa po prvom splnení. */
+export const AFTER: Record<string, string> = {
+  'ice-1': t`Základňa je prázdna a rozobratá na kusy. Neurobili to ľudia.`,
+  'ice-2': t`Za mínami vedú stopy k poslednému krytu. Niečo veľké k nemu práve kope.`,
+  'ice-3': t`V kryte prežilo dvadsaťsedem ľudí. Stroj dostával príkazy z Pyry.`,
+  'lava-1': t`Signál strojom neradí, čo stavať. Pýta si od nich materiál.`,
+  'lava-2': t`Na nákladných lodiach boli steny domov aj s obrazmi.`,
+  'lava-3': t`Pec zhasla. Nové stroje však mali na trupe značku Tisy.`,
+  'colony-1': t`V oknách nikto nebol. Svetlá zapínali stroje, aby niekoho prilákali.`,
+  'colony-2': t`Pod mestom počuť jeden motor, ktorý nikdy neutíchne.`,
+};
 export const WORLD: Record<WorldId, string> = {
   ice: t`Ľadový mesiac Selna`,
   lava: t`Lávové polia Pyry`,

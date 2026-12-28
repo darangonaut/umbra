@@ -1,10 +1,9 @@
 import { DIFFICULTIES, MISSIONS } from '@/game/campaign';
 import { pointsAt } from '@/game/masteries';
-import { reward } from '@/game/pilot';
 import { t } from './lang';
 import type { Game } from './game';
 import { Tile } from './Item';
-import { DIFFICULTY, MISSION, count, itemName, short } from './texts';
+import { AFTER, DIFFICULTY, MISSION, count, itemName, short } from './texts';
 
 export function ResultScreen({ game }: { game: Game }) {
   const r = game.result!;
@@ -20,6 +19,7 @@ export function ResultScreen({ game }: { game: Game }) {
       <div className="panel box result" role="dialog" aria-label={t`Výsledok misie`}>
         <h2>{r.won ? t`Misia splnená` : t`Misia sa nepodarila`}</h2>
         <p>{MISSION[MISSIONS[r.mission]!.id]![0]}</p>
+        {r.won && r.first && <p className="quiet">{AFTER[MISSIONS[r.mission]!.id]}</p>}
         {!r.won && (
           <p className="quiet">{t`Skúsenosti, kredity aj nálezy ti ostávajú. Skús vylepšiť výbavu alebo zopakovať staršiu misiu.`}</p>
         )}
@@ -33,11 +33,21 @@ export function ResultScreen({ game }: { game: Game }) {
         )}
         <dl>
           <dt>{t`Zničené stroje`}</dt>
-          <dd>{r.kills}</dd>
+          <dd>
+            {r.kills} / {r.total}
+          </dd>
+          {r.won && (
+            <>
+              <dt>{t`Odmena za zostrely`}</dt>
+              <dd className={r.bonus ? 'up' : 'quiet'}>
+                {r.bonus ? `+${short(r.bonus)}` : t`od 60 %`}
+              </dd>
+            </>
+          )}
           <dt>{t`Skúsenosti`}</dt>
           <dd>+{short(r.xp)}</dd>
           <dt>{t`Kredity`}</dt>
-          <dd>+{short(r.credits + (r.won ? reward(r.difficulty, r.mission) : 0))}</dd>
+          <dd>+{short(r.credits + r.prize)}</dd>
           <dt>{t`Úroveň`}</dt>
           <dd>
             {pilot.level}

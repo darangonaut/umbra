@@ -4,6 +4,7 @@ import {
   BASE_IDS,
   LEGENDARY,
   SLOTS,
+  advice,
   kindOf,
   makeItem,
   price,
@@ -175,7 +176,40 @@ describe('výbava a obchod', () => {
   });
 });
 
+describe('rady a odmeny', () => {
+  const item = (base: 'pulse' | 'arc' | 'fan', level: number, id = 1) => ({
+    ...makeItem({ seed: 4 }, level, 0, base),
+    id,
+  });
+  it('šípka nikdy neodporučí iný druh zbrane ani menšie hlavné číslo', () => {
+    expect(advice(undefined, item('arc', 1))).toBe('better');
+    expect(advice(item('pulse', 5), item('pulse', 9))).toBe('better');
+    expect(advice(item('pulse', 5), item('arc', 9))).toBe('other');
+    expect(advice(item('pulse', 5), item('fan', 2))).toBeNull();
+  });
+  it('splnená misia dá pri opakovaní menej a zostrely sa oplatia', () => {
+    const pilot = newPilot(1);
+    const report = { won: true, difficulty: 0, mission: 0, xp: 0, credits: 0, loot: [], total: 50 };
+    const gain = (kills: number) => {
+      const before = pilot.credits;
+      settle(pilot, { ...report, kills });
+      return pilot.credits - before;
+    };
+    const first = gain(0);
+    expect(gain(0)).toBeLessThan(first * 0.4);
+    expect(gain(50)).toBeGreaterThan(gain(35));
+  });
+});
+
 describe('kampaň', () => {
+  it('každá obťažnosť pridá vlny v čase misie', () => {
+    for (const m of MISSIONS)
+      for (const waves of m.harder) {
+        expect(waves.length, m.id).toBeGreaterThan(1);
+        const last = Math.max(...m.waves.map((w) => w.at));
+        for (const w of waves) expect(w.at, m.id).toBeLessThanOrEqual(last);
+      }
+  });
   const win = (pilot: ReturnType<typeof newPilot>, difficulty: number, mission: number) =>
     settle(pilot, {
       won: true,
