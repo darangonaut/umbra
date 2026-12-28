@@ -9,7 +9,7 @@ const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
-await page.goto('http://localhost:4191');
+await page.goto(process.env.URL ?? 'http://localhost:4191');
 const flight = (key) => page.evaluate((k) => window.umbra.flight?.[k], key);
 
 await page.getByRole('button', { name: 'Začať hrať' }).click();

@@ -13,7 +13,8 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "balance": "BALANCE=1 vitest run --reporter=default --silent=false tests/unit/balance.test.ts",
-    "shots": "node tests/e2e/shots.mjs"
+    "shots": "node tests/e2e/shots.mjs",
+    "deploy:pages": "bash scripts/deploy-pages.sh"
   },
   "dependencies": {
     "@fontsource/saira-semi-condensed": "^5.3.1",

@@ -24,3 +24,5 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Overenie: `npm run typecheck && npm run lint && npm test`; pri zmene vzhľadu spusti `npm run build && npm run preview -- --port 4191`,
   potom `node tests/e2e/controls.mjs` (ovládanie, uloženie) a `node tests/e2e/shots.mjs` a pozri `test-results/`.
 - Bot, ktorý „prehráva“, mohol len vyčerpať 400 s limit: over `state`, kým zmeníš obťažnosť.
+- Verejné repo `darangonaut/umbra`, hra beží na https://darangonaut.github.io/umbra/ (`npm run deploy:pages`).
+  Živú verziu over cez `URL=https://darangonaut.github.io/umbra/ node tests/e2e/controls.mjs`.
