@@ -17,7 +17,7 @@ export function ResultScreen({ game }: { game: Game }) {
   return (
     <div className="cover">
       <div className="panel box result" role="dialog" aria-label={t`Výsledok misie`}>
-        <h2>{r.won ? t`Misia splnená` : t`Misia sa nepodarila`}</h2>
+        <h2 className={r.won ? '' : 'dn'}>{r.won ? t`Misia splnená` : t`Misia sa nepodarila`}</h2>
         <p>{MISSION[MISSIONS[r.mission]!.id]![0]}</p>
         {r.won && r.first && <p className="quiet">{AFTER[MISSIONS[r.mission]!.id]}</p>}
         {!r.won && (
@@ -31,29 +31,6 @@ export function ResultScreen({ game }: { game: Game }) {
         {finale && r.difficulty === 3 && (
           <p>{t`Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú ľudia.`}</p>
         )}
-        <dl>
-          <dt>{t`Zničené stroje`}</dt>
-          <dd>
-            {r.kills} / {r.total}
-          </dd>
-          {r.won && (
-            <>
-              <dt>{t`Odmena za zostrely`}</dt>
-              <dd className={r.bonus ? 'up' : 'quiet'}>
-                {r.bonus ? `+${short(r.bonus)}` : t`od 60 %`}
-              </dd>
-            </>
-          )}
-          <dt>{t`Skúsenosti`}</dt>
-          <dd>+{short(r.xp)}</dd>
-          <dt>{t`Kredity`}</dt>
-          <dd>+{short(r.credits + r.prize)}</dd>
-          <dt>{t`Úroveň`}</dt>
-          <dd>
-            {pilot.level}
-            {r.levels > 0 && <b className="up"> +{r.levels}</b>}
-          </dd>
-        </dl>
         {r.loot.length > 0 && (
           <>
             <h3>{t`Nálezy`}</h3>
@@ -67,6 +44,29 @@ export function ResultScreen({ game }: { game: Game }) {
             </ul>
           </>
         )}
+        <dl>
+          <dt>{t`Zničené stroje`}</dt>
+          <dd>
+            {r.kills} / {r.total}
+          </dd>
+          {r.won && (
+            <>
+              <dt>{t`Odmena za zostrely`}</dt>
+              <dd className={r.bonus ? 'up' : 'quiet'}>
+                {r.bonus ? `+${short(r.bonus)}` : t`treba zničiť 60 %`}
+              </dd>
+            </>
+          )}
+          <dt>{t`Skúsenosti`}</dt>
+          <dd>+{short(r.xp)}</dd>
+          <dt>{t`Kredity`}</dt>
+          <dd>+{short(r.credits + r.prize)}</dd>
+          <dt>{t`Úroveň`}</dt>
+          <dd>
+            {pilot.level}
+            {r.levels > 0 && <b className="up"> +{r.levels}</b>}
+          </dd>
+        </dl>
         {r.sold.length > 0 && (
           <p className="quiet">
             {t`Sklad bol plný, ${count(r.sold.length, t`kus sa predal`, t`kusy sa predali`, t`kusov sa predalo`)}.`}

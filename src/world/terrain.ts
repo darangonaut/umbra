@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Kit, discard } from './kit';
-import { LOOKS, type Look, type Shape } from './scenes';
+import { LOOKS, boulders, type Look, type Shape } from './scenes';
 
 const WIDTH = 120;
 const LENGTH = 40;
@@ -20,7 +20,8 @@ const hash = (x: number, z: number) => {
   return v - Math.floor(v);
 };
 
-function height(shape: Shape, x: number, z: number): number {
+/** `stage` je, akú časť misie má loď nad týmto miestom za sebou (0 až 1). */
+function land(shape: Shape, x: number, z: number, stage: number): number {
   const rough = hash(Math.round(x), Math.round(z)) - 0.5;
   // Okraje sa dvíhajú, v strede ostáva voľné údolie.
   const valley = Math.min(1, Math.abs(x) / 46) ** 2;
@@ -33,10 +34,24 @@ function height(shape: Shape, x: number, z: number): number {
       return Math.min(4.5, river * 0.42 - 3.4) + rough * 1.5 + wave(z, x) * 0.8 + valley * 2.5;
     }
     case 'plates': {
-      // Popraskané kryhy: každá má vlastnú výšku, medzi nimi sú trhliny.
-      const cx = Math.floor((x + wave(x, z) * 5) / 13);
-      const cz = Math.floor((z + wave(z, x) * 5) / 13);
-      return hash(cx, cz) * 5 - 2.4 + rough * 0.5 + valley * 5;
+      // Popraskané kryhy v niekoľkých výškach, medzi nimi trhliny. Ku koncu ich pretína vylámaný kanál.
+      const [px, pz] = [(x + wave(x, z) * 6) / 17, (z + wave(z, x) * 6) / 17];
+      const [cx, cz] = [Math.floor(px), Math.floor(pz)];
+      const edge = Math.min(px - cx, pz - cz) * 17;
+      const channel = Math.abs(x - Math.sin(z * 0.05) * 9) - Math.max(0, stage - 0.45) * 15;
+      if (edge < 2.6 + stage * 1.4 || channel < 0) return -3.2 + rough * 0.5;
+      return Math.floor(hash(cx, cz) * 5) - 0.9 + rough * 0.25 + valley * 3;
+    }
+    case 'crust': {
+      // Vychladnutá platňa; úzke praskliny sa ku koncu zlejú do jednej rieky.
+      const width = 1.7 + stage * stage * 3.4;
+      const spread = 1 - stage * 0.75;
+      const cracks = [-24, -5, 19].map((at, i) =>
+        Math.abs(x - at * spread - Math.sin(z * (0.05 + i * 0.013) + i * 2) * (5 + i)),
+      );
+      const near = Math.min(...cracks);
+      if (near < width) return -3.4;
+      return Math.min(2.2, (near - width) * 0.5 - 0.9) + rough * 1.1 + wave(x, z) + valley * 5;
     }
     case 'islands':
       return Math.max(-3.4, wave(x * 1.6, z * 1.6) * 5 - 1.2) + rough * 1.3 + valley * 5;
@@ -70,6 +85,9 @@ export class Terrain {
   private readonly rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   private distance = 0;
+  /** Kde sa misia začala a aká je dlhá v jednotkách krajiny. */
+  private start = 0;
+  private span = 1;
   private look: Look = LOOKS['ice-1']!;
 
   constructor() {
@@ -106,13 +124,30 @@ export class Terrain {
     this.group.add(this.liquid);
   }
 
-  use(look: Look) {
+  /** `length` je dĺžka misie v sekundách; v hangári sa ukáže jej druhá polovica. */
+  use(look: Look, length?: number) {
     this.look = look;
     this.liquid.position.y = DEPTH - 1.5 + look.level;
     // Každý let začne nad iným miestom.
     this.distance = Math.random() * 5000;
+    this.span = (length ?? 90) * SCROLL;
+    this.start = this.distance - (length ? 0 : this.span * 0.45);
     for (const chunk of this.chunks) chunk.index = -1;
     this.move(0, 0);
+  }
+
+  /** Poloha pozdĺž trate; `z` je v súradniciach celej krajiny. */
+  private stage(z: number) {
+    return Math.min(1, Math.max(0, (-z - this.start) / this.span));
+  }
+  private height(x: number, z: number) {
+    let y = land(this.look.shape, x, z, this.stage(z));
+    // Pod veľkými stavbami je rovina.
+    for (const sight of this.look.sights) {
+      const far = Math.hypot(x - sight.x, z + this.start + sight.at * this.span) / sight.r;
+      if (far < 1.5) y += (sight.y - y) * Math.min(1, (1.5 - far) * 2);
+    }
+    return y;
   }
 
   move(dt: number, time: number) {
@@ -161,7 +196,7 @@ export class Terrain {
         const zone = Math.round(home.getZ(v)) - index * LENGTH;
         // Vrcholy vnútri mriežky sú trochu posunuté, aby nebolo vidno štvorce.
         const jitter = (hash(home.getX(v), zone) - 0.5) * 2.4;
-        const y = height(look.shape, home.getX(v), zone);
+        const y = this.height(home.getX(v), zone);
         at.setXYZ(
           v,
           home.getX(v) +
@@ -189,17 +224,30 @@ export class Terrain {
     for (let i = 0; i < look.crowd; i++) {
       const x = (hash(i * 3 + 1, index) - 0.5) * 100;
       const z = (hash(i * 5 + 2, index) - 0.5) * LENGTH;
-      const y = height(look.shape, x, z - index * LENGTH);
-      // V hladine nič nestojí a nič nesmie prečnievať do výšky, v ktorej sa lieta.
-      if (y < look.level - 0.9 || DEPTH + y + 6.5 > -1.5) continue;
+      const world = z - index * LENGTH;
+      const y = this.height(x, world);
+      // V hladine nič nestojí.
+      if (y < look.level - 0.9) continue;
+      const taken = look.sights.some(
+        (one) => Math.hypot(x - one.x, world + this.start + one.at * this.span) < one.r * 1.15,
+      );
+      if (taken) continue;
       const size = 0.7 + hash(i, index * 3) * 0.6;
       const [roll, a, b] = [0.5, 0.7, 0.9].map((n) => hash(i + n, index * 7 + 3)) as [
         number,
         number,
         number,
       ];
-      look.prop(k, { x, y, z, size, roll, a, b });
+      const place = { x, y, z, size, roll, a, b, stage: this.stage(world) };
+      // Do výšky, v ktorej sa lieta, nesmie nič prečnievať: na kopcoch ležia len nízke kamene.
+      if (DEPTH + y + 6.5 <= -1.5) look.prop(k, place);
+      else if (DEPTH + y + 1.8 <= -1.5) boulders(k, place, look.rubble);
     }
+    for (const sight of look.sights) {
+      const z = index * LENGTH - this.start - sight.at * this.span;
+      if (z >= -LENGTH / 2 && z < LENGTH / 2) sight.build(k, sight.x, sight.y, z);
+    }
+    look.trail?.(k, (z) => this.stage(z - index * LENGTH));
     return k.done();
   }
 }

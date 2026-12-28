@@ -320,5 +320,7 @@
   "Pod mestom počuť jeden motor, ktorý nikdy neutíchne.": "Under the city, a single engine can be heard that never goes quiet.",
   "Nepriatelia úrovne {0}. Odmena {1} kreditov, viac za zostrely.": "Level {0} enemies. Reward {1} credits, more for kills.",
   "Odmena za zostrely": "Kill bonus",
-  "od 60 %": "from 60%"
+  "treba zničiť 60 %": "destroy at least 60%",
+  "Kúpené a namontované": "Bought and mounted",
+  "Kúpené, je v sklade": "Bought, now in storage"
 }

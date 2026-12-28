@@ -33,6 +33,8 @@ const flights = [
         const f = g.flight;
         f.spawns = f.spawns.filter((one) => one.at > s);
         f.time = s;
+        // Krajina musí byť na tom istom mieste misie ako let.
+        g.world.terrain.distance += s * 7;
         f.ship.hull = f.hull = 1e6;
       },
       [mission, skip],

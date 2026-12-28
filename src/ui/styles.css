@@ -2,6 +2,10 @@
   --panel: rgb(13 22 43 / 0.93);
   --cell: #1a2a4c;
   --cell-on: #24427d;
+  --line: #24365e;
+  --deep: #131f3b;
+  --main: #eaf1ff;
+  --ink: #0b1427;
   --text: #eaf1ff;
   --quiet: #9fb2d3;
   --gold: #ffd257;
@@ -16,6 +20,23 @@
     sans-serif;
   color: var(--text);
   background: #070d1c;
+}
+/* Panely majú nádych sveta, nad ktorým sa letí. */
+:root[data-world='lava'] {
+  --panel: rgb(32 18 17 / 0.93);
+  --cell: #44292a;
+  --cell-on: #6d3c36;
+  --line: #573331;
+  --deep: #2b1a1b;
+  --quiet: #d0b3aa;
+}
+:root[data-world='colony'] {
+  --panel: rgb(12 28 27 / 0.93);
+  --cell: #1b3d3c;
+  --cell-on: #285f59;
+  --line: #28504c;
+  --deep: #132a2a;
+  --quiet: #a3c4bb;
 }
 * {
   box-sizing: border-box;
@@ -84,7 +105,22 @@ ol {
 }
 .panel {
   background: var(--panel);
-  border-radius: 10px;
+}
+/* Zrezané rohy ako na trupoch lodí. */
+.panel,
+button.main {
+  --cut: 14px;
+  clip-path: polygon(
+    0 0,
+    calc(100% - var(--cut)) 0,
+    100% var(--cut),
+    100% 100%,
+    var(--cut) 100%,
+    0 calc(100% - var(--cut))
+  );
+}
+button.main {
+  --cut: 9px;
 }
 
 button {
@@ -93,7 +129,7 @@ button {
   color: var(--text);
   background: var(--cell);
   border: 2px solid transparent;
-  border-radius: 7px;
+  border-radius: 3px;
   padding: 8px 14px;
   cursor: pointer;
 }
@@ -110,17 +146,28 @@ button:disabled {
 }
 button[aria-pressed='true'],
 button[aria-current] {
-  border-color: var(--gold);
+  border-color: #fff;
   background: var(--cell-on);
 }
 button.main {
-  background: var(--red);
+  color: var(--ink);
+  background: var(--main);
 }
 button.main:hover:not(:disabled) {
-  background: #f0594e;
+  background: #fff;
 }
-button.danger {
-  background: #7a2536;
+/* Obrys zameraného tlačidla by zrezané rohy odstrihli, preto ide dovnútra. */
+button.main:focus-visible {
+  outline-color: var(--blue);
+  outline-offset: -5px;
+}
+/* Červená je v hre len nebezpečenstvo. */
+button.danger,
+button.danger:hover:not(:disabled) {
+  background: #8c2a3a;
+}
+button.danger:hover:not(:disabled) {
+  background: #ab3346;
 }
 button.quiet {
   background: none;
@@ -134,7 +181,7 @@ button.quiet {
   white-space: nowrap;
 }
 button.main .price {
-  color: #fff;
+  color: #6b4a00;
 }
 .money {
   display: flex;
@@ -158,7 +205,10 @@ button.main .price {
   display: flex;
   gap: 8px;
 }
-.switches button {
+.switches button,
+.title > .lang {
+  font-size: 14px;
+  padding: 5px 11px;
   border-color: transparent;
   background: var(--cell);
   font-weight: 500;
@@ -180,6 +230,11 @@ button.main .price {
   font-size: clamp(64px, 11vw, 128px);
   line-height: 0.9;
   letter-spacing: -0.02em;
+  /* Umbra je tieň: písmená pretína šikmá hranica noci. */
+  color: transparent;
+  background: linear-gradient(158deg, #f2f6ff 0 56%, #6b83bd 56.4%);
+  background-clip: text;
+  -webkit-background-clip: text;
 }
 .title > p {
   font-size: 19px;
@@ -249,7 +304,7 @@ button.main .price {
   min-width: 46px;
   text-align: center;
   background: var(--blue);
-  border-radius: 7px;
+  border-radius: 3px;
 }
 .level > div {
   flex: 1;
@@ -259,7 +314,7 @@ button.main .price {
   height: 6px;
   margin-top: 4px;
   border-radius: 3px;
-  background: #24365e;
+  background: var(--line);
   overflow: hidden;
 }
 .route em {
@@ -282,7 +337,7 @@ button.main .price {
   justify-content: space-between;
   align-items: center;
   gap: 16px;
-  border-top: 2px solid #24365e;
+  border-top: 2px solid var(--line);
   padding-top: 12px;
   min-height: 84px;
 }
@@ -322,13 +377,13 @@ button.main .price {
   border-left: 6px solid;
 }
 .missions li button.ice {
-  border-left-color: #58a9ff;
+  border-left-color: #58a9ff !important;
 }
 .missions li button.lava {
-  border-left-color: #ff7a3c;
+  border-left-color: #ff7a3c !important;
 }
 .missions li button.colony {
-  border-left-color: #4fd394;
+  border-left-color: #4fd394 !important;
 }
 .missions li b,
 .missions li span {
@@ -370,10 +425,10 @@ button.main .price {
   place-items: center;
   color: var(--rare);
   border-color: color-mix(in srgb, var(--rare) 55%, transparent);
-  background: color-mix(in srgb, var(--rare) 14%, #131f3b);
+  background: color-mix(in srgb, var(--rare) 14%, var(--deep));
 }
 .tile:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--rare) 28%, #131f3b);
+  background: color-mix(in srgb, var(--rare) 28%, var(--deep));
 }
 .tile:disabled {
   opacity: 1;
@@ -433,7 +488,7 @@ button.main .price {
   gap: 6px 8px;
   flex-wrap: wrap;
   background: var(--cell);
-  border-radius: 7px;
+  border-radius: 3px;
   padding: 6px 12px;
 }
 .ship dt {
@@ -473,7 +528,7 @@ button.main .price {
 }
 .details {
   background: var(--cell);
-  border-radius: 8px;
+  border-radius: 3px;
   padding: 12px;
   border-top: 4px solid var(--rare);
   display: grid;
@@ -523,8 +578,8 @@ button.main .price {
 }
 .tree {
   --tone: #ff7d5e;
-  background: #111d38;
-  border-radius: 8px;
+  background: var(--deep);
+  border-radius: 3px;
   padding: 10px 6px;
   text-align: center;
 }
@@ -547,7 +602,7 @@ button.main .price {
   padding: 5px 0;
 }
 .line + .line {
-  border-top: 2px solid #1c2c50;
+  border-top: 2px solid var(--line);
 }
 .line small {
   position: absolute;
@@ -564,7 +619,7 @@ button.main .price {
   place-items: center;
   border-radius: 50%;
   color: #6f83aa;
-  background: #1a2947;
+  background: var(--cell);
 }
 .line button.top {
   width: 54px;
@@ -627,7 +682,7 @@ button.main .price {
   height: 9px;
   margin-top: 3px;
   border-radius: 3px;
-  background: #24365e;
+  background: var(--line);
   overflow: hidden;
 }
 .bar em {
@@ -748,7 +803,7 @@ button.main .price {
 }
 .notices li {
   background: var(--panel);
-  border-radius: 6px;
+  border-radius: 3px;
   padding: 4px 10px;
   color: var(--rare, var(--text));
   border-right: 4px solid var(--rare, var(--gold));
@@ -764,32 +819,38 @@ button.main .price {
   margin-left: auto;
   color: var(--quiet);
 }
-.levelup {
-  position: absolute;
-  left: 50%;
-  top: 20%;
-  font-size: 40px;
-  font-weight: 700;
-  color: var(--gold);
-  text-shadow: 0 2px 12px #000;
-  animation: rise 1.8s ease-out forwards;
+.notices .level {
+  display: block;
+  min-width: 0;
+  font-size: 22px;
+  color: #d3c4ff;
+  border-color: #a98bff;
 }
-@keyframes rise {
+/* Nízky trup a zásah trupu: červený okraj obrazovky. */
+.flight::after,
+.wound {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow: inset 0 0 90px rgb(226 50 45 / 0.55);
+}
+.flight:has(.low)::after {
+  opacity: 0.75;
+}
+.wound {
+  box-shadow: inset 0 0 130px rgb(255 50 40 / 0.8);
+  animation: wound 0.45s ease-out;
+}
+@keyframes wound {
   from {
-    opacity: 0;
-    transform: translate(-50%, 20px) scale(0.7);
-  }
-  15% {
-    opacity: 1;
-    transform: translate(-50%, 0) scale(1.1);
-  }
-  70% {
     opacity: 1;
   }
-  to {
-    opacity: 0;
-    transform: translate(-50%, -14px);
-  }
+}
+.done {
+  color: var(--up);
+  font-weight: 700;
 }
 
 .cover {
@@ -888,11 +949,6 @@ button.main .price {
   .notices {
     top: 198px;
   }
-  .levelup {
-    top: 34%;
-    font-size: 32px;
-    white-space: nowrap;
-  }
   .line.locked {
     padding-top: 17px;
   }
@@ -916,8 +972,27 @@ button.main .price {
     gap: 4px;
   }
   .line button {
-    width: 32px;
-    height: 32px;
+    position: relative;
+    width: 34px;
+    height: 34px;
+  }
+  /* Prst potrebuje väčšiu plochu, než má kruh. */
+  .line button::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+  }
+  .page.missions > footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .line.locked {
+    opacity: 0.75;
+  }
+  .line.locked small {
+    color: var(--text);
+    font-size: 12px;
   }
   .line button.top {
     width: 44px;

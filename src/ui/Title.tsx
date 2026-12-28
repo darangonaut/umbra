@@ -39,7 +39,7 @@ export function Title({ game }: { game: Game }) {
           <button onClick={() => setSure(true)}>{t`Nová hra`}</button>
         ))}
       <Switches game={game} />
-      <button onClick={() => setLanguage(language === 'sk' ? 'en' : 'sk')}>
+      <button className="lang" onClick={() => setLanguage(language === 'sk' ? 'en' : 'sk')}>
         {language === 'sk' ? 'English' : 'Slovensky'}
       </button>
       <dl className="keys">

@@ -329,6 +329,10 @@ function Gear({ game }: { game: Game }) {
 function Shop({ game }: { game: Game }) {
   const { pilot } = game;
   const [id, setId] = useState<number | null>(pilot.stock[0]?.id ?? null);
+  const mounted = SLOTS.some((s) => pilot.gear[s]?.id === id);
+  const bought =
+    SLOTS.map((s) => pilot.gear[s]).find((one) => one?.id === id) ??
+    pilot.bag.find((one) => one.id === id);
   const item = pilot.stock.find((one) => one.id === id);
   const slot = item && slotFor(pilot, item);
   const full = pilot.bag.length >= BAG;
@@ -353,6 +357,12 @@ function Shop({ game }: { game: Game }) {
           {pilot.stock.length === 0 && <p>{t`Všetko si vykúpil.`}</p>}
           <p className="quiet">{t`Po každom lete príde nový tovar. Legendárne kusy sa kúpiť nedajú, padajú len z nepriateľov.`}</p>
         </div>
+        {!item && bought && (
+          <div>
+            <Details item={bought} />
+            <p className="done">{mounted ? t`Kúpené a namontované` : t`Kúpené, je v sklade`}</p>
+          </div>
+        )}
         {item && slot && (
           <div>
             <Details item={item} against={pilot.gear[slot]} />

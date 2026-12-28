@@ -94,7 +94,8 @@ export function FlightScreen({ game }: { game: Game }) {
           <span>{elite.traits.map((t) => TRAIT[t]).join(', ')}</span>
         </div>
       )}
-      {f.time < 4.5 && !game.paused && (
+      {/* Najprv nech kamera dosadne, inak sa nápis kreslí cez loď. */}
+      {f.state === 'flying' && f.time > 1.1 && f.time < 5.2 && !game.paused && (
         <div className="intro">
           <h2>{name}</h2>
           <p>{HAZARD[f.mission.id] ?? text}</p>
@@ -111,22 +112,13 @@ export function FlightScreen({ game }: { game: Game }) {
         </div>
       )}
       <ul className="notices">
-        {game.notices
-          .filter((n) => n.tone !== 'level')
-          .map((n) => (
-            <li key={n.id} className={n.tone}>
-              {n.text}
-            </li>
-          ))}
-      </ul>
-      {game.notices
-        .filter((n) => n.tone === 'level')
-        .slice(-1)
-        .map((n) => (
-          <p key={n.id} className="levelup">
+        {game.notices.map((n) => (
+          <li key={n.id} className={n.tone}>
             {n.text}
-          </p>
+          </li>
         ))}
+      </ul>
+      {game.wounds > 0 && <i key={game.wounds} className="wound" />}
       {game.paused && <Pause game={game} />}
     </div>
   );
