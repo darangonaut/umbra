@@ -13,7 +13,15 @@ import type { Branch, Mastery, MasteryProblem } from '@/game/masteries';
 import { drawScale, flowScale, itemScale } from '@/game/items';
 import { MOD, type ModId } from '@/game/endless';
 import { BOON, type Paint } from '@/game/pilot';
-import { PERK, type Perk, type Special, type Stat } from '@/game/stats';
+import {
+  PERK,
+  SETS,
+  type SetId,
+  type SetPerk,
+  type Perk,
+  type Special,
+  type Stat,
+} from '@/game/stats';
 import { language, t } from './lang';
 
 const slovak = language === 'sk';
@@ -239,6 +247,7 @@ export const RARITY: Record<Rarity, string> = {
   2: t`Vzácne`,
   3: t`Epické`,
   4: t`Legendárne`,
+  5: t`Mýtické`,
 };
 export const SLOT: Record<Slot, string> = {
   front: t`Predná zbraň`,
@@ -299,6 +308,23 @@ export const STAT: Record<Stat, string> = {
   credits: t`kredity`,
   loot: t`šanca na nález a jeho vzácnosť`,
 };
+/** Názov sady a čo dajú štyri kusy; bonus za dva sa číta zo `SETS`. */
+export const SET: Record<SetId, [name: string, four: string]> = {
+  furnace: [
+    t`Srdce pece`,
+    t`zničený stroj vybuchne a zraní okolie za ${pc(PERK.chain)} sekundovej sily prednej zbrane`,
+  ],
+  night: [t`Nočná zmena`, t`každých ${PERK.reloadKills} zničených strojov pridá novu`],
+  hive: [t`Roj z Tisy`, t`moduly strieľajú o ${pc(PERK.salvo)} rýchlejšie za rovnakú energiu`],
+  ice: [
+    t`Ľadová kôra`,
+    t`raz za ${PERK.crustEvery} sekúnd úder, ktorý zlomí štít, trup nezraní a na sekundu si nezraniteľný`,
+  ],
+};
+export const setTwo = (id: SetId) => {
+  const [stat, value] = Object.entries(SETS[id].two)[0] as [Stat, number];
+  return `${plus(value)} ${STAT[stat]}`;
+};
 export const SPECIAL: Record<Special, [name: string, text: string]> = {
   fork: [t`Rozsievač`, t`Zničený nepriateľ vypustí dve navádzané iskry.`],
   leech: [t`Pijavica`, t`Každý zničený nepriateľ opraví ${pc(PERK.leech)} trupu.`],
@@ -308,7 +334,7 @@ export const SPECIAL: Record<Special, [name: string, text: string]> = {
   halo: [t`Svätožiara`, t`Každých ${PERK.haloEvery} sekúnd zmaže strely okolo lode.`],
 };
 
-const PERK_TEXT: Record<Exclude<Perk, Special>, [name: string, text: string]> = {
+const PERK_TEXT: Record<Exclude<Perk, Special | SetPerk>, [name: string, text: string]> = {
   opener: [
     t`Prvý úder`,
     t`${plus(PERK.opener)} poškodenie nepriateľom, ktorí ešte nie sú zranení.`,
@@ -399,7 +425,7 @@ const BONUS_NAME: Partial<Record<Stat, string>> = {
   speed: t`Vyladený motor`,
 };
 export function masteryText(one: Mastery): [name: string, text: string] {
-  if (one.perk) return PERK_TEXT[one.perk as Exclude<Perk, Special>];
+  if (one.perk) return PERK_TEXT[one.perk as Exclude<Perk, Special | SetPerk>];
   const [stat, value] = Object.entries(one.bonus!)[0] as [Stat, number];
   const name = one.branch === 'tech' && one.row === 3 ? t`Druhé jadro` : BONUS_NAME[stat]!;
   return [name, `${plus(value)} ${STAT[stat]}.`];

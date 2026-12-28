@@ -53,10 +53,23 @@ export type Perk =
   | 'calm'
   | 'twin'
   | 'timeBubble'
-  | Special;
+  | Special
+  | SetPerk;
 
 export const SPECIALS = ['fork', 'leech', 'recharge', 'frost', 'greed', 'halo'] as const;
 export type Special = (typeof SPECIALS)[number];
+
+/** Čo dajú štyri kusy jednej sady. */
+export type SetPerk = 'chain' | 'reload' | 'salvo' | 'crust';
+/** Sady výbavy: dva kusy dajú číslo, štyri správanie. */
+export const SETS = {
+  furnace: { two: { damage: 0.2 }, four: 'chain' },
+  night: { two: { rate: 0.18 }, four: 'reload' },
+  hive: { two: { module: 0.8 }, four: 'salvo' },
+  ice: { two: { shield: 0.25 }, four: 'crust' },
+} as const satisfies Record<string, { two: Bonus; four: SetPerk }>;
+export type SetId = keyof typeof SETS;
+export const SET_IDS = Object.keys(SETS) as SetId[];
 
 /** Čísla, na ktoré sa odvolávajú aj texty v rozhraní. */
 export const PERK = {
@@ -107,4 +120,10 @@ export const PERK = {
   greed: 0.02,
   haloEvery: 8,
   haloRadius: 6,
+  chain: 1.2,
+  chainRadius: 4.2,
+  reloadKills: 18,
+  salvo: 1,
+  crust: 1,
+  crustEvery: 12,
 } as const;

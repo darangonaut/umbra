@@ -13,7 +13,7 @@ import {
   GATE,
   VENT,
 } from '@/game/flight';
-import { MAX_POWER, SLOTS, kindOf, price, rating, spec, upgradePrice } from '@/game/items';
+import { SLOTS, kindOf, maxPower, price, rating, spec, upgradePrice } from '@/game/items';
 import { MASTERIES, masteryProblem, type Branch } from '@/game/masteries';
 import {
   buy,
@@ -206,7 +206,7 @@ export function manage(pilot: Pilot, branches: [Branch, Branch] = ['weapons', 'd
   for (const item of [...pilot.bag]) sell(pilot, item.id);
   for (let i = 0; i < 60; i++) {
     const cheapest = Object.values(pilot.gear)
-      .filter((it) => it.power < MAX_POWER)
+      .filter((it) => it.power < maxPower(it))
       .sort((a, b) => upgradePrice(a) - upgradePrice(b))[0];
     if (!cheapest || !upgrade(pilot, cheapest.id)) break;
   }

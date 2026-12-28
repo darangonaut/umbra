@@ -13,7 +13,7 @@ import {
 } from '@/game/flight';
 import { makeItem } from '@/game/items';
 import { loadout, newPilot } from '@/game/pilot';
-import type { Perk } from '@/game/stats';
+import { PERK, type Perk } from '@/game/stats';
 
 const idle: Input = { x: 0, y: 0, target: null, fire: false, bomb: false };
 function flight(perks: Perk[] = [], mission = 0): Flight {
@@ -310,6 +310,69 @@ describe('let', () => {
     }
     expect(e.hp).toBeLessThan(e.max);
     expect(plates.some((one) => one.hp < one.max)).toBe(true);
+  });
+  /** Dva stroje vedľa seba, zasiahne sa len prvý. */
+  const pair = (perk?: Perk) => {
+    const f = flight(perk ? [perk] : []);
+    f.spawns = [-2, 2].map((x) => ({ at: 0, kind: 'tower', x, path: 'down', elite: false }));
+    run(f, STEP);
+    const [one, two] = f.enemies;
+    one!.y = two!.y = 6;
+    f.x = one!.x;
+    f.y = 2;
+    one!.hp = 1;
+    run(f, 0.3, { fire: true });
+    expect(one!.dead).toBe(true);
+    return { f, two: two! };
+  };
+  it('sada Srdce pece: zničený stroj zraní aj suseda', () => {
+    expect(pair().two.hp).toBe(pair().two.max);
+    const { two } = pair('chain');
+    expect(two.hp).toBeLessThan(two.max);
+  });
+  it('sada Nočná zmena: nova za zostrely, nad päť nepridá a nič nevezme', () => {
+    for (const [bombs, after] of [
+      [1, 2],
+      [6, 6],
+    ]) {
+      const f = flight(['reload']);
+      f.bombs = bombs!;
+      f.charge = PERK.reloadKills - 1;
+      f.spawns = [{ at: 0, kind: 'dart', x: 0, path: 'down', elite: false }];
+      run(f, STEP);
+      Object.assign(f.enemies[0]!, { x: f.x, y: f.y + 5, hp: 1 });
+      run(f, 0.5, { fire: true });
+      expect([f.bombs, f.charge]).toEqual([after, 0]);
+    }
+  });
+  it('sada Ľadová kôra: úder, ktorý zlomí štít, nezraní trup', () => {
+    for (const perks of [[], ['crust']] as Perk[][]) {
+      const f = flight(perks);
+      f.shield = 1;
+      f.bullets = [bulletAt(f, 40)];
+      run(f, STEP);
+      expect(f.hull < f.ship.hull).toBe(perks.length === 0);
+      expect(f.shield).toBeLessThan(1);
+    }
+  });
+  it('sada Roj z Tisy: moduly strieľajú rýchlejšie za rovnakú energiu', () => {
+    const shots = (perks: Perk[]) => {
+      const f = flight(perks);
+      f.ship.gear = { left: { ...makeItem({ seed: 1 }, 1, 0, 'drone') } };
+      f.ship.energyRegen = 0;
+      f.shield = f.ship.shield;
+      f.energy = 60;
+      let count = 0;
+      for (let i = 0; i < 360; i++) {
+        step(f, { ...idle, fire: true });
+        count += f.events.filter((one) => one.type === 'shoot').length;
+        f.events = [];
+      }
+      return { count, spent: 60 - f.energy };
+    };
+    const [plain, quick] = [shots([]), shots(['salvo'])];
+    expect(quick.count / plain.count).toBeGreaterThan(1.4);
+    expect(quick.spent / plain.spent).toBeLessThan(1.15);
   });
   it('nález výbavy z obrazu nevypadne', () => {
     const f = flight();

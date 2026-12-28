@@ -269,6 +269,7 @@ export class Sound {
         this.hiss(effects, at, 0.5, event.kind === 'tank' ? 0.4 : 0.22, 900, 'lowpass');
         this.drop(effects, 130, 28, at, 0.4, event.kind === 'tank' ? 0.4 : 0.2);
         break;
+      case 'reload':
       case 'fury':
         this.tone(effects, 'sawtooth', note(24), at, 0.5, 0.16, 1400);
         this.tone(effects, 'sawtooth', note(31), at + 0.08, 0.6, 0.16, 1800);

@@ -1,6 +1,6 @@
 import { ALL, MISSIONS, threat, type Mission, type Wave } from './campaign';
 import { PLAIN, enemyDamage, takeOff, type Flight, type Rules } from './flight';
-import { growth, makeItem, type Item } from './items';
+import { MYTHIC, growth, makeItem, type Item } from './items';
 import { bank, difficultyOpen, frontier, loadout, type Loadout, type Pilot } from './pilot';
 import { next, pick, type Rng } from './random';
 
@@ -98,6 +98,8 @@ export interface Run {
   levels: number;
   loot: Item[];
   sold: Item[];
+  /** Mýtický kus z posledného úseku. */
+  mythic: Item | null;
   /** Rekord pred letom. */
   before: number;
 }
@@ -136,6 +138,7 @@ export function newRun(pilot: Pilot, seed: number): Run {
     levels: 0,
     loot: [],
     sold: [],
+    mythic: null,
     before: pilot.endless,
   };
 }
@@ -195,10 +198,16 @@ export function land(run: Run, pilot: Pilot, f: Flight) {
   const prize = won ? Math.round(220 * growth(f.threat)) : 0;
   const credits = f.credits + prize;
   const loot = [...f.loot];
+  run.mythic = null;
   if (won) {
     run.legs++;
     if (run.legs === LEGEND && pilot.endless < LEGEND)
       loot.push(makeItem(run.rng, Math.min(100, f.threat), 4));
+    const sure = run.legs === SURE && pilot.endless < SURE;
+    if (sure || next(run.rng) < mythicChance(run.legs)) {
+      run.mythic = makeItem(run.rng, Math.min(100, f.threat), MYTHIC);
+      loot.push(run.mythic);
+    }
     if (run.legs > pilot.endless) {
       pilot.endless = run.legs;
       for (const [paint, legs] of Object.entries(PAINT_LEGS))
@@ -227,6 +236,12 @@ export function offers(run: Run, pilot: Pilot): ModId[] {
   return [0, 1, 2].map(() => pool.splice(Math.floor(next(run.rng) * pool.length), 1)[0]!);
 }
 
+/** Šanca na mýtický kus za prejdený úsek; čím ďalej, tým väčšia. */
+export const MYTHIC_FROM = 4;
+export const mythicChance = (leg: number) =>
+  leg < MYTHIC_FROM ? 0 : Math.min(0.5, 0.12 + (leg - MYTHIC_FROM) * 0.06);
+/** Za tento úsek príde prvý raz mýtický kus určite. */
+export const SURE = 12;
 /** Úsek, za ktorý príde prvý raz legendárny kus, a úseky, ktoré otvoria náter. */
 export const LEGEND = 5;
 export const PAINT_LEGS = { frost: 3, moss: 8, gold: 10 } as const;

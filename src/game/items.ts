@@ -1,5 +1,5 @@
 import { between, next, pick, weighted, type Rng } from './random';
-import { SPECIALS, type Special, type Stat } from './stats';
+import { SET_IDS, SPECIALS, type SetId, type Special, type Stat } from './stats';
 
 export const SLOTS = ['front', 'rear', 'left', 'right', 'shield', 'generator', 'hull'] as const;
 export type Slot = (typeof SLOTS)[number];
@@ -47,8 +47,12 @@ export type BaseId = keyof typeof BASES;
 export const spec = (base: BaseId): BaseSpec => BASES[base];
 export const BASE_IDS = Object.keys(BASES) as BaseId[];
 
-export type Rarity = 0 | 1 | 2 | 3 | 4;
+export type Rarity = 0 | 1 | 2 | 3 | 4 | 5;
 export const LEGENDARY: Rarity = 4;
+/** Padá len v nekonečnom lete, vždy patrí do sady a dá sa vylepšiť ďalej než ostatné. */
+export const MYTHIC: Rarity = 5;
+/** Koľko legendárnych kusov patrí do sady. */
+const SET_SHARE = 0.5;
 
 export interface Item {
   id: number;
@@ -59,11 +63,12 @@ export interface Item {
   power: number;
   affixes: { stat: Stat; value: number }[];
   special?: Special;
+  set?: SetId;
   /** Zamknutý kus sa nedá predať, ani keď je sklad plný. */
   locked?: boolean;
 }
 
-export const MAX_POWER = 10;
+export const maxPower = (item: Item) => (item.rarity === MYTHIC ? 15 : 10);
 /** Sila výbavy rastie s úrovňou nálezu, ceny a odmeny rovnako. */
 export const growth = (level: number) => 1.045 ** (level - 1);
 export const itemScale = (item: Item) =>
@@ -142,7 +147,9 @@ export function makeItem(rng: Rng, level: number, rarity: Rarity, base?: BaseId)
     affixes.push({ stat, value: Math.round(between(rng, 0.55, 1) * top * 1000) / 1000 });
   }
   const item: Item = { id: 0, base: id, level, rarity, power: 0, affixes };
-  if (rarity === LEGENDARY) item.special = pick(rng, SPECIALS);
+  if (rarity >= LEGENDARY) item.special = pick(rng, SPECIALS);
+  if (rarity === MYTHIC || (rarity === LEGENDARY && next(rng) < SET_SHARE))
+    item.set = pick(rng, SET_IDS);
   return item;
 }
 
@@ -159,6 +166,12 @@ export function mainValue(item: Item): number {
   if (s.generator) return s.generator.regen * flowScale(item);
   return (s.shield ?? s.hull)!.size * itemScale(item);
 }
+/** Koľko kusov sady je namontovaných. */
+export const setCount = (gear: Partial<Record<Slot, Item>>, set: SetId) =>
+  Object.values(gear).filter((one) => one.set === set).length;
+/** Bonus sady príde pri dvoch a pri štyroch kusoch. */
+export const setTier = (count: number) => (count >= 4 ? 2 : count >= 2 ? 1 : 0);
+
 /** Rada pre hráča: iný druh zbrane sa hrá inak, preto sa neponúka ako lepší. */
 export function advice(now: Item | undefined, item: Item): 'better' | 'other' | null {
   if (!now) return 'better';

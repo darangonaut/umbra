@@ -205,6 +205,7 @@ export type FlightEvent =
   | { type: 'raze'; id: number; kind: TargetKind }
   | { type: 'jam' }
   | { type: 'fury' }
+  | { type: 'reload' }
   | { type: 'secret'; id: string }
   | { type: 'end'; won: boolean };
 
@@ -274,6 +275,8 @@ export interface Flight {
   volleys: number;
   bubble: number;
   hoped: boolean;
+  /** Zničené stroje do ďalšej novy zo sady. */
+  charge: number;
   bombHeld: boolean;
   nextId: number;
   xp: number;
@@ -431,6 +434,7 @@ export function takeOff({
     volleys: 0,
     bubble: 0,
     hoped: false,
+    charge: 0,
     bombHeld: false,
     nextId: 1,
     xp: 0,
@@ -544,10 +548,14 @@ function recover(f: Flight, dt: number) {
     f.energy -= paid;
   }
   if (has(f, 'nanites')) heal(f, ship.hull * PERK.nanites * dt);
-  if (ready(f, 'recharge', PERK.recharge) && f.time > 1) f.bombs = Math.min(5, f.bombs + 1);
+  if (ready(f, 'recharge', PERK.recharge) && f.time > 1) refill(f);
   if (ready(f, 'halo', PERK.haloEvery)) wipe(f, f.x, f.y, PERK.haloRadius);
 }
 
+/** Letí sa najviac s piatimi novami; z nekonečného letu ich môže byť viac a tie sa neberú. */
+const refill = (f: Flight) => {
+  f.bombs = Math.max(f.bombs, Math.min(5, f.bombs + 1));
+};
 const heal = (f: Flight, amount: number) => {
   f.hull = Math.min(f.ship.hull, f.hull + amount);
 };
@@ -599,8 +607,10 @@ function fire(f: Flight, dt: number) {
     const item = f.ship.gear[slot];
     const gun = item && spec(item.base).gun;
     if (!gun) continue;
-    f.cooldowns[slot] = (f.cooldowns[slot] ?? 0) - dt * rate;
-    const cost = gun.draw * gun.every * drawScale(item);
+    // Sada zrýchli moduly bez toho, aby brali viac energie.
+    const quick = has(f, 'salvo') && (slot === 'left' || slot === 'right') ? 1 + PERK.salvo : 1;
+    f.cooldowns[slot] = (f.cooldowns[slot] ?? 0) - dt * rate * quick;
+    const cost = (gun.draw * gun.every * drawScale(item)) / quick;
     if (f.cooldowns[slot]! > 0) continue;
     const idle = SEEKING.has(item.base) && !closest(f, f.x, f.y, 40);
     if (idle && !(item.base === 'arc' && below(f))) {
@@ -926,7 +936,7 @@ function kill(f: Flight, e: Enemy) {
     type: 'boom',
     x: e.x,
     y: e.y,
-    size: info.radius * (boss ? 2.4 : 1.3),
+    size: boss ? info.radius * 2.4 : has(f, 'chain') ? PERK.chainRadius : info.radius * 1.3,
     tone: boss ? 'boss' : 'enemy',
   });
 
@@ -981,6 +991,16 @@ function kill(f: Flight, e: Enemy) {
         homing: true,
         life: 1.5,
       });
+
+  if (has(f, 'reload') && !e.bred && ++f.charge >= PERK.reloadKills) {
+    f.charge = 0;
+    refill(f);
+    f.events.push({ type: 'reload' });
+  }
+  if (has(f, 'chain') && !boss)
+    for (const other of [...f.enemies])
+      if (!other.dead && near(other.x, other.y, e.x, e.y, PERK.chainRadius + other.radius))
+        wound(f, other, gunPower(f, 'front') * PERK.chain, false);
 
   if (e.kind === 'mine' || e.traits.includes('volatile'))
     ring(f, e.x, e.y, e.kind === 'mine' ? 8 : 12, 6, next(f.rng));
@@ -1658,7 +1678,7 @@ function collect(f: Flight, p: Pickup) {
   } else if (p.kind === 'repair') heal(f, f.ship.hull * p.value);
   else if (p.kind === 'energy')
     f.energy = Math.min(f.ship.energy, f.energy + f.ship.energy * p.value);
-  else if (p.kind === 'bomb') f.bombs = Math.min(5, f.bombs + 1);
+  else if (p.kind === 'bomb') refill(f);
   else if (p.item) f.loot.push(p.item);
   f.events.push(
     p.item ? { type: 'pickup', kind: p.kind, item: p.item } : { type: 'pickup', kind: p.kind },
@@ -1677,6 +1697,11 @@ function hurt(f: Flight, amount: number, shot: boolean) {
   const absorbed = Math.min(f.shield, left);
   f.shield -= absorbed;
   left -= absorbed;
+  // Úder, ktorý štít zlomí, sa celý zastaví na ňom.
+  if (before > 0 && left > 0 && ready(f, 'crust', PERK.crustEvery)) {
+    left = 0;
+    f.safe = PERK.crust;
+  }
   f.sinceHurt = 0;
   if (before > 0 && f.shield <= 0) {
     f.events.push({ type: 'shieldBreak' });

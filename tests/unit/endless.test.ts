@@ -3,6 +3,8 @@ import { MISSIONS } from '@/game/campaign';
 import {
   LEGEND,
   MOD,
+  MYTHIC_FROM,
+  SURE,
   PAINT_LEGS,
   endlessOpen,
   land,
@@ -81,6 +83,24 @@ describe('nekonečný let', () => {
     pilot.paint = 'plain';
     expect(legends()).toBe(0);
     expect(pilot.paint).toBe('plain');
+  });
+  it('mýtický kus padá až od štvrtého úseku, hlbšie častejšie, a za dvanásty prvý raz určite', () => {
+    const found = Array.from({ length: 14 }, () => 0);
+    for (let seed = 0; seed < 150; seed++) {
+      const pilot = veteran();
+      pilot.endless = seed ? 99 : 0;
+      const run = newRun(pilot, seed * 77);
+      for (let leg = 1; leg <= 13; leg++) {
+        run.legs = leg - 1;
+        const f = nextLeg(run, pilot);
+        land(run, pilot, won(f));
+        if (run.mythic) found[leg]!++;
+        if (!seed && leg === SURE) expect(run.mythic?.rarity).toBe(5);
+      }
+    }
+    expect(found.slice(0, MYTHIC_FROM)).toEqual([0, 0, 0, 0]);
+    expect(found[MYTHIC_FROM]).toBeGreaterThan(3);
+    expect(found[12]! + found[13]!).toBeGreaterThan((found[5]! + found[6]!) * 1.8);
   });
   it('každá úprava let naozaj zmení a pilotovi neostane', () => {
     const pilot = veteran();

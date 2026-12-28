@@ -1,7 +1,9 @@
 import { Fragment, useState } from 'react';
 import { ALL, DIFFICULTIES, MISSIONS, SECRETS, WORLDS, hostOf, threat } from '@/game/campaign';
 import {
-  MAX_POWER,
+  maxPower,
+  setCount,
+  setTier,
   SLOTS,
   advice,
   mainValue,
@@ -45,8 +47,8 @@ import {
   xpNeeded,
   type Pilot,
 } from '@/game/pilot';
-import { PAINTS, PAINT_LEGS, endlessOpen } from '@/game/endless';
-import { PERK } from '@/game/stats';
+import { MYTHIC_FROM, PAINTS, PAINT_LEGS, endlessOpen } from '@/game/endless';
+import { PERK, SET_IDS } from '@/game/stats';
 import { t } from './lang';
 import { Milestones } from './Endless';
 import type { Game } from './game';
@@ -59,6 +61,8 @@ import {
   MORE,
   MISSION,
   PAINT,
+  SET,
+  setTwo,
   PROBLEM,
   SLOT,
   WORLD,
@@ -83,7 +87,18 @@ const slotFor = (pilot: Pilot, item: Item): Slot =>
     (a, b) =>
       (pilot.gear[a] ? rating(pilot.gear[a]) : 0) - (pilot.gear[b] ? rating(pilot.gear[b]) : 0),
   )[0]!;
-const mark = (pilot: Pilot, item: Item) => advice(pilot.gear[slotFor(pilot, item)], item);
+const mark = (pilot: Pilot, item: Item) => {
+  const slot = slotFor(pilot, item);
+  const now = pilot.gear[slot];
+  const tip = advice(now, item);
+  // Výmena, ktorá rozbije bonus sady, nie je jasné zlepšenie.
+  const breaks =
+    now?.set &&
+    now.set !== item.set &&
+    setTier(setCount(pilot.gear, now.set)) >
+      setTier(setCount({ ...pilot.gear, [slot]: item }, now.set));
+  return tip && breaks ? 'other' : tip;
+};
 
 export function Hangar({ game }: { game: Game }) {
   const [tab, setTab] = useState<Tab>('missions');
@@ -237,6 +252,9 @@ function Missions({ game }: { game: Game }) {
             <p>{t`Úsek za úsekom, každý ťažší a s bossom na konci. Po ňom si vyberieš jednu z troch úprav.`}</p>
             <p className="quiet">{t`Čo získaš, je hneď tvoje, aj keď potom prehráš.`}</p>
             <Milestones best={pilot.endless} />
+            <p className="boon">
+              <span>{t`Od ${MYTHIC_FROM}. úseku padajú aj mýtické kusy. Inde ich nezískaš.`}</span>
+            </p>
           </div>
           <button className="main" onClick={() => game.launchRun()}>{t`Vzlietnuť`}</button>
         </footer>
@@ -285,7 +303,8 @@ const reveal = (one: HTMLElement | null) => one?.scrollIntoView({ block: 'neares
 
 function Upgrade({ game, item }: { game: Game; item: Item }) {
   const cost = upgradePrice(item);
-  if (item.power >= MAX_POWER) return <p className="quiet">{t`Lepšie sa už vylepšiť nedá.`}</p>;
+  if (item.power >= maxPower(item))
+    return <p className="quiet">{t`Lepšie sa už vylepšiť nedá.`}</p>;
   return (
     <button
       disabled={game.pilot.credits < cost}
@@ -321,6 +340,7 @@ function Gear({ game }: { game: Game }) {
   );
   const flow = Math.round(ship.energyRegen);
   const hungry = need > flow;
+  const sets = SET_IDS.filter((id) => setTier(setCount(pilot.gear, id)) > 0);
   const paints = PAINTS.filter(
     (one) =>
       one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
@@ -348,6 +368,24 @@ function Gear({ game }: { game: Game }) {
         <dt>{t`Energia`}</dt>
         <dd className={hungry ? 'dn' : 'up'}>{t`vyrobí ${flow}, zbrane minú ${need}`}</dd>
       </dl>
+      {sets.length > 0 && (
+        <ul className="sets">
+          {sets.map((id) => {
+            const count = setCount(pilot.gear, id);
+            return (
+              <li key={id}>
+                <b>{t`Sada ${SET[id][0]}, namontované ${count}`}</b>{' '}
+                <span className="up">{setTwo(id)}</span>
+                {count >= 4 ? (
+                  <span className="up">{`, ${SET[id][1]}`}</span>
+                ) : (
+                  <span className="quiet">{`, ${t`4 kusy: ${SET[id][1]}`}`}</span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {hungry && (
         <p className="warn">{t`Zbrane chcú viac energie, než generátor vyrobí. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
       )}
@@ -395,7 +433,11 @@ function Gear({ game }: { game: Game }) {
         </div>
         {item && (
           <div>
-            <Details item={item} against={slot ? undefined : pilot.gear[slotFor(pilot, item)]} />
+            <Details
+              gear={pilot.gear}
+              item={item}
+              against={slot ? undefined : pilot.gear[slotFor(pilot, item)]}
+            />
             <div className="actions">
               {!slot &&
                 slotsFor(item).map((s) => (
@@ -468,13 +510,13 @@ function Shop({ game }: { game: Game }) {
         </div>
         {!item && bought && (
           <div>
-            <Details item={bought} />
+            <Details gear={pilot.gear} item={bought} />
             <p className="done">{mounted ? t`Kúpené a namontované` : t`Kúpené, je v sklade`}</p>
           </div>
         )}
         {item && slot && (
           <div>
-            <Details item={item} against={pilot.gear[slot]} />
+            <Details gear={pilot.gear} item={item} against={pilot.gear[slot]} />
             <div className="actions">
               <button
                 className="main"

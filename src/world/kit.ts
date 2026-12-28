@@ -22,6 +22,7 @@ export const RARITY_COLOR: Record<Rarity, string> = {
   2: '#4c9dff',
   3: '#b670ff',
   4: '#ffb03b',
+  5: '#ff7ad0',
 };
 /** Svetelný pásik vo farbe vzácnosti. */
 export const RARITY_GLOW = Object.values(RARITY_COLOR).map((color) => glow(color, 1.1));

@@ -1,16 +1,19 @@
-import { rating, type Item } from '@/game/items';
+import { rating, setCount, type Item, type Slot } from '@/game/items';
+import type { SetId } from '@/game/stats';
 import { t } from './lang';
 import { Icon, baseGlyph } from './icons';
 import {
   BASE,
   KIND,
   RARITY,
+  SET,
   SPECIAL,
   STAT,
   itemName,
   numbers,
   percent,
   plus,
+  setTwo,
   short,
 } from './texts';
 import { spec } from '@/game/items';
@@ -30,7 +33,7 @@ export function Tile({
 }) {
   return (
     <button
-      className={`tile ${item ? `r${item.rarity}` : 'empty'} ${on ? 'on' : ''}`}
+      className={`tile ${item ? `r${item.rarity}${item.set ? ' set' : ''}` : 'empty'} ${on ? 'on' : ''}`}
       onClick={onClick}
       disabled={!onClick}
       aria-label={
@@ -64,7 +67,15 @@ export function Tile({
 }
 
 /** Rozpis kusu; `against` je namontovaný kus na porovnanie. */
-export function Details({ item, against }: { item: Item; against?: Item | undefined }) {
+export function Details({
+  item,
+  against,
+  gear,
+}: {
+  item: Item;
+  against?: Item | undefined;
+  gear: Partial<Record<Slot, Item>>;
+}) {
   const compare =
     against && against.id !== item.id && spec(against.base).kind === spec(item.base).kind
       ? against
@@ -110,8 +121,19 @@ export function Details({ item, against }: { item: Item; against?: Item | undefi
           ))}
         </ul>
       )}
+      {item.set && <SetLines set={item.set} count={setCount(gear, item.set)} />}
       {item.special && <p className="special">{SPECIAL[item.special][1]}</p>}
     </div>
+  );
+}
+/** Bonusy sady; čo práve platí, je zelené. */
+function SetLines({ set, count }: { set: SetId; count: number }) {
+  return (
+    <p className="set">
+      <b>{t`Sada ${SET[set][0]}, namontované ${count}`}</b>
+      <span className={count >= 2 ? 'up' : ''}>{t`2 kusy: ${setTwo(set)}`}</span>
+      <span className={count >= 4 ? 'up' : ''}>{t`4 kusy: ${SET[set][1]}`}</span>
+    </p>
   );
 }
 function Change({ now, old, less }: { now: number; old: number | null; less?: boolean }) {

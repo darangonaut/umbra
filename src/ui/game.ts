@@ -341,6 +341,7 @@ export class Game {
         if (hint) this.notify(hint, 'level');
         if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'level');
         if (event.type === 'fury') this.notify(t`Hnev Pyry, zbrane sú silnejšie`, 'level');
+        if (event.type === 'reload') this.notify(t`Nočná zmena pridala novu`, 'level');
         if (event.type === 'jam') this.notify(t`Anténa zničená, nepriatelia nestrieľajú`, 'level');
         if (event.type === 'secret' && !(event.id in this.pilot.secrets))
           this.notify(t`Našiel si tajnú misiu`, 'gold');

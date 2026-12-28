@@ -51,6 +51,9 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Nekonečný let (`endless.ts`): úsek je bežný let cez `takeOff` s vlnami požičanými z kampane, zmeny pravidiel idú cez `Rules`
   (v kampani `PLAIN`), čísla úprav sú v `MOD`. Odmeny a výdrž rastú pomaly (`STEEP`), poškodenie rýchlo (`DANGER`); keď rástlo všetko rovnako,
   jeden let preskočil 50 úrovní a boss trval deväť minút. Po zmene spusti `npm run balance:endless` (`BOT=`, `FROM=1` po Normálnej, `FROM=4` po Priepasti).
+- Mýtické kusy (`MYTHIC`) padajú len v nekonečnom lete (`mythicChance`, želanie autora), nikdy v kampani ani v obchode. Vždy patria do sady,
+  legendárne v polovici prípadov. Sady sú v `SETS` (`stats.ts`): dva kusy dajú číslo, štyri správanie. Sady majú byť podobne silné,
+  zmeraj ich na rovnakej výbave; obranná bez oddychu (`crustEvery`) kedysi doletela dvakrát ďalej než ostatné.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

@@ -1,6 +1,8 @@
 import { ALL, DIFFICULTIES, MISSIONS, SECRETS, hostOf, threat, type Rule } from './campaign';
 import {
-  MAX_POWER,
+  maxPower,
+  setCount,
+  setTier,
   SLOTS,
   kindOf,
   makeItem,
@@ -19,7 +21,7 @@ import {
 } from './items';
 import { mastery, masteryProblem } from './masteries';
 import type { Rng } from './random';
-import { PERK, STATS, type Perk, type Stat } from './stats';
+import { PERK, STATS, type Perk, type Stat, SETS, SET_IDS } from './stats';
 
 export const MAX_LEVEL = 100;
 export const BAG = 40;
@@ -164,7 +166,7 @@ export function equip(pilot: Pilot, id: number, slot: Slot): boolean {
 
 export function upgrade(pilot: Pilot, id: number): boolean {
   const item = [...Object.values(pilot.gear), ...pilot.bag].find((one) => one.id === id);
-  if (!item || item.power >= MAX_POWER || pilot.credits < upgradePrice(item)) return false;
+  if (!item || item.power >= maxPower(item) || pilot.credits < upgradePrice(item)) return false;
   pilot.credits -= upgradePrice(item);
   item.power++;
   return true;
@@ -231,6 +233,12 @@ export function loadout(
   for (const item of Object.values(pilot.gear)) {
     for (const { stat, value } of item.affixes) stats[stat] += value;
     if (item.special) perks.add(item.special);
+  }
+  for (const id of SET_IDS) {
+    const reached = setTier(setCount(pilot.gear, id));
+    if (reached > 0)
+      for (const [stat, value] of Object.entries(SETS[id].two)) stats[stat as Stat] += value;
+    if (reached > 1) perks.add(SETS[id].four);
   }
   for (const id of pilot.masteries) {
     const one = mastery(id);

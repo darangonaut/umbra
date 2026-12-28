@@ -1,4 +1,4 @@
-import { LEGEND, PAINT_LEGS, type ModId } from '@/game/endless';
+import { LEGEND, MYTHIC_FROM, PAINT_LEGS, SURE, mythicChance, type ModId } from '@/game/endless';
 import { pointsAt } from '@/game/masteries';
 import { t } from './lang';
 import type { Game } from './game';
@@ -25,6 +25,7 @@ export function Mods({ mods }: { mods: ModId[] }) {
 export function Milestones({ best }: { best: number }) {
   const ahead: [number, string][] = [
     [LEGEND, t`legendárny kus`],
+    [SURE, t`mýtický kus`],
     ...Object.entries(PAINT_LEGS).map(([id, at]): [number, string] => [
       at,
       t`${PAINT[id as keyof typeof PAINT].toLowerCase()} náter`,
@@ -48,6 +49,18 @@ export function ChoiceScreen({ game }: { game: Game }) {
         <h2>{t`Úsek ${run.legs} prejdený`}</h2>
         <p className="quiet">
           {t`Trup ${percent(Math.round(run.hull * 100))}, novy ${run.bombs ?? 0}. Úprava platí do konca letu.`}
+        </p>
+        {run.mythic && (
+          <p className="mythic r5">
+            <Tile item={run.mythic} /> {t`Mýtický nález: ${itemName(run.mythic)}`}
+          </p>
+        )}
+        <p className="boon">
+          <span>
+            {run.legs + 1 < MYTHIC_FROM
+              ? t`Od ${MYTHIC_FROM}. úseku môžeš získať mýtický kus.`
+              : t`Šanca na mýtický kus za ďalší úsek: ${percent(Math.round(mythicChance(run.legs + 1) * 100))}.`}
+          </span>
         </p>
         <div className="mods">
           {game.offers.map((id) => (

@@ -1,15 +1,18 @@
+import { SETS, SET_IDS, type Stat } from '@/game/stats';
 import { migrate } from '@/ui/save';
 import { describe, expect, it } from 'vitest';
 import { ALL, MISSIONS, SECRETS, hostOf, threat } from '@/game/campaign';
 import {
   BASE_IDS,
   LEGENDARY,
+  MYTHIC,
   SLOTS,
   advice,
   kindOf,
   makeItem,
   price,
   rating,
+  rollRarity,
   sellPrice,
   spec,
 } from '@/game/items';
@@ -121,10 +124,42 @@ describe('výbava a obchod', () => {
   it('vzácnosť určuje počet vlastností a tie sa neopakujú', () => {
     const rng = { seed: 9 };
     for (let i = 0; i < 300; i++) {
-      const rarity = (i % 5) as 0;
+      const rarity = (i % 6) as 0;
       const item = makeItem(rng, 1 + (i % 100), rarity);
       expect(new Set(item.affixes.map((a) => a.stat)).size).toBe(rarity);
-      expect(Boolean(item.special)).toBe(item.rarity === LEGENDARY);
+      expect(Boolean(item.special)).toBe(item.rarity >= LEGENDARY);
+      if (item.rarity === MYTHIC) expect(item.set).toBeDefined();
+      if (item.rarity < LEGENDARY) expect(item.set).toBeUndefined();
+    }
+  });
+  it('mýtický kus nepadne v kampani ani v obchode a vylepší sa ďalej než ostatné', () => {
+    const rng = { seed: 4 };
+    for (let i = 0; i < 5000; i++) expect(rollRarity(rng, 20)).toBeLessThan(MYTHIC);
+    const pilot = newPilot(1);
+    pilot.credits = 1e12;
+    pilot.bag = [
+      { ...makeItem(rng, 10, 5), id: 900 },
+      { ...makeItem(rng, 10, 4), id: 901 },
+    ];
+    for (let i = 0; i < 30; i++) for (const id of [900, 901]) upgrade(pilot, id);
+    expect(pilot.bag.map((one) => one.power)).toEqual([15, 10]);
+  });
+  it('sada dá bonus pri dvoch a správanie pri štyroch kusoch', () => {
+    for (const set of SET_IDS) {
+      const [stat, value] = Object.entries(SETS[set].two)[0] as [Stat, number];
+      const at = (count: number) => {
+        const pilot = newPilot(1);
+        SLOTS.slice(0, count).forEach((slot) => {
+          const base = BASE_IDS.find((one) => spec(one).kind === kindOf(slot))!;
+          pilot.gear[slot] = { ...makeItem({ seed: 1 }, 5, 0, base), set };
+        });
+        const { stats, perks } = loadout(pilot);
+        return [Math.round(stats[stat] * 1000), perks.has(SETS[set].four)];
+      };
+      const none = at(1)[0] as number;
+      expect(at(1)[1]).toBe(false);
+      expect(at(2)).toEqual([none + value * 1000, false]);
+      expect(at(4)).toEqual([none + value * 1000, true]);
     }
   });
   it('každý typ výbavy má miesto na lodi a text', () => {
