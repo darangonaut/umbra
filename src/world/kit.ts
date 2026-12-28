@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { Rarity } from '@/game/items';
 
 /** Stroje trochu svietia samy, aby ich bolo vidno aj v najtmavšej krajine. */
 const paint = (color: string, extra: THREE.MeshLambertMaterialParameters = {}) =>
@@ -15,6 +16,16 @@ const paint = (color: string, extra: THREE.MeshLambertMaterialParameters = {}) =
 const glow = (color: string, power = 1.5) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) });
 
+export const RARITY_COLOR: Record<Rarity, string> = {
+  0: '#b8c4d8',
+  1: '#5fd08a',
+  2: '#4c9dff',
+  3: '#b670ff',
+  4: '#ffb03b',
+};
+/** Svetelný pásik vo farbe vzácnosti. */
+export const RARITY_GLOW = Object.values(RARITY_COLOR).map((color) => glow(color, 1.1));
+
 export const M = {
   hull: paint('#a9b3c2'),
   blue: paint('#4a6289'),
@@ -23,6 +34,7 @@ export const M = {
   steel: paint('#7b879c'),
   dark: paint('#3f4757'),
   gold: paint('#a98c48'),
+  olive: paint('#77774a'),
   rust: paint('#8a5241'),
   maroon: paint('#7d3c48'),
   plum: paint('#5f4f78'),
@@ -34,6 +46,8 @@ export const M = {
   /** Žeravé miesta v krajine; tmavšie, aby si ich nikto nesplietol so strelou. */
   coal: glow('#8a2a0c', 0.7),
   ember: glow('#ff6a2a'),
+  /** Plamene strojov: matnejšie než strely, aby sa s nimi neplietli. */
+  exhaust: glow('#a3481f', 0.8),
   eye: glow('#ff2f4d'),
   green: glow('#5dffa0', 1.25),
   yellow: glow('#ffd65a', 1.25),

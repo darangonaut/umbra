@@ -1161,6 +1161,11 @@ function moveBeams(f: Flight, dt: number) {
     if (owner) {
       beam.y = owner.y;
       if (beam.age < BEAM.warn * 0.7) beam.x = owner.x;
+      else if (!ENEMIES[owner.kind].phases) {
+        // Strelec drží smer, inak by lúč vychádzal vedľa jeho hlavne.
+        owner.ox += beam.x - owner.x;
+        owner.x = beam.x;
+      }
     } else if (beam.age < BEAM.warn) beam.age = 99;
     const live = beam.age > BEAM.warn && beam.age < BEAM.warn + BEAM.live;
     if (

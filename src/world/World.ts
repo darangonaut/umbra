@@ -16,31 +16,28 @@ import {
   GATE,
   VENT,
 } from '@/game/flight';
-import type { Item, Rarity, Slot } from '@/game/items';
-import { M, discard } from './kit';
-import { enemyModel, moduleModel, playerShip } from './models';
+import type { Item, Slot } from '@/game/items';
+import { M, RARITY_COLOR, discard } from './kit';
+import { enemyModel, moduleModel, playerShip, stumpModel } from './models';
 import { LOOKS, type Look } from './scenes';
 import { SCROLL, Terrain } from './terrain';
 
 const SPARKS = 900;
 const SHARDS = 260;
 const DUST = 260;
+const SMOKE = 140;
+/** Ako dlho sa boss rozpadá, kým vybuchne celý. */
+const COLLAPSE = 0.95;
+const METAL = ['#5a2f38', '#6e4236', '#3a4050'];
+const SHIP = ['#a9b3c2', '#4a6289', '#b8402f'];
 const FLASHES = 4;
 const STREAKS = 90;
 /** Aká časť šírky poľa je vidno na telefóne. */
 const NARROW = 0.56;
-export const RARITY_COLOR: Record<Rarity, string> = {
-  0: '#b8c4d8',
-  1: '#5fd08a',
-  2: '#4c9dff',
-  3: '#b670ff',
-  4: '#ffb03b',
-};
-
 const SHOT: Record<ShotKind, { color: string; size: [number, number, number] }> = {
   bolt: { color: '#6fe0ff', size: [0.12, 0.12, 0.55] },
   lance: { color: '#9dfcff', size: [0.16, 0.16, 2.2] },
-  plasma: { color: '#7d8bff', size: [0.55, 0.55, 0.55] },
+  plasma: { color: '#5f74ff', size: [0.62, 0.62, 0.62] },
   rocket: { color: '#7fe0c8', size: [0.17, 0.17, 0.42] },
   wave: { color: '#6dffc4', size: [0.3, 0.15, 0.3] },
   mirror: { color: '#ffffff', size: [0.2, 0.2, 0.4] },
@@ -62,6 +59,15 @@ interface Spark {
 }
 interface Wreck extends Spark {
   spin: number;
+}
+interface Enemy3D {
+  model: THREE.Group;
+  halo: THREE.Mesh | null;
+  size: number;
+  parent: number;
+  boss: boolean;
+  /** Odkiaľ sa dymí: miesta zničených častí. */
+  scars: THREE.Vector3[];
 }
 interface Ripple {
   mesh: THREE.Mesh;
@@ -101,11 +107,14 @@ export class World {
   private readonly dust: THREE.Points;
   private readonly streaks: THREE.InstancedMesh;
   private readonly shield: THREE.Mesh;
-  private readonly beams: THREE.Mesh[] = [];
-  private readonly enemies = new Map<
-    number,
-    { model: THREE.Group; halo: THREE.Mesh | null; size: number }
-  >();
+  private readonly smokes: THREE.InstancedMesh;
+  private readonly beams: THREE.Mesh[][] = [];
+  private readonly enemies = new Map<number, Enemy3D>();
+  private dying: { model: THREE.Group; left: number }[] = [];
+  private later: { left: number; run: () => void }[] = [];
+  private smoke: Wreck[] = [];
+  /** Chvíľa po zásahu trupu: loď sčervenie a štít sa nekreslí. */
+  private wound = 0;
   private readonly pickups = new Map<Pickup, THREE.Mesh>();
   private readonly modules: { slot: 'left' | 'right'; model: THREE.Group; item: Item }[] = [];
   private ship = new THREE.Group();
@@ -126,6 +135,14 @@ export class World {
     color: '#c9a79c',
     emissive: '#a8503c',
     emissiveIntensity: 0.7,
+    flatShading: true,
+    side: THREE.DoubleSide,
+  });
+
+  private readonly scorched = new THREE.MeshLambertMaterial({
+    color: '#ff5a48',
+    emissive: '#ff2a1c',
+    emissiveIntensity: 0.9,
     flatShading: true,
     side: THREE.DoubleSide,
   });
@@ -182,6 +199,16 @@ export class World {
       SHARDS,
     );
 
+    this.smokes = instanced(
+      new THREE.IcosahedronGeometry(1, 0),
+      new THREE.MeshLambertMaterial({
+        flatShading: true,
+        transparent: true,
+        opacity: 0.42,
+        depthWrite: false,
+      }),
+      SMOKE,
+    );
     this.streaks = instanced(
       new THREE.BoxGeometry(0.05, 0.05, 1),
       glowing({ opacity: 0.5 }),
@@ -306,6 +333,7 @@ export class World {
   setShip(gear: Partial<Record<Slot, Item>>, twin: boolean) {
     discard(this.ship);
     this.ship = playerShip(gear);
+    this.keepPaint(this.ship);
     this.scene.add(this.ship);
     if (this.twin) discard(this.twin);
     this.twin = null;
@@ -349,10 +377,14 @@ export class World {
       if (halo) discard(halo);
     }
     this.enemies.clear();
+    for (const { model } of this.dying) discard(model);
+    this.dying = [];
+    this.later = [];
+    this.wound = 0;
     for (const mesh of this.pickups.values()) discard(mesh);
     this.pickups.clear();
     this.shots.count = this.bullets.count = this.cores.count = 0;
-    for (const beam of this.beams) beam.visible = false;
+    for (const beam of this.beams) for (const mesh of beam) mesh.visible = false;
     for (const { ring, fill } of this.vents) ring.visible = fill.visible = false;
     for (const bars of this.gates) for (const bar of bars) bar.visible = false;
   }
@@ -409,6 +441,7 @@ export class World {
       const flame = ship.getObjectByName(name);
       if (flame) flame.scale.z = 0.8 + Math.random() * 0.5 + (flight ? 0.3 : 0);
     }
+    this.repaint(ship, this.wound > 0.3 ? this.scorched : null);
     this.lamp.position.set(ship.position.x, -1.2, ship.position.z - 1);
     this.lamp.target.position.set(ship.position.x, -11, ship.position.z - 15);
     const at = { x: ship.position.x, y: -ship.position.z, time: this.clock };
@@ -431,7 +464,8 @@ export class World {
     (this.shield.material as THREE.MeshBasicMaterial).opacity = ship.visible
       ? strength * 0.1 +
         this.shieldFlash +
-        (flight && flight.safe > 0 && flight.time > 2 ? 0.45 : 0)
+        // Po zásahu trupu je loď tiež chvíľu nezraniteľná, no štít nevydržal: nesmie svietiť.
+        (flight && flight.safe > 0 && flight.time > 2 && !this.wound ? 0.45 : 0)
       : 0;
   }
 
@@ -441,24 +475,29 @@ export class World {
       seen.add(e.id);
       let entry = this.enemies.get(e.id);
       if (!entry) {
-        const model = enemyModel(e.kind);
+        const model = enemyModel(e.kind, e.traits.length > 0);
         let halo: THREE.Mesh | null = null;
         if (e.traits.length) {
           halo = new THREE.Mesh(
-            new THREE.RingGeometry(e.radius * 1.35, e.radius * 1.5, 6).rotateX(-Math.PI / 2),
+            new THREE.RingGeometry(e.radius * 1.42, e.radius * 1.5, 6).rotateX(-Math.PI / 2),
             glowing({ color: '#ffb52e', side: THREE.DoubleSide }),
           );
           this.scene.add(halo);
         }
-        model.traverse((one) => {
-          if (one instanceof THREE.Mesh) one.userData.paint = one.material;
-        });
+        this.keepPaint(model);
         const size = (e.radius / ENEMIES[e.kind].radius) * (e.traits.length ? 1.15 : 1);
-        entry = { model, halo, size };
+        entry = {
+          model,
+          halo,
+          size,
+          parent: e.parent,
+          boss: ENEMIES[e.kind].phases !== undefined,
+          scars: [],
+        };
         this.enemies.set(e.id, entry);
         this.scene.add(model);
       }
-      const { model, halo } = entry;
+      const { model, halo, boss } = entry;
       const lean = dt ? (e.x - model.position.x) / dt : 0;
       model.position.set(e.x, 0, -e.y);
       if (e.kind === 'rock' || e.kind === 'mine') model.rotation.set(e.age * 0.7, e.age * 0.9, 0);
@@ -469,29 +508,65 @@ export class World {
         model.rotation.z += (Math.max(-0.6, Math.min(0.6, -lean * 0.05)) - model.rotation.z) * 0.15;
       const spin = model.getObjectByName('spin');
       if (spin) spin.rotation.y = e.age * (e.kind === 'spinner' ? 3 : 0.8);
+      const aim = model.getObjectByName('aim');
+      if (aim) {
+        const goal = Math.atan2(flight.x - e.x, e.y - flight.y);
+        const turn = Math.atan2(Math.sin(goal - aim.rotation.y), Math.cos(goal - aim.rotation.y));
+        aim.rotation.y += turn * Math.min(1, dt * 6);
+      }
+      this.wear(entry, e.hp / e.max, e.radius, dt);
       // Boss pod stálou paľbou by blikal celý a stratil by tvar, preto sa len chveje.
-      const boss = ENEMIES[e.kind].phases !== undefined;
       if (boss && e.flash > 0) model.position.y = Math.sin(this.clock * 90) * 0.14;
       // Na telefóne vidno aj miesto, kde stroje vznikajú, preto dorastú.
       if (e.age < 0.4) model.scale.setScalar(entry.size * Math.min(1, e.age * 2.5 + 0.01));
       else model.scale.setScalar(entry.size);
-      const lit = e.flash > 0 && !e.guarded && !boss;
-      if (model.userData.lit !== lit) {
-        model.userData.lit = lit;
-        model.traverse((one) => {
-          if (one instanceof THREE.Mesh)
-            one.material = lit ? this.white : (one.userData.paint as THREE.Material);
-        });
-      }
+      this.repaint(model, e.flash > 0 && !e.guarded && !boss ? this.white : null);
       halo?.position.set(e.x, 0.1, -e.y);
       if (halo) halo.rotation.y = e.age * 1.5;
     }
-    for (const [id, { model, halo }] of this.enemies)
+    for (const [id, entry] of this.enemies)
       if (!seen.has(id)) {
-        discard(model);
+        const { model, halo } = entry;
+        const owner = seen.has(entry.parent) ? this.enemies.get(entry.parent) : undefined;
+        if (owner) {
+          // Po zničenej časti ostane na bossovi pahýľ, z ktorého sa dymí.
+          const stump = stumpModel();
+          stump.position.copy(model.position).sub(owner.model.position).divideScalar(owner.size);
+          owner.model.add(stump);
+          owner.scars.push(stump.position);
+        }
+        if (entry.boss) this.dying.push({ model, left: COLLAPSE });
+        else discard(model);
         if (halo) discard(halo);
         this.enemies.delete(id);
       }
+  }
+  private keepPaint(model: THREE.Object3D) {
+    model.traverse((one) => {
+      if (one instanceof THREE.Mesh) one.userData.paint = one.material;
+    });
+  }
+  /** Prefarbí celý model; `null` mu vráti vlastné farby. */
+  private repaint(model: THREE.Object3D, paint: THREE.Material | null) {
+    if ((model.userData.painted ?? null) === paint) return;
+    model.userData.painted = paint;
+    model.traverse((one) => {
+      if (one instanceof THREE.Mesh) one.material = paint ?? (one.userData.paint as THREE.Material);
+    });
+  }
+  /** Poškodenie vidno: väčšie stroje sa pod 60 % zdravia dymia a pod 30 % aj iskria. */
+  private wear(entry: Enemy3D, health: number, radius: number, dt: number) {
+    if (radius < 1.4) return;
+    const { x, z } = entry.model.position;
+    for (const scar of entry.scars)
+      if (Math.random() < dt * 5) this.puff(x + scar.x, z + scar.z, 0.7);
+    if (health > 0.6) return;
+    const reach = radius * (entry.boss ? 0.7 : 0.4);
+    const spot = () => (Math.random() - 0.5) * 2 * reach;
+    if (Math.random() < dt * (health < 0.3 ? 11 : 5) * (entry.boss ? 1.5 : 1))
+      this.puff(x + spot(), z + spot(), 0.4 + radius * 0.16);
+    if (health < 0.3 && Math.random() < dt * 7)
+      this.burst(x + spot(), z + spot(), 3, '#ffb070', 0.3);
   }
 
   private readonly dummy = new THREE.Object3D();
@@ -523,10 +598,16 @@ export class World {
 
   private placeShots(flight: Flight) {
     let n = 0;
-    for (const s of flight.shots.slice(0, 600)) {
+    for (const s of flight.shots.slice(0, 590)) {
       const { color, size } = SHOT[s.kind];
       this.tint.set(color).multiplyScalar(s.source === 'front' ? 1.9 : 1.4);
-      this.put(this.shots, n++, s.x, 0, -s.y, ...size, Math.atan2(-s.vx, s.vy), this.tint);
+      const turn = s.kind === 'plasma' ? this.clock * 7 : Math.atan2(-s.vx, s.vy);
+      this.put(this.shots, n++, s.x, 0, -s.y, ...size, turn, this.tint);
+      if (s.kind === 'plasma' && n < 600) {
+        // Žeravé jadro, bez neho je plazma len plochý štvorec.
+        this.tint.set('#cfe0ff').multiplyScalar(2.2);
+        this.put(this.shots, n++, s.x, 0.4, -s.y, 0.3, 0.3, 0.3, -turn, this.tint);
+      }
     }
     this.flush(this.shots, n);
     n = 0;
@@ -596,22 +677,46 @@ export class World {
 
   private placeBeams(flight: Flight) {
     flight.beams.forEach((beam, i) => {
-      let mesh = this.beams[i];
-      if (!mesh) {
-        mesh = new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), glowing());
-        this.beams.push(mesh);
-        this.scene.add(mesh);
+      let set = this.beams[i];
+      if (!set) {
+        // Obal, svetlý stred a záblesk pri ústí.
+        set = [
+          new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), glowing()),
+          new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), glowing()),
+          new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), glowing()),
+        ];
+        this.beams.push(set);
+        this.scene.add(...set);
       }
       const live = beam.age > BEAM.warn;
       const length = beam.y + FIELD.y + 6;
       const fade = live ? 1 - (beam.age - BEAM.warn) / BEAM.live : beam.age / BEAM.warn;
-      mesh.visible = beam.age < BEAM.warn + BEAM.live;
-      mesh.position.set(beam.x, 0, -beam.y + length / 2 + 1);
-      mesh.scale.set(live ? BEAM.width * (0.5 + fade * 0.6) : 0.1, 1, length);
-      const material = mesh.material as THREE.MeshBasicMaterial;
-      material.color.set(live ? '#ff5fd0' : '#ff2e63').multiplyScalar(live ? 2 : 0.4 + fade * 0.8);
+      const look: [string, number, number][] = live
+        ? [
+            ['#ff2e63', BEAM.width * (0.5 + fade * 0.6), 0.5 + fade * 1.3],
+            ['#ffffff', BEAM.width * 0.4 * (0.3 + fade * 0.7), fade * 1.6],
+          ]
+        : [
+            ['#ff2448', 0.24, 0.5 + fade * 0.8],
+            ['#ffc4b8', 0.07, 0.5 + fade * 0.7],
+          ];
+      look.forEach(([color, width, power], n) => {
+        const mesh = set[n]!;
+        mesh.position.set(beam.x, n * 0.1, -beam.y + length / 2 + 1);
+        mesh.scale.set(width, 1, length);
+        (mesh.material as THREE.MeshBasicMaterial).color.set(color).multiplyScalar(power);
+      });
+      const muzzle = set[2]!;
+      muzzle.position.set(beam.x, 0.2, -beam.y + 1.4);
+      muzzle.rotation.y = this.clock * 9;
+      muzzle.scale.setScalar(live ? BEAM.width * (0.35 + fade * 0.6) : 0.15 + fade * 0.3);
+      (muzzle.material as THREE.MeshBasicMaterial).color
+        .set('#ff9aa8')
+        .multiplyScalar(live ? 0.6 + fade : 0.6);
+      for (const mesh of set) mesh.visible = beam.age < BEAM.warn + BEAM.live;
     });
-    for (let i = flight.beams.length; i < this.beams.length; i++) this.beams[i]!.visible = false;
+    for (const set of this.beams.slice(flight.beams.length))
+      for (const mesh of set) mesh.visible = false;
   }
 
   private placeHazards(flight: Flight) {
@@ -681,20 +786,20 @@ export class World {
 
   private react(event: FlightEvent, flight: Flight) {
     switch (event.type) {
-      case 'boom': {
-        const { x, y, size, tone } = event;
-        const color = { enemy: '#ff8a3c', boss: '#ffb45e', ship: '#5fc8ff', plasma: '#8f9bff' }[
-          tone
-        ];
-        this.burst(x, -y, Math.round(8 + size * 9), color, size);
-        if (tone !== 'plasma') {
-          this.debris(x, -y, Math.round(3 + size * 3), size);
-          this.ripple(x, -y, size * 2.6, color);
-          this.flash(x, -y, color, size * 130);
-          this.shake = Math.min(1.2, this.shake + size * (tone === 'enemy' ? 0.09 : 0.35));
+      case 'boom':
+        if (event.tone === 'boss') this.collapse(event.x, -event.y, event.size);
+        else if (event.tone === 'ship') this.wreckShip(event.x, -event.y);
+        else if (event.tone === 'plasma')
+          this.burst(event.x, -event.y, Math.round(8 + event.size * 9), '#8f9bff', event.size);
+        else {
+          this.explode(event.x, -event.y, event.size);
+          // Väčší stroj dohorí druhým výbuchom.
+          if (event.size > 1.9)
+            this.after(0.13, () =>
+              this.explode(event.x + 0.7, -event.y + 0.5, event.size * 0.6, false),
+            );
         }
         break;
-      }
       case 'hit':
         this.burst(
           event.x,
@@ -708,7 +813,10 @@ export class World {
         const color = this.look.liquid;
         this.burst(event.x, -event.y, 45, color, 1.6);
         this.burst(event.x, -event.y, 14, '#ffd9b0', 1);
-        this.ripple(event.x, -event.y, VENT.radius * 1.3, '#ff8a4a');
+        this.fountain(event.x, -event.y, color);
+        for (let i = 0; i < 6; i++)
+          this.puff(event.x + (Math.random() - 0.5) * 3, -event.y + (Math.random() - 0.5) * 3, 1.1);
+        this.ripple(event.x, -event.y, VENT.radius * 1.2, '#7d8494', true);
         this.flash(event.x, -event.y, color, 420);
         this.shake = Math.min(1.2, this.shake + 0.25);
         break;
@@ -727,24 +835,115 @@ export class World {
         this.shake = 1.1;
         break;
       case 'hurt':
-        this.shieldFlash = event.hull ? 0.1 : 0.7;
-        if (event.hull) this.burst(flight.x, -flight.y, 10, '#ff6a4a', 0.8);
+        this.shieldFlash = event.hull ? 0 : 0.7;
+        if (event.hull) {
+          this.wound = 0.45;
+          this.burst(flight.x, -flight.y, 20, '#ff6a4a', 0.9);
+          this.debris(flight.x, -flight.y, 4, 0.8, SHIP);
+          this.flash(flight.x, -flight.y, '#ff3b30', 260);
+        }
         this.shake = Math.min(1.2, this.shake + (event.hull ? 0.55 : 0.2));
         break;
       case 'shieldBreak':
         this.ripple(flight.x, -flight.y, 4, '#58a8ff');
+        this.burst(flight.x, -flight.y, 26, '#58a8ff', 1.1);
         break;
       case 'level':
-        for (const radius of [5, 9, 14]) this.ripple(flight.x, -flight.y, radius, '#ffd65a');
-        this.flash(flight.x, -flight.y, '#ffd65a', 500);
-        this.burst(flight.x, -flight.y, 40, '#ffd65a', 1.4);
+        // Nesmie prekryť strely pri lodi, preto len jeden tenký kruh vo farbe skúseností.
+        this.ripple(flight.x, -flight.y, 5, '#a98bff', true);
+        this.flash(flight.x, -flight.y, '#a98bff', 120);
+        this.burst(flight.x, -flight.y, 15, '#a98bff', 1);
         break;
       case 'phase':
         this.shake = 0.9;
         break;
       case 'pickup':
         if (event.item) this.ripple(flight.x, -flight.y, 3.5, RARITY_COLOR[event.item.rarity]);
+        else if (event.kind === 'credits') this.burst(flight.x, -flight.y, 3, '#ffd65a', 0.1);
         break;
+    }
+  }
+
+  private after(left: number, run: () => void) {
+    this.later.push({ left, run });
+  }
+  private explode(x: number, z: number, size: number, ring = true) {
+    this.burst(x, z, Math.round(8 + size * 9), '#ff8a3c', size);
+    this.debris(x, z, Math.round(3 + size * 3), size);
+    // Kruh je sivý a tenký: červená a oranžová patria nebezpečenstvu.
+    if (ring) this.ripple(x, z, size * 1.8, '#8a94a8', true);
+    if (size > 1.3) for (let i = 0; i < size * 1.6; i++) this.puff(x, z, size * 0.45, 2.5);
+    this.flash(x, z, '#ff8a3c', size * 130);
+    this.shake = Math.min(1.2, this.shake + size * 0.09);
+  }
+  /** Boss sa rozpadáva po kusoch a až potom vybuchne celý. */
+  private collapse(x: number, z: number, size: number) {
+    for (let i = 0; i < 6; i++)
+      this.after(i * 0.15, () => {
+        const [dx, dz] = [(Math.random() - 0.5) * size, (Math.random() - 0.5) * size * 0.6];
+        this.explode(x + dx, z + dz, 1.6 + Math.random() * 0.9, false);
+      });
+    this.after(COLLAPSE, () => {
+      this.burst(x, z, 130, '#ffb45e', 3.4);
+      this.burst(x, z, 40, '#ffffff', 2.2);
+      this.debris(x, z, 60, 4, METAL, 1.9);
+      for (let i = 0; i < 22; i++)
+        this.puff(x + (Math.random() - 0.5) * size, z + (Math.random() - 0.5) * size * 0.6, 2, 4);
+      this.ripple(x, z, size * 2.2, '#dfe6f2', true);
+      this.flash(x, z, '#ffd9a8', 1400);
+      this.shake = 1.2;
+    });
+  }
+  private wreckShip(x: number, z: number) {
+    this.flash(x, z, '#ffffff', 700);
+    this.burst(x, z, 45, '#5fc8ff', 2.4);
+    this.debris(x, z, 25, 2.2, SHIP, 1.3);
+    this.ripple(x, z, 8, '#cfe6ff', true);
+    this.shake = 1.2;
+    for (const [left, dx, dz] of [
+      [0.15, 0.9, 0.4],
+      [0.35, -0.7, 1],
+    ] as const)
+      this.after(left, () => this.explode(x + dx, z + dz, 1.8, false));
+    for (let i = 0; i < 12; i++)
+      this.after(i * 0.11, () => this.puff(x + (Math.random() - 0.5) * 2, z + i * 0.3, 1.2));
+  }
+  /** Tmavý dym letí pod strelami, aby ich nezakryl. */
+  private puff(x: number, z: number, size: number, spread = 1) {
+    if (this.smoke.length >= SMOKE) return;
+    this.smoke.push({
+      x,
+      y: -1.4 - Math.random(),
+      z,
+      vx: (Math.random() - 0.5) * 2 * spread,
+      vy: 0.3,
+      vz: SCROLL * 0.6 + (Math.random() - 0.5) * 2 * spread,
+      age: 0,
+      life: 0.9 + Math.random() * 0.8,
+      size: size * (0.7 + Math.random() * 0.6),
+      spin: Math.random() * 2,
+      drag: 0.6,
+      color: new THREE.Color(Math.random() < 0.5 ? '#4a4d58' : '#33363f'),
+    });
+  }
+  /** Stĺp iskier rovno hore. */
+  private fountain(x: number, z: number, color: string) {
+    for (let i = 0; i < 36 && this.live.length < SPARKS; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = Math.random() * 3;
+      this.live.push({
+        x,
+        y: -8,
+        z,
+        vx: Math.cos(a) * v,
+        vy: 16 + Math.random() * 18,
+        vz: Math.sin(a) * v,
+        age: 0,
+        life: 0.4 + Math.random() * 0.5,
+        size: 0.2 + Math.random() * 0.3,
+        drag: 0.5,
+        color: new THREE.Color(color).multiplyScalar(1.5 + Math.random()),
+      });
     }
   }
 
@@ -767,10 +966,10 @@ export class World {
       });
     }
   }
-  private debris(x: number, z: number, count: number, size: number) {
+  private debris(x: number, z: number, count: number, size: number, colors = METAL, force = 1) {
     for (let i = 0; i < count && this.wrecks.length < SHARDS; i++) {
       const a = Math.random() * Math.PI * 2;
-      const v = 2 + Math.random() * 7;
+      const v = (2 + Math.random() * 7) * force;
       this.wrecks.push({
         x,
         y: 0,
@@ -783,13 +982,13 @@ export class World {
         size: 0.16 + Math.random() * 0.16 * size,
         spin: Math.random() * 10,
         drag: 0.4,
-        color: new THREE.Color(['#5a2f38', '#6e4236', '#3a4050'][i % 3]),
+        color: new THREE.Color(colors[i % colors.length]),
       });
     }
   }
-  private ripple(x: number, z: number, radius: number, color: string) {
+  private ripple(x: number, z: number, radius: number, color: string, thin = false) {
     const mesh = new THREE.Mesh(
-      new THREE.RingGeometry(0.86, 1, 28).rotateX(-Math.PI / 2),
+      new THREE.RingGeometry(thin ? 0.94 : 0.86, 1, 28).rotateX(-Math.PI / 2),
       glowing({ color, side: THREE.DoubleSide }),
     );
     mesh.position.set(x, 0.05, z);
@@ -827,6 +1026,18 @@ export class World {
 
   private moveEffects(dt: number) {
     this.shieldFlash = Math.max(0, this.shieldFlash - dt * 3);
+    this.wound = Math.max(0, this.wound - dt);
+    const ready = this.later.filter((one) => (one.left -= dt) <= 0);
+    this.later = this.later.filter((one) => one.left > 0);
+    for (const { run } of ready) run();
+    this.dying = this.dying.filter((one) => {
+      one.left -= dt;
+      one.model.position.y = Math.sin(this.clock * 80) * 0.2 - (COLLAPSE - one.left);
+      one.model.rotation.z += dt * 0.12;
+      if (one.left > 0) return true;
+      discard(one.model);
+      return false;
+    });
     const fly = (p: Spark) => {
       p.age += dt;
       const drag = Math.exp(-p.drag * dt);
@@ -864,6 +1075,14 @@ export class World {
       this.put(this.shards, i, p.x, p.y, p.z, s, s * 0.6, s * 1.4, p.age * p.spin, p.color);
     });
     this.flush(this.shards, this.wrecks.length);
+    this.smoke = this.smoke.filter(fly);
+    this.smoke.forEach((p, i) => {
+      const t = p.age / p.life;
+      // Rýchlo narastie a pomaly sa stratí.
+      const s = p.size * Math.min(1, t * 5) * (1 - t) * 1.4;
+      this.put(this.smokes, i, p.x, p.y, p.z, s, s, s, p.age * p.spin, p.color);
+    });
+    this.flush(this.smokes, this.smoke.length);
     this.ripples = this.ripples.filter((r) => {
       r.age += dt;
       const t = r.age / r.life;

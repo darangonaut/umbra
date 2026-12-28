@@ -53,6 +53,8 @@ export class Game {
   result: Result | null = null;
   settings: Settings = loadSettings();
   notices: Notice[] = [];
+  /** Koľkokrát v tomto lete dostal zásah trup; každý raz sa červeno rozsvieti okraj obrazovky. */
+  wounds = 0;
   readonly sound = new Sound();
   private readonly world: World;
   /** Na skúšanie: násobok rýchlosti hry. Pri nule stojí a posúva ju len `advance`. */
@@ -153,6 +155,7 @@ export class Game {
     this.finger = null;
     this.release();
     this.notices = [];
+    this.wounds = 0;
     this.rest = 0;
     this.changed();
   }
@@ -252,6 +255,9 @@ export class Game {
   }
   private tick(dt: number, draw = true) {
     const { flight } = this;
+    // Zničenie lode alebo bossa na chvíľu spomalí čas, aby malo váhu.
+    const heavy = flight?.state === 'lost' || (flight?.state === 'won' && flight.mission.boss);
+    if (flight && heavy && flight.after < 0.3) dt *= 0.4;
     if (flight && !this.paused) {
       this.rest += dt;
       const input = this.input();
@@ -261,6 +267,7 @@ export class Game {
       }
       for (const event of flight.events) {
         this.sound.hear(event);
+        if (event.type === 'hurt' && event.hull) this.wounds++;
         if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'level');
         if (event.type === 'saved') this.notify(t`Posledná nádej`, 'gold');
         if (event.type === 'pickup' && event.item)
