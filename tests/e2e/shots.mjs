@@ -145,11 +145,33 @@ const fight = {
     await page.screenshot({ path: `${out}/vysledok.png` });
   },
 };
-const queue = [menu, fight, ...flights].filter((one) => !only.length || only.includes(one.name));
+const phone = {
+  name: 'mobil',
+  viewport: { width: 390, height: 844 },
+  async shoot(page) {
+    await page.screenshot({ path: `${out}/mobil-uvod.png` });
+    await page.getByRole('button', { name: 'Začať hrať' }).click();
+    for (const [tab, file] of [
+      ['Misie', 'misie'],
+      ['Obchod', 'obchod'],
+      ['Schopnosti', 'schopnosti'],
+    ]) {
+      await page.getByRole('navigation').getByRole('button', { name: tab }).click();
+      await page.screenshot({ path: `${out}/mobil-${file}.png` });
+    }
+    await flights[2].shoot(page);
+    await page.screenshot({ path: `${out}/mobil-let.png` });
+  },
+};
+const queue = [menu, fight, phone, ...flights].filter(
+  (one) => !only.length || only.includes(one.name),
+);
 await Promise.all(
   Array.from({ length: 3 }, async () => {
     for (let job = queue.shift(); job; job = queue.shift()) {
-      const context = await browser.newContext({ viewport: { width: 1440, height: 810 } });
+      const context = await browser.newContext({
+        viewport: job.viewport ?? { width: 1440, height: 810 },
+      });
       const page = await context.newPage();
       page.on('console', (m) => m.type() === 'error' && console.log(job.name, 'chyba:', m.text()));
       page.on('pageerror', (e) => console.log(job.name, 'pád:', e.message));

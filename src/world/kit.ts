@@ -23,6 +23,8 @@ export const M = {
   glass: paint('#17304f', { emissive: '#1d6f9c', emissiveIntensity: 0.6 }),
   cyan: glow('#4fd8ff'),
   white: glow('#ffffff', 1.25),
+  /** Žeravé miesta v krajine; tmavšie, aby si ich nikto nesplietol so strelou. */
+  coal: glow('#8a2a0c', 0.7),
   ember: glow('#ff6a2a'),
   eye: glow('#ff2f4d'),
   green: glow('#5dffa0', 1.25),

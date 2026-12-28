@@ -43,8 +43,8 @@ export const LOOKS: Record<WorldId, Look> = {
     moon: '#ffb795',
     low: '#1c1518',
     high: '#493839',
-    liquid: '#ff5a1c',
-    liquidPower: 1.25,
+    liquid: '#d8380c',
+    liquidPower: 0.62,
     lamp: '#ffb27a',
     dust: '#ff9a5a',
   },
@@ -217,9 +217,9 @@ export class Terrain {
       const x = (hash(i * 3 + 1, index) - 0.5) * 90;
       const z = (hash(i * 5 + 2, index) - 0.5) * LENGTH;
       const y = height(world, x, z - index * LENGTH);
-      // V hladine nič nestojí.
-      if (y < -0.9) continue;
-      const size = 0.7 + hash(i, index * 3) * 0.9;
+      // V hladine nič nestojí a nič nesmie prečnievať do výšky, v ktorej sa lieta.
+      if (y < -0.9 || DEPTH + y + 6.5 > -1.5) continue;
+      const size = 0.7 + hash(i, index * 3) * 0.6;
       if (world === 'ice') {
         if (roll < 0.7) {
           for (let c = 0; c < 3; c++) {
@@ -241,10 +241,10 @@ export class Terrain {
             roll * 9,
             0.15,
           );
-          if (roll < 0.2) k.gem(M.ember, 0.35, x, y + 2.8 * size, z);
+          if (roll < 0.2) k.gem(M.coal, 0.35, x, y + 2.8 * size, z);
         } else {
           k.tube(M.dark, 1.3, 3, x, y + 1, z, 8, 0.9);
-          k.tube(M.ember, 0.6, 0.1, x, y + 2.55, z, 8);
+          k.tube(M.coal, 0.6, 0.1, x, y + 2.55, z, 8);
           k.beam(M.steel, 0.2, [x, y + 0.6, z], [x + 4, y, z + 1]);
         }
       } else if (roll < 0.6) block(k, x, y, z, size, i + index * 31);

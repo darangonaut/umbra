@@ -78,10 +78,11 @@ export class World {
   private readonly composer: EffectComposer;
   private readonly bloom: UnrealBloomPass;
   private readonly scene = new THREE.Scene();
-  private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 220);
+  private readonly camera = new THREE.PerspectiveCamera(30, 1, 1, 400);
   private readonly sky = new THREE.HemisphereLight('#fff', '#000', 1);
   private readonly moon = new THREE.DirectionalLight('#fff', 1);
   private readonly lamp = new THREE.SpotLight('#fff', 900, 60, 0.42, 0.7, 1.6);
+  private readonly fog = new THREE.Fog('#000', 55, 125);
   private readonly terrain = new Terrain();
   private readonly flashes: { light: THREE.PointLight; left: number }[] = [];
   private readonly shots: THREE.InstancedMesh;
@@ -204,6 +205,9 @@ export class World {
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
     this.distance = this.fit();
+    // Na úzkej obrazovke je kamera ďalej, hmla musí ustúpiť s ňou.
+    this.fog.near = this.distance;
+    this.fog.far = this.distance * 2.3;
   };
 
   /** Najmenšia vzdialenosť, z ktorej je vidno celé herné pole. */
@@ -236,7 +240,8 @@ export class World {
   use(world: WorldId) {
     const look = LOOKS[world];
     this.scene.background = new THREE.Color(look.fog);
-    this.scene.fog = new THREE.Fog(look.fog, 55, 125);
+    this.fog.color.set(look.fog);
+    this.scene.fog = this.fog;
     this.sky.color.set(look.sky);
     this.sky.groundColor.set(look.ground);
     this.sky.intensity = 0.75;
