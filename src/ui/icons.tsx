@@ -52,6 +52,7 @@ const PATH = {
   funnel: 'M2 3h20l-8 10v7l-4 2v-9z',
   hourglass: 'M5 2h14v3l-5 7 5 7v3H5v-3l5-7-5-7z',
   ram: 'M12 2l9 9v11l-9-6-9 6V11z',
+  lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
   mirror: 'M11 2h2v20h-2zM9 6v12l-7-6zM15 6v12l7-6z',
 } as const;
 type Glyph = keyof typeof PATH;

@@ -34,7 +34,9 @@ export function Tile({
       onClick={onClick}
       disabled={!onClick}
       aria-label={
-        item ? `${itemName(item)}, ${RARITY[item.rarity]}, ${t`úroveň ${item.level}`}` : label
+        item
+          ? `${itemName(item)}, ${RARITY[item.rarity]}, ${t`úroveň ${item.level}`}${item.locked ? `, ${t`zamknuté`}` : ''}`
+          : label
       }
     >
       {item ? (
@@ -42,6 +44,11 @@ export function Tile({
           <Icon glyph={baseGlyph(item.base)} size={28} />
           <small>{item.level}</small>
           {item.power > 0 && <sup>+{item.power}</sup>}
+          {item.locked && (
+            <i>
+              <Icon glyph="lock" size={13} />
+            </i>
+          )}
           {mark === 'better' && <mark aria-label={t`lepšie než namontované`}>▲</mark>}
           {mark === 'other' && (
             <mark className="other" aria-label={t`silné, ale iné než namontované`}>

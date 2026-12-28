@@ -477,6 +477,13 @@ button.main .price {
   background: none;
   color: var(--up);
 }
+.tile i {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  line-height: 0;
+  color: var(--text);
+}
 .tile mark.other {
   color: var(--quiet);
 }

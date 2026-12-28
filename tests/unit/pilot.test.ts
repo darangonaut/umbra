@@ -23,6 +23,7 @@ import {
   frontier,
   gainXp,
   learn,
+  lock,
   loadout,
   missionDone,
   missionOpen,
@@ -167,6 +168,32 @@ describe('výbava a obchod', () => {
       loadout({ ...pilot, gear: { generator } }).energyRegen;
     const byRating = [...reactors].sort((a, b) => rating(a) - rating(b)).map(flow);
     byRating.slice(1).forEach((value, i) => expect(value).toBeGreaterThan(byRating[i]! * 0.99));
+  });
+  it('zamknutý kus sa nepredá ručne ani pri plnom sklade, po odomknutí áno', () => {
+    const pilot = newPilot(1);
+    const rng = { seed: 3 };
+    pilot.bag = Array.from({ length: BAG }, (_, i) => ({ ...makeItem(rng, 9, 1), id: 500 + i }));
+    // Najslabší zo všetkých, inak by išiel preč ako prvý.
+    pilot.bag[0] = { ...makeItem(rng, 1, 0), id: 500 };
+    lock(pilot, 500);
+    expect(sell(pilot, 500)).toBe(false);
+    const loot = [makeItem(rng, 9, 2)];
+    const { sold } = settle(pilot, {
+      won: false,
+      difficulty: 0,
+      mission: 0,
+      xp: 0,
+      credits: 0,
+      loot,
+      kills: 0,
+      total: 0,
+      found: null,
+    });
+    expect(sold).toHaveLength(1);
+    expect(pilot.bag).toHaveLength(BAG);
+    expect(pilot.bag.some((one) => one.id === 500)).toBe(true);
+    lock(pilot, 500);
+    expect(sell(pilot, 500)).toBe(true);
   });
   it('prázdny odlet tovar nevymení, výhra áno', () => {
     const pilot = newPilot(1);

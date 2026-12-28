@@ -33,6 +33,7 @@ import {
   forget,
   frontier,
   learn,
+  lock,
   loadout,
   missionDone,
   missionOpen,
@@ -269,7 +270,7 @@ function Gear({ game }: { game: Game }) {
     (a, b) =>
       SLOTS.indexOf(slotsFor(a)[0]!) - SLOTS.indexOf(slotsFor(b)[0]!) || rating(b) - rating(a),
   );
-  const junk = pilot.bag.filter((one) => one.rarity < 4 && !mark(pilot, one));
+  const junk = pilot.bag.filter((one) => one.rarity < 4 && !one.locked && !mark(pilot, one));
   const ship = loadout(pilot);
   const need = Math.round(
     demand(pilot.gear, ship.stats.rate + (ship.perks.has('heated') ? PERK.heated : 0)),
@@ -350,11 +351,21 @@ function Gear({ game }: { game: Game }) {
                 ))}
               <Upgrade game={game} item={item} />
               {!slot && (
-                <button onClick={() => game.act((p) => sell(p, item.id))}>
+                <button disabled={item.locked} onClick={() => game.act((p) => sell(p, item.id))}>
                   {t`Predať`} <Price value={sellPrice(item)} />
                 </button>
               )}
+              <button
+                className="lock"
+                aria-pressed={Boolean(item.locked)}
+                onClick={() => game.act((p) => lock(p, item.id))}
+              >
+                <Icon glyph="lock" size={15} /> {item.locked ? t`Odomknúť` : t`Zamknúť`}
+              </button>
             </div>
+            {item.locked && (
+              <p className="quiet">{t`Zamknutý kus sa nepredá, ani keď je sklad plný.`}</p>
+            )}
           </div>
         )}
       </div>

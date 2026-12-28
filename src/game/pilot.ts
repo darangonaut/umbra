@@ -131,9 +131,17 @@ export function buy(pilot: Pilot, id: number): boolean {
 
 export function sell(pilot: Pilot, id: number): boolean {
   const item = pilot.bag.find((one) => one.id === id);
-  if (!item) return false;
+  if (!item || item.locked) return false;
   pilot.credits += sellPrice(item);
   pilot.bag = pilot.bag.filter((one) => one !== item);
+  return true;
+}
+
+/** Zamkne alebo odomkne kus v sklade aj namontovaný. */
+export function lock(pilot: Pilot, id: number): boolean {
+  const item = [...Object.values(pilot.gear), ...pilot.bag].find((one) => one.id === id);
+  if (!item) return false;
+  item.locked = !item.locked;
   return true;
 }
 
@@ -285,7 +293,8 @@ export function settle(
   }
   pilot.bag.push(...report.loot.map((one) => own(pilot, one)));
   // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový.
-  const sold = [...pilot.bag]
+  const sold = pilot.bag
+    .filter((one) => !one.locked)
     .sort((a, b) => a.rarity - b.rarity || rating(a) - rating(b))
     .slice(0, Math.max(0, pilot.bag.length - BAG));
   for (const item of sold) sell(pilot, item.id);

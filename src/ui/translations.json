@@ -343,5 +343,9 @@
   "Štít tu nefunguje, zbrane však majú dvojnásobnú silu.": "Shields do not work here, but weapons hit twice as hard.",
   "Ciele na zemi dajú trojnásobok kreditov. Nádrž zničí aj sklady vedľa seba.": "Ground targets pay triple credits. A tank also takes out the depots next to it.",
   "Nepriatelia úrovne {0}. Odmena {1} kreditov.": "Level {0} enemies. Reward {1} credits.",
-  "Za zostrely pribudnú ďalšie.": "Kills add more."
+  "Za zostrely pribudnú ďalšie.": "Kills add more.",
+  "Zamknúť": "Lock",
+  "Odomknúť": "Unlock",
+  "zamknuté": "locked",
+  "Zamknutý kus sa nepredá, ani keď je sklad plný.": "A locked item is never sold, not even when storage is full."
 }

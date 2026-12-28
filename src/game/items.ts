@@ -59,6 +59,8 @@ export interface Item {
   power: number;
   affixes: { stat: Stat; value: number }[];
   special?: Special;
+  /** Zamknutý kus sa nedá predať, ani keď je sklad plný. */
+  locked?: boolean;
 }
 
 export const MAX_POWER = 10;
