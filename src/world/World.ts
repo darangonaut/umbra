@@ -3,7 +3,6 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
-import type { WorldId } from '@/game/campaign';
 import { ENEMIES } from '@/game/enemies';
 import {
   BEAM,
@@ -14,11 +13,14 @@ import {
   type FlightEvent,
   type Pickup,
   type ShotKind,
+  GATE,
+  VENT,
 } from '@/game/flight';
 import type { Item, Rarity, Slot } from '@/game/items';
 import { M, discard } from './kit';
 import { enemyModel, moduleModel, playerShip } from './models';
-import { LOOKS, SCROLL, Terrain } from './terrain';
+import { LOOKS, type Look } from './scenes';
+import { SCROLL, Terrain } from './terrain';
 
 const SPARKS = 900;
 const SHARDS = 260;
@@ -84,6 +86,9 @@ export class World {
   private readonly lamp = new THREE.SpotLight('#fff', 900, 60, 0.42, 0.7, 1.6);
   private readonly fog = new THREE.Fog('#000', 55, 125);
   private readonly terrain = new Terrain();
+  private look: Look = LOOKS['ice-1']!;
+  private readonly vents: { ring: THREE.Mesh; fill: THREE.Mesh }[] = [];
+  private readonly gates: THREE.Mesh[][] = [];
   private readonly flashes: { light: THREE.PointLight; left: number }[] = [];
   private readonly shots: THREE.InstancedMesh;
   private readonly bullets: THREE.InstancedMesh;
@@ -110,8 +115,12 @@ export class World {
   private distance = 60;
   private readonly ray = new THREE.Raycaster();
   private readonly deck = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-  private readonly white = new THREE.MeshBasicMaterial({
-    color: '#ffb9a8',
+  private readonly white = new THREE.MeshLambertMaterial({
+    color: '#c9a79c',
+    emissive: '#a8503c',
+    emissiveIntensity: 0.7,
+    flatShading: true,
+    side: THREE.DoubleSide,
   });
 
   constructor(canvas: HTMLCanvasElement) {
@@ -194,7 +203,7 @@ export class World {
     this.composer.addPass(new OutputPass());
     this.resize();
     window.addEventListener('resize', this.resize);
-    this.use('ice');
+    this.use('ice-1');
   }
 
   dispose() {
@@ -243,19 +252,29 @@ export class World {
     this.camera.lookAt(0, 0, 0.6);
   }
 
-  use(world: WorldId) {
-    const look = LOOKS[world];
+  /** Krajina podľa označenia misie. */
+  use(mission: string) {
+    const look = LOOKS[mission]!;
+    this.look = look;
     this.scene.background = new THREE.Color(look.fog);
     this.fog.color.set(look.fog);
     this.scene.fog = this.fog;
-    this.sky.color.set(look.sky);
-    this.sky.groundColor.set(look.ground);
-    this.sky.intensity = 0.75;
-    this.moon.color.set(look.moon);
-    this.moon.intensity = 2.1;
-    this.lamp.color.set(look.lamp);
-    (this.dust.material as THREE.PointsMaterial).color.set(look.dust);
-    this.terrain.use(world);
+    // Tlmené svetlo: sýte farby robili z krajiny hračku.
+    const calm = (light: THREE.Color, color: string) => {
+      light.set(color);
+      const grey = light.r * 0.3 + light.g * 0.59 + light.b * 0.11;
+      light.lerp(new THREE.Color(grey, grey, grey), 0.55);
+    };
+    calm(this.sky.color, look.sky);
+    calm(this.sky.groundColor, look.ground);
+    this.sky.intensity = 0.7 * look.light;
+    calm(this.moon.color, look.moon);
+    this.moon.intensity = 1.9 * look.light;
+    calm(this.lamp.color, look.lamp);
+    const dust = this.dust.material as THREE.PointsMaterial;
+    dust.color.set(look.dust.color);
+    dust.size = look.dust.size;
+    this.terrain.use(look);
   }
 
   setShip(gear: Partial<Record<Slot, Item>>, twin: boolean) {
@@ -308,6 +327,8 @@ export class World {
     this.pickups.clear();
     this.shots.count = this.bullets.count = this.cores.count = 0;
     for (const beam of this.beams) beam.visible = false;
+    for (const { ring, fill } of this.vents) ring.visible = fill.visible = false;
+    for (const bars of this.gates) for (const bar of bars) bar.visible = false;
   }
 
   /** `flight` je null v hangári; `dt` nula pri pauze. */
@@ -315,7 +336,7 @@ export class World {
     this.clock += dt;
     if (flight) for (const event of flight.events) this.react(event, flight);
     this.terrain.move(dt * (flight?.bubble ? 0.5 : 1), this.clock);
-    this.moveDust(dt);
+    this.moveDust(dt, flight?.wind ?? 0);
     this.zoom += ((flight ? 1 : 0) - this.zoom) * (1 - Math.exp(-dt * 3.2));
     this.placeShip(flight);
     if (flight) {
@@ -323,6 +344,7 @@ export class World {
       this.placeShots(flight);
       this.placePickups(flight);
       this.placeBeams(flight);
+      this.placeHazards(flight);
     }
     this.moveEffects(dt);
     this.placeCamera(flight, still ? 0 : dt);
@@ -358,7 +380,7 @@ export class World {
       ship.rotation.set(0, 0.55, Math.sin(this.clock * 0.7) * 0.1);
       ship.visible = true;
     }
-    for (const name of ['flame0', 'flame1']) {
+    for (const name of ['flame0', 'flame1', 'flame2']) {
       const flame = ship.getObjectByName(name);
       if (flame) flame.scale.z = 0.8 + Math.random() * 0.5 + (flight ? 0.3 : 0);
     }
@@ -558,6 +580,68 @@ export class World {
     for (let i = flight.beams.length; i < this.beams.length; i++) this.beams[i]!.visible = false;
   }
 
+  private placeHazards(flight: Flight) {
+    flight.vents.forEach((vent, i) => {
+      let pair = this.vents[i];
+      if (!pair) {
+        const flat = (g: THREE.BufferGeometry) =>
+          new THREE.Mesh(g.rotateX(-Math.PI / 2), glowing({ side: THREE.DoubleSide }));
+        pair = {
+          ring: flat(new THREE.RingGeometry(0.93, 1, 10)),
+          fill: flat(new THREE.CircleGeometry(1, 10)),
+        };
+        this.vents.push(pair);
+        this.scene.add(pair.ring, pair.fill);
+      }
+      const { ring, fill } = pair;
+      const warned = Math.min(1, vent.age / VENT.warn);
+      ring.visible = fill.visible = !vent.fired;
+      for (const mesh of [ring, fill]) mesh.position.set(vent.x, -0.2, -vent.y);
+      ring.scale.setScalar(VENT.radius);
+      // Výplň dorastie po okraj presne vo chvíli výbuchu.
+      fill.scale.setScalar(Math.max(0.01, VENT.radius * warned));
+      (ring.material as THREE.MeshBasicMaterial).color.set('#ffc53a');
+      (fill.material as THREE.MeshBasicMaterial).color
+        .set('#ffc53a')
+        .multiplyScalar(0.12 + warned * 0.3);
+    });
+    for (const { ring, fill } of this.vents.slice(flight.vents.length))
+      ring.visible = fill.visible = false;
+
+    flight.gates.forEach((gate, i) => {
+      let bars = this.gates[i];
+      if (!bars) {
+        bars = [0, 1, 2, 3].map((n) => {
+          const mesh =
+            n < 2
+              ? new THREE.Mesh(
+                  new THREE.BoxGeometry(1, 0.2, 0.22),
+                  glowing({ color: new THREE.Color('#ff3f6a').multiplyScalar(1.6) }),
+                )
+              : new THREE.Mesh(new THREE.IcosahedronGeometry(0.55, 0), M.steel);
+          this.scene.add(mesh);
+          return mesh;
+        });
+        this.gates.push(bars);
+      }
+      const reach = FIELD.x + 30;
+      [-1, 1].forEach((side, n) => {
+        const edge = gate.x + side * GATE.half;
+        const length = Math.abs(side * reach - edge);
+        const bar = bars[n]!;
+        bar.visible = true;
+        bar.position.set(edge + (side * length) / 2, 0, -gate.y);
+        bar.scale.set(length, 1, 1 + Math.sin(this.clock * 30) * 0.25);
+        const post = bars[n + 2]!;
+        post.visible = true;
+        post.position.set(edge, 0, -gate.y);
+        post.rotation.y = this.clock * 2;
+      });
+    });
+    for (const bars of this.gates.slice(flight.gates.length))
+      for (const bar of bars) bar.visible = false;
+  }
+
   // ------------------------------------------------------------------ efekty
 
   private react(event: FlightEvent, flight: Flight) {
@@ -585,6 +669,15 @@ export class World {
           event.crit ? 0.6 : 0.3,
         );
         break;
+      case 'vent': {
+        const color = this.look.liquid;
+        this.burst(event.x, -event.y, 45, color, 1.6);
+        this.burst(event.x, -event.y, 14, '#ffd9b0', 1);
+        this.ripple(event.x, -event.y, VENT.radius * 1.3, '#ff8a4a');
+        this.flash(event.x, -event.y, color, 420);
+        this.shake = Math.min(1.2, this.shake + 0.25);
+        break;
+      }
       case 'arc':
         for (let i = 1; i < event.points.length; i++)
           this.bolt(event.points[i - 1]!, event.points[i]!);
@@ -654,7 +747,7 @@ export class World {
         size: 0.16 + Math.random() * 0.16 * size,
         spin: Math.random() * 10,
         drag: 0.4,
-        color: new THREE.Color(['#7a2536', '#a3402f', '#3a4258'][i % 3]),
+        color: new THREE.Color(['#5a2f38', '#6e4236', '#3a4050'][i % 3]),
       });
     }
   }
@@ -756,11 +849,15 @@ export class World {
     }
   }
 
-  private moveDust(dt: number) {
+  private moveDust(dt: number, wind: number) {
     const at = this.dust.geometry.getAttribute('position') as THREE.BufferAttribute;
+    const { speed, drift } = this.look.dust;
     for (let i = 0; i < DUST; i++) {
-      const z = at.getZ(i) + dt * (SCROLL + 8 + (i % 7));
+      const fall = speed + (i % 7);
+      const z = at.getZ(i) + dt * (SCROLL + fall);
+      const x = at.getX(i) + dt * (drift * fall + wind * 4);
       at.setZ(i, z > 40 ? z - 80 : z);
+      at.setX(i, x > 48 ? x - 96 : x < -48 ? x + 96 : x);
     }
     at.needsUpdate = true;
   }

@@ -21,7 +21,10 @@ export interface Mission {
   world: WorldId;
   waves: Wave[];
   boss?: EnemyKind;
+  hazard?: Hazard;
 }
+/** Prekážka krajiny: vietor znáša loď aj strely, výbuchy spod zeme a brány s medzerou sa opakujú. */
+export type Hazard = { kind: 'wind' } | { kind: 'vents' | 'gates'; every: number };
 
 type Extra = Partial<Omit<Wave, 'at' | 'kind' | 'count'>>;
 const w = (at: number, kind: EnemyKind, count = 1, extra: Extra = {}): Wave => ({
@@ -65,6 +68,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'ice-2',
     world: 'ice',
+    hazard: { kind: 'wind' },
     waves: [
       ...both(3, 'dart', 6, 9, { path: 'sine' }),
       row(9, 'tower', 3, 9),
@@ -88,6 +92,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'ice-3',
     world: 'ice',
+    hazard: { kind: 'vents', every: 6 },
     waves: [
       w(3, 'wasp', 5, { spread: 5, gap: 0.5 }),
       row(9, 'fighter', 4, 6, { path: 'hover' }),
@@ -105,6 +110,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'lava-1',
     world: 'lava',
+    hazard: { kind: 'vents', every: 4 },
     waves: [
       row(3, 'rock', 5, 6),
       ...both(7, 'dart', 7, 10, { path: 'sine', gap: 0.25 }),
@@ -129,17 +135,20 @@ export const MISSIONS: Mission[] = [
     waves: [
       w(3, 'carrier', 1, { path: 'hover' }),
       ...both(12, 'wasp', 4, 10, { gap: 0.6 }),
+      w(16, 'hauler', 3, { path: 'cross', gap: 1.6 }),
       row(20, 'mine', 6, 5),
       row(25, 'sniper', 3, 9, { path: 'hover' }),
       row(35, 'tower', 4, 7),
       w(38, 'dart', 14, { path: 'loopRight', gap: 0.18 }),
       row(45, 'gunship', 2, 14, { path: 'hover' }),
       row(48, 'bomber', 2, 10, { path: 'cross' }),
+      w(54, 'hauler', 4, { path: 'cross', gap: 1.4 }),
       row(58, 'rock', 7, 4.5),
       row(63, 'spinner', 2, 14, { path: 'hover' }),
       ...both(74, 'dart', 9, 9, { path: 'sine', gap: 0.2 }),
       w(82, 'carrier', 1, { path: 'hover' }),
       row(85, 'fighter', 4, 7, { path: 'hover' }),
+      w(90, 'hauler', 5, { path: 'cross', gap: 1.2 }),
       w(97, 'gunship', 1, { path: 'hover', elite: true }),
       w(98, 'wasp', 8, { spread: 3.5, gap: 0.5 }),
     ],
@@ -147,6 +156,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'lava-3',
     world: 'lava',
+    hazard: { kind: 'vents', every: 2.6 },
     waves: [
       row(3, 'fighter', 5, 5.5, { path: 'hover' }),
       ...both(11, 'dart', 9, 8, { path: 'sine', gap: 0.2 }),
@@ -186,6 +196,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'colony-2',
     world: 'colony',
+    hazard: { kind: 'gates', every: 13 },
     waves: [
       row(3, 'carrier', 2, 14, { path: 'hover' }),
       row(14, 'sniper', 3, 10, { path: 'hover' }),
@@ -207,6 +218,7 @@ export const MISSIONS: Mission[] = [
   {
     id: 'colony-3',
     world: 'colony',
+    hazard: { kind: 'gates', every: 17 },
     waves: [
       ...both(3, 'dart', 12, 9, { path: 'sine', gap: 0.17 }),
       row(9, 'warden', 2, 13, { path: 'hover' }),

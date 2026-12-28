@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import type { WorldId } from '@/game/campaign';
-import { Kit, M, discard } from './kit';
+import { Kit, discard } from './kit';
+import { LOOKS, type Look, type Shape } from './scenes';
 
 const WIDTH = 120;
 const LENGTH = 40;
@@ -9,58 +9,6 @@ const ROWS = 10;
 const CHUNKS = 4;
 const DEPTH = -11;
 export const SCROLL = 7;
-
-export interface Look {
-  fog: string;
-  sky: string;
-  ground: string;
-  moon: string;
-  low: string;
-  high: string;
-  /** Svietiaca hladina v údoliach. */
-  liquid: string;
-  liquidPower: number;
-  lamp: string;
-  dust: string;
-}
-export const LOOKS: Record<WorldId, Look> = {
-  ice: {
-    fog: '#05080f',
-    sky: '#8fa6c8',
-    ground: '#141a26',
-    moon: '#c4d6f5',
-    low: '#161e2b',
-    high: '#66748c',
-    liquid: '#1583ad',
-    liquidPower: 0.8,
-    lamp: '#9fd0ff',
-    dust: '#cfe6ff',
-  },
-  lava: {
-    fog: '#0c0506',
-    sky: '#8a6a86',
-    ground: '#3a130c',
-    moon: '#ffb795',
-    low: '#1c1518',
-    high: '#493839',
-    liquid: '#d8380c',
-    liquidPower: 0.62,
-    lamp: '#ffb27a',
-    dust: '#ff9a5a',
-  },
-  colony: {
-    fog: '#050a0a',
-    sky: '#6fa39c',
-    ground: '#0c1f1b',
-    moon: '#b5e6d4',
-    low: '#131b19',
-    high: '#3d4a49',
-    liquid: '#22a066',
-    liquidPower: 0.7,
-    lamp: '#b8ffe0',
-    dust: '#a5e8c8',
-  },
-};
 
 /** Hladký šum z niekoľkých vĺn; stačí a nadväzuje medzi pásmi krajiny. */
 const wave = (x: number, z: number) =>
@@ -72,16 +20,41 @@ const hash = (x: number, z: number) => {
   return v - Math.floor(v);
 };
 
-function height(world: WorldId, x: number, z: number): number {
+function height(shape: Shape, x: number, z: number): number {
   const rough = hash(Math.round(x), Math.round(z)) - 0.5;
   // Okraje sa dvíhajú, v strede ostáva voľné údolie.
-  const valley = Math.min(1, Math.abs(x) / 42) ** 2;
-  if (world === 'colony') {
-    const step = Math.round((wave(x, z) + rough * 0.4) * 2) / 2;
-    return step * 2.2 + valley * 7 + rough * 0.4;
+  const valley = Math.min(1, Math.abs(x) / 46) ** 2;
+  switch (shape) {
+    case 'hills':
+      return wave(x, z) * 3 + rough * 1.9 + valley * 8;
+    case 'canyon': {
+      // Kľukatá rieka s vysokými brehmi.
+      const river = Math.abs(x - Math.sin(z * 0.045) * 13 - Math.sin(z * 0.11 + 1) * 4);
+      return Math.min(4.5, river * 0.42 - 3.4) + rough * 1.5 + wave(z, x) * 0.8 + valley * 2.5;
+    }
+    case 'plates': {
+      // Popraskané kryhy: každá má vlastnú výšku, medzi nimi sú trhliny.
+      const cx = Math.floor((x + wave(x, z) * 5) / 13);
+      const cz = Math.floor((z + wave(z, x) * 5) / 13);
+      return hash(cx, cz) * 5 - 2.4 + rough * 0.5 + valley * 5;
+    }
+    case 'islands':
+      return Math.max(-3.4, wave(x * 1.6, z * 1.6) * 5 - 1.2) + rough * 1.3 + valley * 5;
+    case 'terraces':
+      return Math.round((wave(x, z) + rough * 0.4) * 2) * 1.1 + valley * 6 + rough * 0.4;
+    case 'streets': {
+      // Rovné nábrežia okolo kanála, aby mali domy kde stáť.
+      const canal = Math.abs(x - Math.sin(z * 0.03) * 16);
+      return canal < 5 ? -3 : 0.6 + hash(Math.floor(x / 9), Math.floor(z / 9)) * 1.6 + rough * 0.3;
+    }
+    case 'hive':
+      return (
+        Math.abs(Math.sin(x * 0.19 + Math.sin(z * 0.09) * 2) * Math.cos(z * 0.16)) * 7 -
+        2.6 +
+        rough * 0.7 +
+        valley * 4
+      );
   }
-  const sharp = world === 'lava' ? 3.6 : 3;
-  return wave(x, z) * sharp + rough * 1.9 + valley * 9;
 }
 
 interface Chunk {
@@ -97,7 +70,7 @@ export class Terrain {
   private readonly rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   private distance = 0;
-  private world: WorldId = 'ice';
+  private look: Look = LOOKS['ice-1']!;
 
   constructor() {
     for (let i = 0; i < CHUNKS; i++) {
@@ -133,8 +106,9 @@ export class Terrain {
     this.group.add(this.liquid);
   }
 
-  use(world: WorldId) {
-    this.world = world;
+  use(look: Look) {
+    this.look = look;
+    this.liquid.position.y = DEPTH - 1.5 + look.level;
     // Každý let začne nad iným miestom.
     this.distance = Math.random() * 5000;
     for (const chunk of this.chunks) chunk.index = -1;
@@ -156,7 +130,7 @@ export class Terrain {
   }
 
   private shimmer(time: number) {
-    const look = LOOKS[this.world];
+    const { look } = this;
     const base = new THREE.Color(look.liquid).multiplyScalar(look.liquidPower);
     const geometry = this.liquid.geometry;
     const at = geometry.getAttribute('position');
@@ -177,7 +151,7 @@ export class Terrain {
     const home = geometry.getAttribute('home');
     const at = geometry.getAttribute('position') as THREE.BufferAttribute;
     const color = geometry.getAttribute('color') as THREE.BufferAttribute;
-    const look = LOOKS[this.world];
+    const { look } = this;
     const low = new THREE.Color(look.low);
     const high = new THREE.Color(look.high);
     const mix = new THREE.Color();
@@ -187,10 +161,11 @@ export class Terrain {
         const zone = Math.round(home.getZ(v)) - index * LENGTH;
         // Vrcholy vnútri mriežky sú trochu posunuté, aby nebolo vidno štvorce.
         const jitter = (hash(home.getX(v), zone) - 0.5) * 2.4;
-        const y = height(this.world, home.getX(v), zone);
+        const y = height(look.shape, home.getX(v), zone);
         at.setXYZ(
           v,
-          home.getX(v) + (this.world === 'colony' ? jitter * 0.4 : jitter),
+          home.getX(v) +
+            (look.shape === 'terraces' || look.shape === 'streets' ? jitter * 0.4 : jitter),
           y,
           home.getZ(v),
         );
@@ -210,86 +185,21 @@ export class Terrain {
 
   private props(index: number): THREE.Group {
     const k = new Kit();
-    const { world } = this;
-    const count = world === 'colony' ? 22 : 18;
-    for (let i = 0; i < count; i++) {
-      const roll = hash(i + 0.5, index * 7 + 3);
-      const x = (hash(i * 3 + 1, index) - 0.5) * 90;
+    const { look } = this;
+    for (let i = 0; i < look.crowd; i++) {
+      const x = (hash(i * 3 + 1, index) - 0.5) * 100;
       const z = (hash(i * 5 + 2, index) - 0.5) * LENGTH;
-      const y = height(world, x, z - index * LENGTH);
+      const y = height(look.shape, x, z - index * LENGTH);
       // V hladine nič nestojí a nič nesmie prečnievať do výšky, v ktorej sa lieta.
-      if (y < -0.9 || DEPTH + y + 6.5 > -1.5) continue;
+      if (y < look.level - 0.9 || DEPTH + y + 6.5 > -1.5) continue;
       const size = 0.7 + hash(i, index * 3) * 0.6;
-      if (world === 'ice') {
-        if (roll < 0.7) {
-          for (let c = 0; c < 3; c++) {
-            const spike = k.add(
-              new THREE.ConeGeometry(0.5 * size, (2.4 + c) * size, 5),
-              c === 1 ? M.blue : M.hull,
-              x + (c - 1) * 0.8 * size,
-              y + size,
-              z + (c % 2) * 0.7,
-            );
-            spike.rotation.set((roll - 0.35) * 0.9, c, (c - 1) * -0.4);
-          }
-        } else if (roll < 0.85) mast(k, x, y, z);
-        else dome(k, x, y, z, size);
-      } else if (world === 'lava') {
-        if (roll < 0.75) {
-          k.tube(M.rock, 0.9 * size, 3.4 * size, x, y + size, z, 5, 0.25 * size).rotation.set(
-            (roll - 0.4) * 0.6,
-            roll * 9,
-            0.15,
-          );
-          if (roll < 0.2) k.gem(M.coal, 0.35, x, y + 2.8 * size, z);
-        } else {
-          k.tube(M.dark, 1.3, 3, x, y + 1, z, 8, 0.9);
-          k.tube(M.coal, 0.6, 0.1, x, y + 2.55, z, 8);
-          k.beam(M.steel, 0.2, [x, y + 0.6, z], [x + 4, y, z + 1]);
-        }
-      } else if (roll < 0.6) block(k, x, y, z, size, i + index * 31);
-      else if (roll < 0.75) dome(k, x, y, z, size * 1.2);
-      else if (roll < 0.9) mast(k, x, y, z);
-      else k.tube(M.steel, 1.2 * size, 1.8 * size, x, y + 0.7, z, 9);
+      const [roll, a, b] = [0.5, 0.7, 0.9].map((n) => hash(i + n, index * 7 + 3)) as [
+        number,
+        number,
+        number,
+      ];
+      look.prop(k, { x, y, z, size, roll, a, b });
     }
     return k.done();
   }
-}
-
-function mast(k: Kit, x: number, y: number, z: number) {
-  for (const [a, b] of [
-    [-0.5, -0.4],
-    [0.5, -0.4],
-    [0, 0.6],
-  ] as const)
-    k.beam(M.steel, 0.07, [x + a, y - 0.5, z + b], [x, y + 5, z]);
-  k.gem(M.eye, 0.16, x, y + 5.1, z);
-}
-function dome(k: Kit, x: number, y: number, z: number, size: number) {
-  k.add(
-    new THREE.SphereGeometry(1.6 * size, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2),
-    M.navy,
-    x,
-    y - 0.1,
-    z,
-  );
-  k.box(M.window, 0.5, 0.35, 0.1, x, y + 0.5, z + 1.56 * size);
-}
-function block(k: Kit, x: number, y: number, z: number, size: number, seed: number) {
-  const tall = 2 + hash(seed, 1) * 4.5;
-  const wide = 1.8 * size;
-  k.box(hash(seed, 2) < 0.5 ? M.navy : M.dark, wide, tall, wide, x, y + tall / 2 - 0.6, z);
-  k.box(M.steel, wide * 0.5, 0.4, wide * 0.5, x, y + tall - 0.5, z);
-  // Väčšina kolónie je mŕtva, svieti len pár okien.
-  for (let f = 0; f < 3; f++)
-    if (hash(seed, f + 5) < 0.45)
-      k.box(
-        M.window,
-        0.35,
-        0.25,
-        0.08,
-        x + (f - 1) * wide * 0.28,
-        y + tall * (0.35 + f * 0.17),
-        z + wide / 2 + 0.03,
-      );
 }

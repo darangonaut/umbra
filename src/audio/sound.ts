@@ -259,6 +259,10 @@ export class Sound {
         for (let i = 0; i < 3; i++)
           this.tone(effects, 'sawtooth', note(12), at + i * 0.5, 0.35, 0.3, 900);
         break;
+      case 'vent':
+        this.drop(effects, 120, 30, at, 0.5, 0.4);
+        this.hiss(effects, at, 0.45, 0.3, 1200, 'lowpass');
+        break;
       case 'beam':
         if (this.often('beam', 0.2)) this.tone(effects, 'sine', 220, at, 1.1, 0.12);
         break;

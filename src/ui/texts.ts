@@ -66,6 +66,16 @@ export const MISSION: Record<string, [name: string, text: string]> = {
     'Riadiaci stroj, ktorý kedysi stavali na pomoc osadníkom. Odvtedy stavia už len sám seba.',
   ],
 };
+export const HAZARD: Record<string, string> = {
+  'ice-2': 'Snehová búrka: vietor znáša loď aj strely.',
+  'ice-3': 'Ľad praská. Z kruhov uhni, kým sa zaplnia.',
+  'lava-1': 'Zem vybuchuje. Kruhy ublížia aj nepriateľom.',
+  'lava-2': 'Letia tadiaľto nákladné lode plné kreditov. Nestrieľajú, ale ujdú.',
+  'lava-3': 'Lávové jazero vybuchuje často, stále sa hýb.',
+  'colony-1': 'Výpadok prúdu: vidíš len to, čo svieti.',
+  'colony-2': 'Mestom prechádzajú laserové brány, preleť medzerou.',
+  'colony-3': 'Úľ ťa skúša zastaviť laserovými bránami.',
+};
 export const BOSS: Partial<Record<EnemyKind, string>> = {
   icebreaker: 'Ľadoborec',
   smelter: 'Taviareň',

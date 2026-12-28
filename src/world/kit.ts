@@ -1,24 +1,32 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+/** Stroje trochu svietia samy, aby ich bolo vidno aj v najtmavšej krajine. */
 const paint = (color: string, extra: THREE.MeshLambertMaterialParameters = {}) =>
-  new THREE.MeshLambertMaterial({ color, flatShading: true, side: THREE.DoubleSide, ...extra });
+  new THREE.MeshLambertMaterial({
+    color,
+    emissive: color,
+    emissiveIntensity: 0.22,
+    flatShading: true,
+    side: THREE.DoubleSide,
+    ...extra,
+  });
 /** Svietiace časti prekračujú jas 1, aby ich zachytila žiara. */
 const glow = (color: string, power = 1.5) =>
   new THREE.MeshBasicMaterial({ color: new THREE.Color(color).multiplyScalar(power) });
 
 export const M = {
-  hull: paint('#c9d6ea'),
-  blue: paint('#2f7fe0'),
-  navy: paint('#28406e'),
-  red: paint('#e2463c'),
-  steel: paint('#6d7c98'),
-  dark: paint('#3d4863'),
-  gold: paint('#d9a930'),
-  rust: paint('#bb4a35'),
-  maroon: paint('#96304a'),
-  plum: paint('#6d4080'),
-  bone: paint('#b9a99a'),
+  hull: paint('#a9b3c2'),
+  blue: paint('#4a6289'),
+  navy: paint('#3d4c6c'),
+  red: paint('#b8402f'),
+  steel: paint('#7b879c'),
+  dark: paint('#3f4757'),
+  gold: paint('#a98c48'),
+  rust: paint('#8a5241'),
+  maroon: paint('#7d3c48'),
+  plum: paint('#5f4f78'),
+  bone: paint('#968c88'),
   rock: paint('#5b5f72'),
   glass: paint('#17304f', { emissive: '#1d6f9c', emissiveIntensity: 0.6 }),
   cyan: glow('#4fd8ff'),
@@ -81,6 +89,68 @@ export class Kit {
       }).rotateX(-Math.PI / 2);
       this.add(geometry, material, 0, y - thickness / 2, 0);
     }
+  }
+  /** Trup z priečnych rezov [z, polovica šírky, výška nad osou, hĺbka pod osou]. */
+  loft(material: Paint, sections: [number, number, number, number][], x = 0, y = 0) {
+    const rings = sections.map(([z, w, up, down]) =>
+      [
+        [-w, 0],
+        [-w * 0.45, up],
+        [w * 0.45, up],
+        [w, 0],
+        [w * 0.4, -down],
+        [-w * 0.4, -down],
+      ].map(([a, b]) => [a!, b!, z]),
+    );
+    const at: number[] = [];
+    const quad = (a: number[], b: number[], c: number[], d: number[]) =>
+      at.push(...a, ...b, ...c, ...a, ...c, ...d);
+    for (let i = 1; i < rings.length; i++)
+      for (let n = 0; n < 6; n++) {
+        const m = (n + 1) % 6;
+        quad(rings[i - 1]![n]!, rings[i]![n]!, rings[i]![m]!, rings[i - 1]![m]!);
+      }
+    for (const [ring, flip] of [
+      [rings[0]!, false],
+      [rings[rings.length - 1]!, true],
+    ] as const)
+      for (let n = 1; n < 5; n++)
+        at.push(...ring[0]!, ...ring[flip ? n + 1 : n]!, ...ring[flip ? n : n + 1]!);
+    return this.add(this.solid(at), material, x, y);
+  }
+  /** Zužujúce sa krídlo; koreň a špička sú [x, y, z predku, z zadku, hrúbka]. Pridá aj druhú stranu. */
+  wing(
+    material: Paint,
+    root: [number, number, number, number, number],
+    tip: [number, number, number, number, number],
+  ) {
+    for (const side of [1, -1]) {
+      const edge = ([x, y, front, back, thick]: number[]) => [
+        [x! * side, y!, front!],
+        [x! * side, y! + thick!, (front! + back! * 2) / 3],
+        [x! * side, y!, back!],
+        [x! * side, y! - thick! * 0.6, (front! + back! * 2) / 3],
+      ];
+      const [a, b] = [edge(root), edge(tip)];
+      const at: number[] = [];
+      for (let n = 0; n < 4; n++) {
+        const m = (n + 1) % 4;
+        at.push(...a[n]!, ...b[n]!, ...b[m]!, ...a[n]!, ...b[m]!, ...a[m]!);
+      }
+      at.push(...b[0]!, ...b[1]!, ...b[2]!, ...b[0]!, ...b[2]!, ...b[3]!);
+      // Na druhej strane by steny smerovali dovnútra.
+      if (side < 0)
+        for (let i = 0; i < at.length; i += 9)
+          for (let c = 0; c < 3; c++)
+            [at[i + 3 + c], at[i + 6 + c]] = [at[i + 6 + c]!, at[i + 3 + c]!];
+      this.add(this.solid(at), material);
+    }
+  }
+  private solid(at: number[]) {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+    geometry.computeVertexNormals();
+    return geometry;
   }
   /** Diely toho istého materiálu zlúči; čo sa má hýbať samo, treba vymenovať. */
   done(...live: THREE.Object3D[]): THREE.Group {

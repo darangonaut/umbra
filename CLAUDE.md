@@ -12,6 +12,10 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   `npm run balance` (rýchlejšie po jednom naraz cez `BOT=novice`; štyria boti rôznej šikovnosti); nikto sa nesmie zaseknúť a nešikovný má občas prehrať.
 - Schopnosti: 21 bodov, najviac dve vetvy, jedna z posledného radu, rozdelenie znova je zadarmo.
 - Po prehre ostávajú skúsenosti, kredity aj nálezy. Legendárne kusy sa nedajú kúpiť.
+- Každá misia má v `scenes.ts` vlastnú krajinu (`LOOKS`: tvar, farby, počasie, stavby) a väčšinou vlastnú prekážku
+  (`hazard` v `campaign.ts`: vietor, výbuchy, brány). Dve misie nesmú vyzerať rovnako (želanie autora).
+- Vzhľad má byť temný a nie detský (želanie autora): stroje sú z tlmeného kovu, trupy z rezov (`Kit.loft`, `Kit.wing`),
+  svetlá sú tenké štrbiny, žiadne guľaté oči ani sýte farby. Stroje trochu svietia samy, krajina pod nimi je vždy tmavšia.
 - `src/world/` len kreslí stav. Modely sú z tvarov v kóde (`models.ts`, `Kit`), žiadne súbory s grafikou.
   Nepriateľské strely sú vždy červené alebo oranžové s bielym stredom, hráčove modré, zelené a žlté; čitateľnosť má prednosť.
 - Texty sú v `src/ui/texts.ts` a v komponentoch, zatiaľ len po slovensky.

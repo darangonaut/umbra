@@ -45,6 +45,7 @@ import { Details, Tile } from './Item';
 import {
   BRANCH,
   DIFFICULTY,
+  HAZARD,
   MISSION,
   PROBLEM,
   SLOT,
@@ -137,9 +138,13 @@ function Missions({ game }: { game: Game }) {
   const [chosen, setChosen] = useState(next.mission);
   const [name, text] = MISSION[MISSIONS[chosen]!.id]!;
   const level = threat(difficulty, chosen);
+  const choose = (mission: number) => {
+    setChosen(mission);
+    game.preview(mission);
+  };
   const pick = (d: number) => {
     setDifficulty(d);
-    setChosen(Math.min(pilot.done[d]!, MISSIONS.length - 1));
+    choose(Math.min(pilot.done[d]!, MISSIONS.length - 1));
   };
   return (
     <section className="panel page missions">
@@ -163,7 +168,7 @@ function Missions({ game }: { game: Game }) {
               className={m.world}
               disabled={!missionOpen(pilot, difficulty, i)}
               aria-pressed={i === chosen}
-              onClick={() => setChosen(i)}
+              onClick={() => choose(i)}
             >
               <b>{MISSION[m.id]![0]}</b>
               <span>
@@ -178,6 +183,7 @@ function Missions({ game }: { game: Game }) {
         <div>
           <h2>{name}</h2>
           <p>{text}</p>
+          {HAZARD[MISSIONS[chosen]!.id] && <p className="warn">{HAZARD[MISSIONS[chosen]!.id]}</p>}
           <p className="quiet">
             Nepriatelia úrovne {level}. Odmena {short(reward(difficulty, chosen))} kreditov.
             {level > pilot.level + 6 && <strong> Na teba sú zatiaľ silní.</strong>}

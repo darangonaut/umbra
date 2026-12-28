@@ -107,7 +107,7 @@ export class Game {
       this.flight = null;
       this.paused = false;
       this.world.clear();
-      this.world.use(MISSIONS[frontier(this.pilot).mission]!.world);
+      this.world.use(MISSIONS[frontier(this.pilot).mission]!.id);
       this.sound.play('hangar');
       this.fresh = false;
       savePilot(this.pilot);
@@ -120,12 +120,17 @@ export class Game {
     this.go('hangar');
   }
 
+  /** Krajina vybranej misie je v hangári vidno hneď. */
+  preview(mission: number) {
+    this.world.use(MISSIONS[mission]!.id);
+  }
+
   launch(difficulty: number, mission: number) {
     this.sound.start();
     this.dress();
     this.world.clear();
-    const { world } = MISSIONS[mission]!;
-    this.world.use(world);
+    const { world, id } = MISSIONS[mission]!;
+    this.world.use(id);
     this.sound.play(world);
     this.flight = newFlight(loadout(this.pilot), difficulty, mission, Date.now() | 0);
     this.screen = 'flight';

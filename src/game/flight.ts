@@ -73,6 +73,22 @@ export interface Beam {
 }
 export const BEAM = { warn: 1.1, live: 0.7, width: 1.1 } as const;
 
+/** Výbuch spod zeme: kruh najprv varuje, potom zasiahne všetko nad sebou, aj nepriateľov. */
+export interface Vent {
+  x: number;
+  y: number;
+  age: number;
+  fired: boolean;
+}
+export const VENT = { warn: 1.5, live: 0.6, radius: 2.8 } as const;
+/** Brána cez celé pole, bezpečná je len medzera okolo `x`. */
+export interface Gate {
+  x: number;
+  y: number;
+  hit: boolean;
+}
+export const GATE = { half: 4.2, speed: 6 } as const;
+
 export interface Enemy {
   id: number;
   kind: EnemyKind;
@@ -128,6 +144,7 @@ export type FlightEvent =
   | { type: 'phase' }
   | { type: 'saved' }
   | { type: 'beam' }
+  | { type: 'vent'; x: number; y: number }
   | { type: 'end'; won: boolean };
 
 interface Spawn {
@@ -166,6 +183,11 @@ export interface Flight {
   shots: Shot[];
   bullets: Bullet[];
   beams: Beam[];
+  vents: Vent[];
+  gates: Gate[];
+  /** Sila bočného vetra, kladná fúka doprava. */
+  wind: number;
+  hazardIn: number;
   enemies: Enemy[];
   pickups: Pickup[];
   spawns: Spawn[];
@@ -241,6 +263,10 @@ export function newFlight(
     shots: [],
     bullets: [],
     beams: [],
+    vents: [],
+    gates: [],
+    wind: 0,
+    hazardIn: 9,
     enemies: [],
     pickups: [],
     spawns,
@@ -301,6 +327,7 @@ export function step(f: Flight, input: Input, dt = STEP) {
   const pace = f.bubble > 0 ? PERK.timeBubbleSlow : 1;
   f.bubble = Math.max(0, f.bubble - dt);
   if (f.state === 'flying') spawn(f);
+  moveHazards(f, dt * pace);
   moveEnemies(f, dt * pace);
   moveBullets(f, dt * pace);
   moveBeams(f, dt * pace);
@@ -321,6 +348,8 @@ function finish(f: Flight, won: boolean) {
   if (won) {
     f.bullets = [];
     f.beams = [];
+    f.vents = [];
+    f.gates = [];
   }
   f.events.push({ type: 'end', won });
 }
@@ -337,7 +366,7 @@ function moveShip(f: Flight, input: Input, dt: number) {
     x /= length;
     y /= length;
   }
-  f.x = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, f.x + x * speed * dt));
+  f.x = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, f.x + (x * speed + f.wind) * dt));
   f.y = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, f.y + y * speed * dt));
   f.lean += (x - f.lean) * Math.min(1, dt * 9);
 }
@@ -1000,7 +1029,7 @@ function moveBullets(f: Flight, dt: number) {
     .filter((slot) => f.ship.gear[slot]?.base === 'guard')
     .map((slot) => modulePlace(f, slot, 'guard'));
   for (const b of f.bullets) {
-    b.x += b.vx * dt;
+    b.x += (b.vx + f.wind * 0.5) * dt;
     b.y += b.vy * dt;
     if (!inside(b.x, b.y, 1.5)) b.dead = true;
     if (guards.some((g) => near(g.x, g.y, b.x, b.y, 0.9 + b.radius))) {
@@ -1026,6 +1055,54 @@ function moveBullets(f: Flight, dt: number) {
       f.energy = Math.min(f.ship.energy, f.energy + PERK.graze);
     }
   }
+}
+
+function moveHazards(f: Flight, dt: number) {
+  const { hazard } = f.mission;
+  if (hazard?.kind === 'wind') {
+    const calm = Math.min(1, Math.max(0, f.time - 4) / 3);
+    f.wind = calm * (Math.sin(f.time * 0.5) + Math.sin(f.time * 0.23 + 1)) * 5;
+  } else if (hazard) {
+    // Pri bossovi a po poslednej vlne už krajina mlčí.
+    const active = f.state === 'flying' && !f.boss && f.spawns.length > 0;
+    f.hazardIn -= dt;
+    if (active && f.hazardIn <= 0) {
+      f.hazardIn += hazard.every * (1 - f.difficulty * 0.08);
+      if (hazard.kind === 'gates')
+        f.gates.push({
+          x: between(f.rng, -FIELD.x * 0.7, FIELD.x * 0.7),
+          y: FIELD.y + 1,
+          hit: false,
+        });
+      else {
+        const x = f.x + between(f.rng, -8, 8);
+        f.vents.push({
+          x: Math.max(-FIELD.x, Math.min(FIELD.x, x)),
+          y: between(f.rng, -FIELD.y + 2, FIELD.y * 0.3),
+          age: 0,
+          fired: false,
+        });
+      }
+    }
+  }
+  for (const vent of f.vents) {
+    vent.age += dt;
+    if (vent.fired || vent.age < VENT.warn) continue;
+    vent.fired = true;
+    f.events.push({ type: 'vent', x: vent.x, y: vent.y });
+    if (near(vent.x, vent.y, f.x, f.y, VENT.radius + 0.3)) hurt(f, bulletPower(f) * 2, false);
+    for (const e of [...f.enemies])
+      if (near(vent.x, vent.y, e.x, e.y, VENT.radius + e.radius)) wound(f, e, e.max * 0.4, false);
+  }
+  f.vents = f.vents.filter((v) => v.age < VENT.warn + VENT.live);
+  for (const gate of f.gates) {
+    gate.y -= GATE.speed * dt;
+    if (!gate.hit && Math.abs(gate.y - f.y) < 0.6 && Math.abs(gate.x - f.x) > GATE.half) {
+      gate.hit = true;
+      hurt(f, bulletPower(f) * 2.2, false);
+    }
+  }
+  f.gates = f.gates.filter((g) => g.y > -FIELD.y - 2);
 }
 
 function moveBeams(f: Flight, dt: number) {

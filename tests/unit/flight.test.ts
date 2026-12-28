@@ -1,3 +1,4 @@
+import { LOOKS } from '@/world/scenes';
 import { describe, expect, it } from 'vitest';
 import { MISSIONS } from '@/game/campaign';
 import { newFlight, step, type Bullet, type Flight, type Input } from '@/game/flight';
@@ -161,6 +162,29 @@ describe('let', () => {
       f.events.length = 0;
     }
     expect(plasma).toBeGreaterThan(90);
+  });
+  it('výbuch spod zeme zraní len toho, kto ostane v kruhu', () => {
+    for (const away of [0, 6]) {
+      const f = flight([], 3);
+      f.vents = [{ x: f.x + away, y: f.y, age: 0, fired: false }];
+      run(f, 1);
+      expect(f.shield).toBe(f.ship.shield);
+      run(f, 0.6);
+      expect(f.shield < f.ship.shield).toBe(away === 0);
+    }
+  });
+  it('bránou sa dá preletieť medzerou, inak raz zasiahne', () => {
+    for (const away of [0, 8]) {
+      const f = flight([], 7);
+      f.ship.shieldRegen = 0;
+      f.gates = [{ x: f.x + away, y: f.y + 1, hit: false }];
+      run(f, 1);
+      expect(f.shield < f.ship.shield).toBe(away > 0);
+    }
+  });
+  it('každá misia má vlastnú krajinu', () => {
+    const looks = MISSIONS.map((m) => LOOKS[m.id]!);
+    expect(new Set(looks.map((l) => `${l.low}${l.liquid}`)).size).toBe(MISSIONS.length);
   });
   it('každá misia sa skončí aj bez jediného výstrelu, ak nemá bossa', () => {
     MISSIONS.forEach((m, i) => {

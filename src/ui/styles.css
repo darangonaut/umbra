@@ -34,7 +34,16 @@ body {
   height: 100dvh;
   touch-action: none;
 }
+/* Tmavé okraje držia pohľad v strede poľa. */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.5));
+}
 #root {
+  z-index: 1;
   position: fixed;
   inset: 0;
   pointer-events: none;

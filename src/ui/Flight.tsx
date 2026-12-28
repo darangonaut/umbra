@@ -3,7 +3,7 @@ import { MISSIONS } from '@/game/campaign';
 import { ENEMIES } from '@/game/enemies';
 import { progress } from '@/game/flight';
 import { MAX_LEVEL, xpNeeded } from '@/game/pilot';
-import { BOSS, DIFFICULTY, MISSION, TRAIT, short } from './texts';
+import { BOSS, DIFFICULTY, HAZARD, MISSION, TRAIT, short } from './texts';
 import type { Game } from './game';
 import { Icon } from './icons';
 import { Switches } from './Title';
@@ -93,7 +93,7 @@ export function FlightScreen({ game }: { game: Game }) {
       {f.time < 4.5 && !game.paused && (
         <div className="intro">
           <h2>{name}</h2>
-          <p>{text}</p>
+          <p>{HAZARD[f.mission.id] ?? text}</p>
         </div>
       )}
       {f.state === 'won' && (

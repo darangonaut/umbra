@@ -77,6 +77,8 @@ const SPEC = {
     ram: 2,
     attack: { fire: 'drop', every: 1.1, speed: 5 },
   },
+  /** Nákladná loď: nestrieľa, vezie kredity a po chvíli ujde. */
+  hauler: { hp: 210, radius: 1.9, xp: 16, credits: 110, speed: 6.5, ram: 2 },
   spinner: {
     hp: 200,
     radius: 1.6,

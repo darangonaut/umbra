@@ -1,5 +1,15 @@
 import { MISSIONS } from '@/game/campaign';
-import { BEAM, FIELD, newFlight, step, STEP, type Flight, type Input } from '@/game/flight';
+import {
+  BEAM,
+  FIELD,
+  newFlight,
+  step,
+  STEP,
+  type Flight,
+  type Input,
+  GATE,
+  VENT,
+} from '@/game/flight';
 import { MAX_POWER, SLOTS, kindOf, price, rating, spec, upgradePrice } from '@/game/items';
 import { MASTERIES, masteryProblem, type Branch } from '@/game/masteries';
 import {
@@ -70,6 +80,16 @@ function decide(f: Flight, skill: Skill): [number, number] {
       for (const beam of f.beams)
         if (beam.age < BEAM.warn + BEAM.live && Math.abs(beam.x - x) < 1.6 && y < beam.y)
           c += 14 * skill.dodge;
+      for (const v of f.vents)
+        if (
+          !v.fired &&
+          v.age + ahead > VENT.warn - 0.7 &&
+          Math.hypot(v.x - x, v.y - y) < VENT.radius + 0.8
+        )
+          c += 16 * skill.dodge;
+      for (const g of f.gates)
+        if (g.y > f.y - 1 && g.y - f.y < 12)
+          c += Math.max(0, Math.abs(g.x - x) - GATE.half + 1) * 1.5 * skill.dodge;
       c += Math.abs(wantX - x) * 0.09 + Math.abs(4.5 - FIELD.y - y) * 0.12;
     }
     if (c < cost) {

@@ -10,13 +10,18 @@ const browser = await chromium.launch({
 const flights = [
   [0, 15],
   [1, 40],
+  [2, 40],
+  [3, 36],
+  [4, 52],
+  [5, 34],
+  [6, 28],
+  [7, 44],
+  [8, 40],
   [2, 80],
-  [4, 28],
   [5, 84],
-  [6, 34],
   [8, 86],
 ].map(([mission, skip]) => ({
-  name: `let-${mission + 1}`,
+  name: `${skip > 70 ? 'boss' : 'let'}-${mission + 1}`,
   async shoot(page) {
     // Let sa pretočí dopredu priamo v simulácii, aby sa nečakalo minúty.
     await page.evaluate(
@@ -30,11 +35,12 @@ const flights = [
       },
       [mission, skip],
     );
+    const job = skip > 70 ? 'boss' : 'let';
     await page.mouse.move(600, 600);
     await page.waitForTimeout(3000);
     await page.mouse.move(800, 560, { steps: 5 });
     await page.waitForTimeout(3000);
-    await page.screenshot({ path: `${out}/let-${mission + 1}.png` });
+    await page.screenshot({ path: `${out}/${job}-${mission + 1}.png` });
   },
 }));
 const menu = {
@@ -159,11 +165,41 @@ const phone = {
       await page.getByRole('navigation').getByRole('button', { name: tab }).click();
       await page.screenshot({ path: `${out}/mobil-${file}.png` });
     }
-    await flights[2].shoot(page);
+    await flights[9].shoot(page);
     await page.screenshot({ path: `${out}/mobil-let.png` });
   },
 };
-const queue = [menu, fight, phone, ...flights].filter(
+/** Prekážky krajiny tesne pred zásahom. */
+const hazards = [
+  [
+    'vybuch',
+    3,
+    (f) =>
+      f.vents.push(
+        { x: -8, y: 2, age: 0.2, fired: false },
+        { x: 9, y: -3, age: -0.5, fired: false },
+      ),
+  ],
+  ['brana', 7, (f) => f.gates.push({ x: 5, y: 7, hit: false })],
+].map(([name, mission, add]) => ({
+  name,
+  async shoot(page) {
+    await page.evaluate(
+      ([m, code]) => {
+        const g = window.umbra;
+        g.launch(0, m);
+        const f = g.flight;
+        f.time = 6;
+        f.safe = 99;
+        new Function('f', `(${code})(f)`)(f);
+      },
+      [mission, add.toString()],
+    );
+    await page.waitForTimeout(1000);
+    await page.screenshot({ path: `${out}/${name}.png` });
+  },
+}));
+const queue = [...hazards, menu, fight, phone, ...flights].filter(
   (one) => !only.length || only.includes(one.name),
 );
 await Promise.all(
