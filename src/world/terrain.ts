@@ -81,7 +81,8 @@ interface Chunk {
 export class Terrain {
   readonly group = new THREE.Group();
   private readonly chunks: Chunk[] = [];
-  private readonly liquid: THREE.Mesh;
+  /** Dve rovnaké hladiny za sebou; keď jedna prejde dozadu, ide znova dopredu. */
+  readonly liquid: THREE.Mesh[];
   private readonly rock = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
   private readonly glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   private distance = 0;
@@ -117,17 +118,18 @@ export class Terrain {
     for (let i = 0; i < at.count; i++) {
       const x = at.getX(i);
       const z = at.getZ(i);
-      at.setXYZ(i, x + (hash(x, z) - 0.5) * 2.6, 0, z + (hash(z, x) - 0.5) * 2.6);
+      // Predný a zadný okraj majú rovnaký posun, aby na seba hladiny nadviazali.
+      const own = Math.round(z * 10) === LENGTH * CHUNKS * 5 ? -z : z;
+      at.setXYZ(i, x + (hash(x, own) - 0.5) * 2.6, 0, z + (hash(own, x) - 0.5) * 2.6);
     }
-    this.liquid = new THREE.Mesh(sea, this.glow);
-    this.liquid.position.set(0, DEPTH - 1.5, -LENGTH);
-    this.group.add(this.liquid);
+    this.liquid = [new THREE.Mesh(sea, this.glow), new THREE.Mesh(sea, this.glow)];
+    this.group.add(...this.liquid);
   }
 
   /** `length` je dĺžka misie v sekundách; v hangári sa ukáže jej druhá polovica. */
   use(look: Look, length?: number) {
     this.look = look;
-    this.liquid.position.y = DEPTH - 1.5 + look.level;
+    for (const mesh of this.liquid) mesh.position.y = DEPTH - 1.5 + look.level;
     // Každý let začne nad iným miestom.
     this.distance = Math.random() * 5000;
     this.span = (length ?? 90) * SCROLL;
@@ -160,14 +162,17 @@ export class Terrain {
       chunk.ground.position.set(0, DEPTH, z);
       chunk.props.position.set(0, DEPTH, z);
     }
-    this.liquid.position.z = -LENGTH + (this.distance % ((LENGTH * CHUNKS) / 50));
+    const whole = LENGTH * CHUNKS;
+    this.liquid.forEach((mesh, i) => {
+      mesh.position.z = (this.distance % whole) - LENGTH - i * whole;
+    });
     this.shimmer(time);
   }
 
   private shimmer(time: number) {
     const { look } = this;
     const base = new THREE.Color(look.liquid).multiplyScalar(look.liquidPower);
-    const geometry = this.liquid.geometry;
+    const { geometry } = this.liquid[0]!;
     const at = geometry.getAttribute('position');
     const color = geometry.getAttribute('color') as THREE.BufferAttribute;
     for (let i = 0; i < at.count; i += 3) {
