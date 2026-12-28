@@ -1,0 +1,219 @@
+export type PathId =
+  'down' | 'sine' | 'loopLeft' | 'loopRight' | 'hover' | 'cross' | 'boss' | 'part';
+
+/** Vzory streľby. */
+export type Fire =
+  'aimed' | 'fan' | 'ring' | 'spiral' | 'drop' | 'beam' | 'brood' | 'rain' | 'cross' | 'burst';
+export interface Attack {
+  fire: Fire;
+  every: number;
+  /** Počet striel, kde to vzor používa. */
+  count?: number;
+  speed?: number;
+}
+
+export interface EnemySpec {
+  hp: number;
+  radius: number;
+  xp: number;
+  credits: number;
+  /** Rýchlosť letu dole. */
+  speed: number;
+  /** Násobok poškodenia pri náraze. */
+  ram: number;
+  attack?: Attack;
+  /** Boss strieda útoky; s každou fázou pribudne ďalší. */
+  phases?: Attack[][];
+  parts?: { kind: EnemyKind; x: number; y: number }[];
+}
+
+const SPEC = {
+  dart: { hp: 11, radius: 0.8, xp: 3, credits: 4, speed: 8, ram: 1 },
+  fighter: {
+    hp: 42,
+    radius: 1.1,
+    xp: 9,
+    credits: 12,
+    speed: 7,
+    ram: 1.4,
+    attack: { fire: 'aimed', every: 1.7, speed: 9 },
+  },
+  wasp: { hp: 24, radius: 0.9, xp: 7, credits: 9, speed: 11, ram: 1.6 },
+  gunship: {
+    hp: 170,
+    radius: 1.8,
+    xp: 28,
+    credits: 40,
+    speed: 5,
+    ram: 2,
+    attack: { fire: 'fan', every: 1.9, count: 5, speed: 8 },
+  },
+  tower: {
+    hp: 75,
+    radius: 1.2,
+    xp: 13,
+    credits: 20,
+    speed: 4.5,
+    ram: 1.6,
+    attack: { fire: 'aimed', every: 1.9, speed: 8 },
+  },
+  mine: { hp: 34, radius: 1, xp: 5, credits: 8, speed: 3.6, ram: 2 },
+  rock: { hp: 80, radius: 1.5, xp: 5, credits: 6, speed: 5.5, ram: 2 },
+  sniper: {
+    hp: 80,
+    radius: 1.2,
+    xp: 17,
+    credits: 24,
+    speed: 6,
+    ram: 1.4,
+    attack: { fire: 'beam', every: 3.6 },
+  },
+  bomber: {
+    hp: 120,
+    radius: 1.6,
+    xp: 20,
+    credits: 28,
+    speed: 5,
+    ram: 2,
+    attack: { fire: 'drop', every: 1.1, speed: 5 },
+  },
+  spinner: {
+    hp: 200,
+    radius: 1.6,
+    xp: 32,
+    credits: 44,
+    speed: 5,
+    ram: 2,
+    attack: { fire: 'spiral', every: 0.22, count: 2, speed: 6.5 },
+  },
+  carrier: {
+    hp: 280,
+    radius: 2.3,
+    xp: 40,
+    credits: 60,
+    speed: 4,
+    ram: 2.4,
+    attack: { fire: 'brood', every: 2.6 },
+  },
+  warden: {
+    hp: 260,
+    radius: 1.8,
+    xp: 38,
+    credits: 52,
+    speed: 5,
+    ram: 2,
+    attack: { fire: 'ring', every: 2.4, count: 14, speed: 6 },
+  },
+  cannon: {
+    hp: 300,
+    radius: 1.4,
+    xp: 30,
+    credits: 60,
+    speed: 0,
+    ram: 2,
+    attack: { fire: 'aimed', every: 1.5, speed: 9 },
+  },
+  furnace: {
+    hp: 340,
+    radius: 1.5,
+    xp: 36,
+    credits: 70,
+    speed: 0,
+    ram: 2,
+    attack: { fire: 'drop', every: 1.3, speed: 6 },
+  },
+  pylon: {
+    hp: 340,
+    radius: 1.4,
+    xp: 40,
+    credits: 80,
+    speed: 0,
+    ram: 2,
+    attack: { fire: 'fan', every: 2.6, count: 3, speed: 7 },
+  },
+  icebreaker: {
+    hp: 1500,
+    radius: 3.6,
+    xp: 160,
+    credits: 420,
+    speed: 4,
+    ram: 3,
+    parts: [
+      { kind: 'cannon', x: -5.4, y: -0.6 },
+      { kind: 'cannon', x: 5.4, y: -0.6 },
+    ],
+    phases: [
+      [{ fire: 'fan', every: 1.5, count: 7, speed: 7.5 }],
+      [
+        { fire: 'ring', every: 1.7, count: 18, speed: 6.5 },
+        { fire: 'beam', every: 3.2 },
+      ],
+      [
+        { fire: 'spiral', every: 0.14, count: 3, speed: 7 },
+        { fire: 'burst', every: 1.6, count: 5, speed: 11 },
+      ],
+    ],
+  },
+  smelter: {
+    hp: 2000,
+    radius: 3.8,
+    xp: 200,
+    credits: 520,
+    speed: 4,
+    ram: 3,
+    parts: [
+      { kind: 'furnace', x: -6.2, y: 0 },
+      { kind: 'furnace', x: 6.2, y: 0 },
+    ],
+    phases: [
+      [{ fire: 'rain', every: 0.28, speed: 6 }],
+      [
+        { fire: 'cross', every: 0.2, count: 4, speed: 6.5 },
+        { fire: 'burst', every: 2, count: 6, speed: 10 },
+      ],
+      [
+        { fire: 'rain', every: 0.2, speed: 7.5 },
+        { fire: 'beam', every: 2.4 },
+        { fire: 'ring', every: 2.2, count: 16, speed: 6 },
+      ],
+    ],
+  },
+  mother: {
+    hp: 2150,
+    radius: 4.2,
+    xp: 260,
+    credits: 700,
+    speed: 4,
+    ram: 3,
+    parts: [
+      { kind: 'pylon', x: -7, y: 1 },
+      { kind: 'pylon', x: 7, y: 1 },
+      { kind: 'cannon', x: -3.6, y: -3.4 },
+      { kind: 'cannon', x: 3.6, y: -3.4 },
+    ],
+    phases: [
+      [
+        { fire: 'ring', every: 1.6, count: 20, speed: 6 },
+        { fire: 'brood', every: 4 },
+      ],
+      [
+        { fire: 'spiral', every: 0.13, count: 4, speed: 6.5 },
+        { fire: 'beam', every: 2.6 },
+      ],
+      [
+        { fire: 'cross', every: 0.16, count: 5, speed: 7 },
+        { fire: 'burst', every: 1.7, count: 7, speed: 11 },
+        { fire: 'brood', every: 5 },
+      ],
+    ],
+  },
+} as const;
+export type EnemyKind = keyof typeof SPEC;
+export const ENEMIES: Record<EnemyKind, EnemySpec> = SPEC as unknown as Record<
+  EnemyKind,
+  EnemySpec
+>;
+
+/** Silnejšie kusy majú jednu z týchto vlastností, na vyšších obťažnostiach dve. */
+export const TRAITS = ['fast', 'tough', 'furious', 'volatile'] as const;
+export type Trait = (typeof TRAITS)[number];

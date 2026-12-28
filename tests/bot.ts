@@ -1,0 +1,199 @@
+import { MISSIONS } from '@/game/campaign';
+import { BEAM, FIELD, newFlight, step, STEP, type Flight, type Input } from '@/game/flight';
+import { MAX_POWER, SLOTS, kindOf, price, rating, spec, upgradePrice } from '@/game/items';
+import { MASTERIES, masteryProblem, type Branch } from '@/game/masteries';
+import {
+  buy,
+  demand,
+  equip,
+  frontier,
+  learn,
+  loadout,
+  newPilot,
+  sell,
+  settle,
+  upgrade,
+  type Pilot,
+  type Report,
+} from '@/game/pilot';
+
+export interface Skill {
+  /** Ako často sa bot rozhoduje; človek má reakciu okolo štvrť sekundy. */
+  react: number;
+  /** Koľko smerov si všimne. */
+  dodge: number;
+}
+export const SKILLS = {
+  clumsy: { react: 0.6, dodge: 0.25 },
+  novice: { react: 0.4, dodge: 0.6 },
+  average: { react: 0.22, dodge: 1 },
+  good: { react: 0.1, dodge: 1.3 },
+} satisfies Record<string, Skill>;
+
+const MOVES: [number, number][] = [
+  [0, 0],
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [0.7, 0.7],
+  [-0.7, 0.7],
+  [0.7, -0.7],
+  [-0.7, -0.7],
+];
+
+/** Vyberie smer s najmenším očakávaným poškodením, inak ide pod cieľ. */
+function decide(f: Flight, skill: Skill): [number, number] {
+  const goal = f.enemies
+    .filter((e) => !e.guarded && e.y > f.y)
+    .sort((a, b) => a.y - b.y || a.id - b.id)[0];
+  const loot = f.pickups
+    .filter((p) => p.y < 4)
+    .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
+  const wantX = loot && Math.hypot(loot.x - f.x, loot.y - f.y) < 7 ? loot.x : (goal?.x ?? 0);
+  let best: [number, number] = [0, 0];
+  let cost = Infinity;
+  for (const [mx, my] of MOVES) {
+    let c = 0;
+    for (const ahead of [0.12, 0.25, 0.4, 0.6]) {
+      const reach = Math.min(ahead, 0.35) * f.ship.speed;
+      const x = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, f.x + mx * reach));
+      const y = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, f.y + my * reach));
+      for (const b of f.bullets) {
+        const d = Math.hypot(b.x + b.vx * ahead - x, b.y + b.vy * ahead - y);
+        if (d < b.radius + 1.2) c += (12 * skill.dodge) / (0.3 + d);
+      }
+      for (const e of f.enemies) {
+        const d = Math.hypot(e.x - x, e.y - 6 * ahead - y);
+        if (d < e.radius + 1.8) c += (20 * skill.dodge) / (0.3 + d);
+      }
+      for (const beam of f.beams)
+        if (beam.age < BEAM.warn + BEAM.live && Math.abs(beam.x - x) < 1.6 && y < beam.y)
+          c += 14 * skill.dodge;
+      c += Math.abs(wantX - x) * 0.09 + Math.abs(-7.5 - y) * 0.12;
+    }
+    if (c < cost) {
+      cost = c;
+      best = [mx, my];
+    }
+  }
+  return best;
+}
+
+/** Najnižší stav trupu počas posledného letu. */
+let lowest = 1;
+
+export function fly(
+  pilot: Pilot,
+  difficulty: number,
+  mission: number,
+  seed: number,
+  skill: Skill,
+): Flight {
+  const f = newFlight(loadout(pilot), difficulty, mission, seed);
+  const input: Input = { x: 0, y: 0, target: null, fire: true, bomb: false };
+  let wait = 0;
+  lowest = 1;
+  while (f.after < 4 && f.time < 400) {
+    wait -= STEP;
+    if (wait <= 0) {
+      wait = skill.react;
+      [input.x, input.y] = decide(f, skill);
+      input.bomb = f.bombs > 0 && f.hull < f.ship.hull * 0.45 && f.bullets.length > 8;
+    }
+    step(f, input);
+    f.events.length = 0;
+    lowest = Math.min(lowest, f.hull / f.ship.hull);
+  }
+  return f;
+}
+
+export const report = (f: Flight): Report => ({
+  won: f.state === 'won',
+  difficulty: f.difficulty,
+  mission: f.missionIndex,
+  xp: f.xp,
+  credits: f.credits,
+  loot: f.loot,
+});
+
+/** Nákupy a montáž ako rozumný, nie dokonalý hráč. */
+export function manage(pilot: Pilot, branches: [Branch, Branch] = ['weapons', 'defense']) {
+  const fits = () => demand(pilot.gear) <= loadout(pilot).energyRegen * 1.15;
+  const wear = () => {
+    for (const slot of SLOTS) {
+      const options = pilot.bag
+        .filter((i) => spec(i.base).kind === kindOf(slot))
+        .sort((a, b) => rating(b) - rating(a));
+      const best = options[0];
+      const now = pilot.gear[slot];
+      if (!best || (now && rating(best) <= rating(now))) continue;
+      equip(pilot, best.id, slot);
+      if (now && !fits() && spec(best.base).gun) equip(pilot, now.id, slot);
+    }
+  };
+  wear();
+  for (const item of [...pilot.stock]) {
+    const slot = SLOTS.find(
+      (s) =>
+        kindOf(s) === spec(item.base).kind &&
+        (!pilot.gear[s] || rating(item) > rating(pilot.gear[s]) * 1.25),
+    );
+    if (slot && price(item) < pilot.credits * 0.7) buy(pilot, item.id);
+  }
+  wear();
+  for (const item of [...pilot.bag]) sell(pilot, item.id);
+  for (let i = 0; i < 60; i++) {
+    const cheapest = Object.values(pilot.gear)
+      .filter((it) => it.power < MAX_POWER)
+      .sort((a, b) => upgradePrice(a) - upgradePrice(b))[0];
+    if (!cheapest || !upgrade(pilot, cheapest.id)) break;
+  }
+  const order = [...MASTERIES]
+    .filter((m) => branches.includes(m.branch))
+    .sort((a, b) => b.row - a.row);
+  for (;;) {
+    const one = order.find((m) => !masteryProblem(pilot.masteries, pilot.level, m.id));
+    if (!one) break;
+    learn(pilot, one.id);
+  }
+}
+
+export interface Log {
+  difficulty: number;
+  mission: number;
+  tries: number;
+  level: number;
+  time: number;
+  hull: number;
+  kills: number;
+}
+
+export function campaign(seed: number, skill: Skill, branches?: [Branch, Branch], limit = 160) {
+  const pilot = newPilot(seed);
+  const log: Log[] = [];
+  let tries = 0;
+  let flights = 0;
+  while (flights < limit) {
+    const { difficulty, mission } = frontier(pilot);
+    if (pilot.done[difficulty]! >= MISSIONS.length) break;
+    manage(pilot, branches);
+    const f = fly(pilot, difficulty, mission, seed * 1000 + flights, skill);
+    flights++;
+    tries++;
+    settle(pilot, report(f));
+    if (f.state === 'won') {
+      log.push({
+        difficulty,
+        mission,
+        tries,
+        level: pilot.level,
+        time: Math.round(f.time),
+        hull: Math.round(100 * lowest),
+        kills: Math.round((100 * f.kills) / f.total),
+      });
+      tries = 0;
+    }
+  }
+  return { pilot, log, flights };
+}

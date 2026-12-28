@@ -1,0 +1,262 @@
+import { DIFFICULTIES, MISSIONS, threat } from './campaign';
+import {
+  MAX_POWER,
+  SLOTS,
+  kindOf,
+  makeItem,
+  growth,
+  price,
+  rollRarity,
+  sellPrice,
+  spec,
+  itemScale,
+  upgradePrice,
+  type Item,
+  type Slot,
+} from './items';
+import { mastery, masteryProblem } from './masteries';
+import type { Rng } from './random';
+import { PERK, STATS, type Perk, type Stat } from './stats';
+
+export const MAX_LEVEL = 100;
+export const BAG = 40;
+const STOCK = 8;
+
+export interface Pilot {
+  version: 1;
+  rng: Rng;
+  level: number;
+  /** Skúsenosti od začiatku terajšej úrovne. */
+  xp: number;
+  credits: number;
+  nextId: number;
+  gear: Partial<Record<Slot, Item>>;
+  bag: Item[];
+  stock: Item[];
+  masteries: string[];
+  /** Koľko misií je dohraných na každej obťažnosti. */
+  done: number[];
+}
+
+/** Rastie rovnako rýchlo ako odmeny za nepriateľov, preto tempo postupu ostáva po celú hru podobné. */
+export const xpGrowth = (level: number) => 1.055 ** (level - 1);
+export const xpNeeded = (level: number) =>
+  Math.round(165 * xpGrowth(level) * Math.min(1, 0.45 + level * 0.04));
+
+export function newPilot(seed: number): Pilot {
+  const pilot: Pilot = {
+    version: 1,
+    rng: { seed },
+    level: 1,
+    xp: 0,
+    credits: 150,
+    nextId: 1,
+    gear: {},
+    bag: [],
+    stock: [],
+    masteries: [],
+    done: Array.from({ length: DIFFICULTIES }, () => 0),
+  };
+  const start = { front: 'pulse', shield: 'veil', generator: 'reactor', hull: 'falcon' } as const;
+  for (const [slot, base] of Object.entries(start) as [Slot, 'pulse'][])
+    pilot.gear[slot] = own(pilot, makeItem(pilot.rng, 1, 0, base));
+  restock(pilot);
+  return pilot;
+}
+
+function own(pilot: Pilot, item: Item): Item {
+  return { ...item, id: pilot.nextId++ };
+}
+
+/** Vráti počet získaných úrovní. */
+export function gainXp(pilot: Pick<Pilot, 'level' | 'xp'>, amount: number): number {
+  const before = pilot.level;
+  if (pilot.level >= MAX_LEVEL) return 0;
+  pilot.xp += amount;
+  while (pilot.level < MAX_LEVEL && pilot.xp >= xpNeeded(pilot.level)) {
+    pilot.xp -= xpNeeded(pilot.level);
+    pilot.level++;
+  }
+  if (pilot.level >= MAX_LEVEL) pilot.xp = 0;
+  return pilot.level - before;
+}
+
+export const difficultyOpen = (pilot: Pilot, difficulty: number) =>
+  difficulty === 0 || (pilot.done[difficulty - 1] ?? 0) >= MISSIONS.length;
+export const missionOpen = (pilot: Pilot, difficulty: number, mission: number) =>
+  difficultyOpen(pilot, difficulty) && mission <= (pilot.done[difficulty] ?? 0);
+
+/** Najťažšia misia, ktorú si pilot otvoril; podľa nej je tovar v obchode. */
+export function frontier(pilot: Pilot): { difficulty: number; mission: number } {
+  let difficulty = 0;
+  while (difficulty < DIFFICULTIES - 1 && difficultyOpen(pilot, difficulty + 1)) difficulty++;
+  return { difficulty, mission: Math.min(pilot.done[difficulty]!, MISSIONS.length - 1) };
+}
+
+export function restock(pilot: Pilot) {
+  const { difficulty, mission } = frontier(pilot);
+  const level = threat(difficulty, mission);
+  pilot.stock = Array.from({ length: STOCK }, () =>
+    // Legendárne kusy sa nedajú kúpiť, len nájsť.
+    own(pilot, makeItem(pilot.rng, level, Math.min(3, rollRarity(pilot.rng, 0.3)) as 0)),
+  );
+  // Prvá návšteva obchodu musí mať niečo, čo si nováčik môže hneď namontovať.
+  if (difficulty === 0 && mission === 0) {
+    pilot.stock[0] = own(pilot, makeItem(pilot.rng, 1, 0, 'flank'));
+    pilot.stock[1] = own(pilot, makeItem(pilot.rng, 1, 0, 'drone'));
+  }
+}
+
+export function buy(pilot: Pilot, id: number): boolean {
+  const item = pilot.stock.find((one) => one.id === id);
+  if (!item || pilot.credits < price(item) || pilot.bag.length >= BAG) return false;
+  pilot.credits -= price(item);
+  pilot.stock = pilot.stock.filter((one) => one !== item);
+  pilot.bag.push(item);
+  return true;
+}
+
+export function sell(pilot: Pilot, id: number): boolean {
+  const item = pilot.bag.find((one) => one.id === id);
+  if (!item) return false;
+  pilot.credits += sellPrice(item);
+  pilot.bag = pilot.bag.filter((one) => one !== item);
+  return true;
+}
+
+export function equip(pilot: Pilot, id: number, slot: Slot): boolean {
+  const item = pilot.bag.find((one) => one.id === id);
+  if (!item || spec(item.base).kind !== kindOf(slot)) return false;
+  const old = pilot.gear[slot];
+  pilot.bag = pilot.bag.filter((one) => one !== item);
+  if (old) pilot.bag.push(old);
+  pilot.gear[slot] = item;
+  return true;
+}
+
+export function upgrade(pilot: Pilot, id: number): boolean {
+  const item = [...Object.values(pilot.gear), ...pilot.bag].find((one) => one.id === id);
+  if (!item || item.power >= MAX_POWER || pilot.credits < upgradePrice(item)) return false;
+  pilot.credits -= upgradePrice(item);
+  item.power++;
+  return true;
+}
+
+export function learn(pilot: Pilot, id: string): boolean {
+  if (masteryProblem(pilot.masteries, pilot.level, id)) return false;
+  pilot.masteries.push(id);
+  return true;
+}
+/** Zadarmo, aby sa dali skúšať rôzne zostavy. */
+export const forget = (pilot: Pilot) => {
+  pilot.masteries = [];
+};
+
+/** Všetko, čo let potrebuje vedieť o lodi. */
+export interface Loadout {
+  level: number;
+  xp: number;
+  gear: Partial<Record<Slot, Item>>;
+  stats: Record<Stat, number>;
+  perks: Set<Perk>;
+  hull: number;
+  shield: number;
+  shieldRegen: number;
+  shieldDelay: number;
+  energy: number;
+  energyRegen: number;
+  speed: number;
+}
+
+/** Zbroj a kritické zásahy majú strop, inak by sa loď stala nezraniteľnou. */
+const CAPS: Partial<Record<Stat, number>> = { armor: 0.45, crit: 0.75, speed: 0.4 };
+
+export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'>): Loadout {
+  const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
+  const perks = new Set<Perk>();
+  stats.crit = 0.05;
+  stats.critDamage = 0.5;
+  // Každá úroveň niečo dá, aj keď práve nepribudol bod do stromu.
+  stats.damage = (pilot.level - 1) * 0.01;
+  stats.hull = (pilot.level - 1) * 0.01;
+  stats.shield = (pilot.level - 1) * 0.005;
+  for (const item of Object.values(pilot.gear)) {
+    for (const { stat, value } of item.affixes) stats[stat] += value;
+    if (item.special) perks.add(item.special);
+  }
+  for (const id of pilot.masteries) {
+    const one = mastery(id);
+    if (one?.perk) perks.add(one.perk);
+    for (const [stat, value] of Object.entries(one?.bonus ?? {})) stats[stat as Stat] += value;
+  }
+  if (perks.has('bastion')) stats.shield += PERK.bastion;
+  for (const [stat, cap] of Object.entries(CAPS))
+    stats[stat as Stat] = Math.min(cap, stats[stat as Stat]);
+
+  const { hull, shield, generator } = pilot.gear;
+  const body = hull ? spec(hull.base).hull! : { size: 60, speed: 1 };
+  const field = shield && spec(shield.base).shield!;
+  const source = generator && spec(generator.base).generator!;
+  const strength = (item?: Item) => (item ? itemScale(item) : 1);
+  const flow =
+    (generator ? 1 + generator.power * 0.07 + generator.rarity * 0.04 : 1) * (1 + stats.energy);
+  return {
+    level: pilot.level,
+    xp: pilot.xp,
+    gear: pilot.gear,
+    stats,
+    perks,
+    hull: body.size * strength(hull) * (1 + stats.hull),
+    shield: field ? field.size * strength(shield) * (1 + stats.shield) : 0,
+    shieldRegen: field ? field.regen * strength(shield) * (1 + stats.shieldRegen) : 0,
+    shieldDelay: (field?.delay ?? 0) * (perks.has('quickShield') ? 1 - PERK.quickShield : 1),
+    energy: (source?.pool ?? 20) * flow,
+    energyRegen: (source?.regen ?? 5) * flow,
+    speed: 19 * body.speed * (1 + stats.speed),
+  };
+}
+
+/** Odber zbraní pri nepretržitej streľbe, na porovnanie s generátorom. */
+export function demand(gear: Loadout['gear'], rate = 0): number {
+  return SLOTS.reduce((sum, slot) => {
+    const item = gear[slot];
+    const gun = item && spec(item.base).gun;
+    return sum + (gun ? gun.draw * drawScale(item) * (1 + rate) : 0);
+  }, 0);
+}
+export const drawScale = (item: Item) => 1 + item.power * 0.06;
+
+export interface Report {
+  won: boolean;
+  difficulty: number;
+  mission: number;
+  xp: number;
+  credits: number;
+  loot: Item[];
+}
+
+/** Čo pilot vyletel, to mu ostáva aj po prehre. Vráti kusy predané pre plný sklad. */
+export function settle(pilot: Pilot, report: Report): { levels: number; sold: Item[] } {
+  const levels = gainXp(pilot, report.xp);
+  pilot.credits += Math.round(report.credits);
+  if (report.won) {
+    const done = pilot.done[report.difficulty] ?? 0;
+    pilot.done[report.difficulty] = Math.max(done, report.mission + 1);
+    pilot.credits += reward(report.difficulty, report.mission);
+  }
+  const sold: Item[] = [];
+  for (const item of report.loot
+    .map((one) => own(pilot, one))
+    .sort((a, b) => b.rarity - a.rarity)) {
+    if (pilot.bag.length < BAG) pilot.bag.push(item);
+    else {
+      sold.push(item);
+      pilot.credits += sellPrice(item);
+    }
+  }
+  restock(pilot);
+  return { levels, sold };
+}
+
+export const reward = (difficulty: number, mission: number) =>
+  Math.round(220 * growth(threat(difficulty, mission)));
