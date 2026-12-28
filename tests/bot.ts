@@ -144,6 +144,7 @@ export const report = (f: Flight): Report => ({
   credits: f.credits,
   loot: f.loot,
   kills: f.kills,
+  total: f.total,
 });
 
 /** Nákupy a montáž ako rozumný, nie dokonalý hráč. */

@@ -58,8 +58,9 @@ const P = {
   window: lamp('#c98f45'),
   neon: lamp('#3a6fd0'),
   pink: lamp('#a83a8c'),
+  bulb: lamp('#5b3a96'),
   toxic: lamp('#2f9a5c'),
-  signal: lamp('#a32338'),
+  signal: lamp('#6b2733'),
 };
 
 const spikes = (
@@ -155,7 +156,7 @@ const arch = (k: Kit, { x, y, z, size, a }: Place, material: THREE.Material) => 
 };
 const pod = (k: Kit, { x, y, z, size, a }: Place) => {
   k.gem(P.flesh, 1.2 * size, x, y + 0.5, z, 1);
-  k.gem(a < 0.6 ? P.pink : P.bone, 0.4 * size, x, y + 1.7 * size, z);
+  k.gem(a < 0.6 ? P.bulb : P.bone, 0.4 * size, x, y + 1.7 * size, z);
 };
 
 const night = {
@@ -285,16 +286,16 @@ export const LOOKS: Record<string, Look> = {
     ground: '#081411',
     moon: '#b5e6d4',
     lamp: '#d8fff0',
-    low: '#111917',
-    high: '#364240',
+    low: '#16211e',
+    high: '#43524e',
     liquid: '#1b7a50',
     liquidPower: 0.45,
-    light: 0.42,
-    crowd: 28,
+    light: 0.62,
+    crowd: 40,
     dust: { color: '#a5e8c8', size: 0.1, speed: 4, drift: 0 },
     prop: (k, p) =>
       p.roll < 0.6
-        ? house(k, p, 1.6 + p.a * 1.8, P.window, 0.5)
+        ? house(k, p, 1.6 + p.a * 1.8, P.window, 0.85)
         : p.roll < 0.78
           ? dome(k, p)
           : p.roll < 0.9

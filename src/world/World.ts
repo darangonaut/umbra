@@ -26,6 +26,9 @@ const SPARKS = 900;
 const SHARDS = 260;
 const DUST = 260;
 const FLASHES = 4;
+const STREAKS = 90;
+/** Aká časť šírky poľa je vidno na telefóne. */
+const NARROW = 0.56;
 export const RARITY_COLOR: Record<Rarity, string> = {
   0: '#b8c4d8',
   1: '#5fd08a',
@@ -38,10 +41,10 @@ const SHOT: Record<ShotKind, { color: string; size: [number, number, number] }> 
   bolt: { color: '#6fe0ff', size: [0.12, 0.12, 0.55] },
   lance: { color: '#9dfcff', size: [0.16, 0.16, 2.2] },
   plasma: { color: '#7d8bff', size: [0.55, 0.55, 0.55] },
-  rocket: { color: '#ffe07a', size: [0.17, 0.17, 0.42] },
+  rocket: { color: '#7fe0c8', size: [0.17, 0.17, 0.42] },
   wave: { color: '#6dffc4', size: [0.3, 0.15, 0.3] },
   mirror: { color: '#ffffff', size: [0.2, 0.2, 0.4] },
-  spark: { color: '#ffa94d', size: [0.15, 0.15, 0.35] },
+  spark: { color: '#9fd0ff', size: [0.15, 0.15, 0.35] },
 };
 
 interface Spark {
@@ -96,9 +99,13 @@ export class World {
   private readonly sparks: THREE.InstancedMesh;
   private readonly shards: THREE.InstancedMesh;
   private readonly dust: THREE.Points;
+  private readonly streaks: THREE.InstancedMesh;
   private readonly shield: THREE.Mesh;
   private readonly beams: THREE.Mesh[] = [];
-  private readonly enemies = new Map<number, { model: THREE.Group; halo: THREE.Mesh | null }>();
+  private readonly enemies = new Map<
+    number,
+    { model: THREE.Group; halo: THREE.Mesh | null; size: number }
+  >();
   private readonly pickups = new Map<Pickup, THREE.Mesh>();
   private readonly modules: { slot: 'left' | 'right'; model: THREE.Group; item: Item }[] = [];
   private ship = new THREE.Group();
@@ -175,6 +182,12 @@ export class World {
       SHARDS,
     );
 
+    this.streaks = instanced(
+      new THREE.BoxGeometry(0.05, 0.05, 1),
+      glowing({ opacity: 0.5 }),
+      STREAKS,
+    );
+
     this.shield = new THREE.Mesh(
       new THREE.IcosahedronGeometry(2.1, 1),
       glowing({ color: '#3fa9ff', wireframe: true, opacity: 0 }),
@@ -239,7 +252,11 @@ export class World {
         [-1, 1],
         [1, 1],
       ].every(([x, y]) => {
-        const p = new THREE.Vector3(x! * FIELD.x, 0, -y! * FIELD.y).project(this.camera);
+        const p = new THREE.Vector3(
+          x! * FIELD.x * (this.tall ? NARROW : 1),
+          0,
+          -y! * FIELD.y,
+        ).project(this.camera);
         return Math.abs(p.x) < 0.985 && Math.abs(p.y) < 0.985;
       });
       if (ok) far = mid;
@@ -247,9 +264,18 @@ export class World {
     }
     return far;
   }
+  /** Na výšku sa celé pole nezmestí tak, aby bolo niečo vidno: ukáže sa časť a kamera ide za loďou. */
+  private get tall() {
+    return this.camera.aspect < 0.8;
+  }
+  private get follow() {
+    return this.tall ? 1 - NARROW : 0.04;
+  }
   private aim(distance: number) {
-    this.camera.position.set(0, distance * 0.93, distance * 0.37 + 0.6);
-    this.camera.lookAt(0, 0, 0.6);
+    // Hore treba miesto na ukazovatele, preto je pole na výšku nižšie.
+    const middle = this.tall ? -3 : 0.6;
+    this.camera.position.set(0, distance * 0.93, distance * 0.37 + middle);
+    this.camera.lookAt(0, 0, middle);
   }
 
   /** Krajina podľa označenia misie. */
@@ -353,13 +379,14 @@ export class World {
 
   private placeCamera(flight: Flight | null, dt: number) {
     this.aim(this.distance);
+    const side = (flight?.x ?? 0) * this.follow;
     const wide = this.camera.aspect > 1.2;
     const near = new THREE.Vector3(wide ? -2.2 : 0, 6, 12.5);
-    const look = new THREE.Vector3(wide ? -3.4 : 0, wide ? -0.6 : -2.4, 0);
+    const look = new THREE.Vector3(wide ? -3.4 : 0, wide ? -0.6 : -4, 0);
     const ease = this.zoom * this.zoom * (3 - 2 * this.zoom);
-    const from = this.camera.position.clone().add(new THREE.Vector3((flight?.x ?? 0) * 0.04, 0, 0));
+    const from = this.camera.position.clone().add(new THREE.Vector3(side, 0, 0));
     this.camera.position.copy(near.lerp(from, ease));
-    this.camera.lookAt(look.lerp(new THREE.Vector3((flight?.x ?? 0) * 0.04, 0, 0.6), ease));
+    this.camera.lookAt(look.lerp(new THREE.Vector3(side, 0, this.tall ? -3 : 0.6), ease));
     this.shake = Math.max(0, this.shake - dt * 2.2);
     const kick = this.shake * this.shake * 0.7;
     this.camera.position.x += Math.sin(this.clock * 71) * kick;
@@ -372,9 +399,7 @@ export class World {
     if (flight) {
       ship.position.set(flight.x, 0, -flight.y);
       ship.rotation.set(0, 0, -flight.lean * 0.55);
-      ship.visible =
-        flight.state !== 'lost' &&
-        (flight.safe <= 0 || flight.time < 2 || Math.sin(this.clock * 45) > -0.4);
+      ship.visible = flight.state !== 'lost';
     } else {
       ship.position.set(0, idle * 0.14, 0);
       ship.rotation.set(0, 0.55, Math.sin(this.clock * 0.7) * 0.1);
@@ -404,7 +429,9 @@ export class World {
     this.shield.rotation.y = this.clock;
     const strength = flight ? flight.shield / (flight.ship.shield || 1) : 0;
     (this.shield.material as THREE.MeshBasicMaterial).opacity = ship.visible
-      ? strength * 0.1 + this.shieldFlash
+      ? strength * 0.1 +
+        this.shieldFlash +
+        (flight && flight.safe > 0 && flight.time > 2 ? 0.45 : 0)
       : 0;
   }
 
@@ -426,8 +453,8 @@ export class World {
         model.traverse((one) => {
           if (one instanceof THREE.Mesh) one.userData.paint = one.material;
         });
-        model.scale.setScalar((e.radius / ENEMIES[e.kind].radius) * (e.traits.length ? 1.15 : 1));
-        entry = { model, halo };
+        const size = (e.radius / ENEMIES[e.kind].radius) * (e.traits.length ? 1.15 : 1);
+        entry = { model, halo, size };
         this.enemies.set(e.id, entry);
         this.scene.add(model);
       }
@@ -441,7 +468,13 @@ export class World {
         model.rotation.z += (Math.max(-0.6, Math.min(0.6, -lean * 0.05)) - model.rotation.z) * 0.15;
       const spin = model.getObjectByName('spin');
       if (spin) spin.rotation.y = e.age * (e.kind === 'spinner' ? 3 : 0.8);
-      const lit = e.flash > 0 && !e.guarded;
+      // Boss pod stálou paľbou by blikal celý a stratil by tvar, preto sa len chveje.
+      const boss = ENEMIES[e.kind].phases !== undefined;
+      if (boss && e.flash > 0) model.position.y = Math.sin(this.clock * 90) * 0.14;
+      // Na telefóne vidno aj miesto, kde stroje vznikajú, preto dorastú.
+      if (e.age < 0.4) model.scale.setScalar(entry.size * Math.min(1, e.age * 2.5 + 0.01));
+      else model.scale.setScalar(entry.size);
+      const lit = e.flash > 0 && !e.guarded && !boss;
       if (model.userData.lit !== lit) {
         model.userData.lit = lit;
         model.traverse((one) => {
@@ -600,10 +633,11 @@ export class World {
       ring.scale.setScalar(VENT.radius);
       // Výplň dorastie po okraj presne vo chvíli výbuchu.
       fill.scale.setScalar(Math.max(0.01, VENT.radius * warned));
-      (ring.material as THREE.MeshBasicMaterial).color.set('#ffc53a');
+      // Rovnaká reč ako nepriateľské strely: červená plocha a svetlý okraj.
+      (ring.material as THREE.MeshBasicMaterial).color.set('#ffc4b8');
       (fill.material as THREE.MeshBasicMaterial).color
-        .set('#ffc53a')
-        .multiplyScalar(0.12 + warned * 0.3);
+        .set('#ff2448')
+        .multiplyScalar(0.2 + warned * 0.35);
     });
     for (const { ring, fill } of this.vents.slice(flight.vents.length))
       ring.visible = fill.visible = false;
@@ -700,7 +734,8 @@ export class World {
         this.ripple(flight.x, -flight.y, 4, '#58a8ff');
         break;
       case 'level':
-        this.ripple(flight.x, -flight.y, 7, '#ffd65a');
+        for (const radius of [5, 9, 14]) this.ripple(flight.x, -flight.y, radius, '#ffd65a');
+        this.flash(flight.x, -flight.y, '#ffd65a', 500);
         this.burst(flight.x, -flight.y, 40, '#ffd65a', 1.4);
         break;
       case 'phase':
@@ -860,5 +895,28 @@ export class World {
       at.setX(i, x > 48 ? x - 96 : x < -48 ? x + 96 : x);
     }
     at.needsUpdate = true;
+    this.placeWind(wind);
+  }
+  /** Dlhé čiary snehu ukazujú, kam a ako silno fúka. */
+  private placeWind(wind: number) {
+    const force = Math.min(1, Math.abs(wind) / 6);
+    const count = Math.round(STREAKS * force);
+    const at = this.dust.geometry.getAttribute('position');
+    this.tint.set('#8fb4d8').multiplyScalar(0.35 + force * 0.5);
+    const turn = Math.atan2(wind * 6, 20);
+    for (let i = 0; i < count; i++)
+      this.put(
+        this.streaks,
+        i,
+        at.getX(i),
+        0.4,
+        at.getZ(i),
+        1,
+        1,
+        1.5 + force * 3.5,
+        turn,
+        this.tint,
+      );
+    this.flush(this.streaks, count);
   }
 }

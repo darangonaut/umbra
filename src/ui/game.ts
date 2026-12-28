@@ -138,7 +138,13 @@ export class Game {
     const { world, id } = MISSIONS[mission]!;
     this.world.use(id);
     this.sound.play(world);
-    this.flight = newFlight(loadout(this.pilot), difficulty, mission, Date.now() | 0);
+    this.flight = newFlight(
+      loadout(this.pilot),
+      difficulty,
+      mission,
+      Date.now() | 0,
+      mission < this.pilot.done[difficulty]!,
+    );
     this.screen = 'flight';
     this.paused = false;
     this.finger = null;
@@ -186,6 +192,7 @@ export class Game {
       credits,
       loot,
       kills,
+      total,
     });
     savePilot(this.pilot);
     this.result = {
@@ -248,7 +255,7 @@ export class Game {
       }
       for (const event of flight.events) {
         this.sound.hear(event);
-        if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'gold');
+        if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'level');
         if (event.type === 'saved') this.notify(t`Posledná nádej`, 'gold');
         if (event.type === 'pickup' && event.item)
           this.notify(this.itemName(event.item), `r${event.item.rarity}`);

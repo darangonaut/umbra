@@ -210,6 +210,8 @@ await Promise.all(
       const context = await browser.newContext({
         locale,
         viewport: job.viewport ?? { width: 1440, height: 810 },
+        hasTouch: Boolean(job.viewport),
+        isMobile: Boolean(job.viewport),
       });
       const page = await context.newPage();
       page.on('console', (m) => m.type() === 'error' && console.log(job.name, 'chyba:', m.text()));

@@ -68,7 +68,7 @@ export const itemScale = (item: Item) =>
   growth(item.level) * (1 + item.rarity * 0.055) * (1 + item.power * 0.12);
 
 /** Odber zbraní aj prúd generátora rastú s úrovňou rovnako, takže starý generátor časom nestačí. */
-const powerGrowth = (level: number) => 1 + (level - 1) * 0.005;
+const powerGrowth = (level: number) => 1 + (level - 1) * 0.012;
 export const drawScale = (item: Item) => powerGrowth(item.level) * (1 + item.power * 0.06);
 export const flowScale = (item: Item) =>
   powerGrowth(item.level) * (1 + item.power * 0.07 + item.rarity * 0.04);
@@ -145,10 +145,25 @@ export function makeItem(rng: Rng, level: number, rarity: Rarity, base?: BaseId)
 }
 
 export const price = (item: Item) =>
-  Math.round(140 * growth(item.level) * (1 + item.rarity * 0.8) * (1 + item.power * 0.25));
+  Math.round(140 * growth(item.level) * (1 + item.rarity * 0.55) * (1 + item.power * 0.25));
 export const sellPrice = (item: Item) => Math.round(price(item) * 0.25);
 export const upgradePrice = (item: Item) =>
   Math.round(45 * growth(item.level) * (item.power + 1) * (1 + item.rarity * 0.15));
+
+/** Hlavné číslo kusu: poškodenie, veľkosť štítu, prúd alebo trup. */
+export function mainValue(item: Item): number {
+  const s = spec(item.base);
+  if (s.gun) return s.gun.dps * itemScale(item);
+  if (s.generator) return s.generator.regen * flowScale(item);
+  return (s.shield ?? s.hull)!.size * itemScale(item);
+}
+/** Rada pre hráča: iný druh zbrane sa hrá inak, preto sa neponúka ako lepší. */
+export function advice(now: Item | undefined, item: Item): 'better' | 'other' | null {
+  if (!now) return 'better';
+  if (rating(item) <= rating(now)) return null;
+  const swap = item.base !== now.base && spec(item.base).gun;
+  return swap || mainValue(item) < mainValue(now) ? 'other' : 'better';
+}
 
 /** Hrubá sila na porovnanie dvoch kusov rovnakého druhu; vlastnosti rátajú ako percentá. */
 export function rating(item: Item): number {

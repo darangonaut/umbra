@@ -315,7 +315,7 @@ const ENEMY: Record<EnemyKind, Build> = {
     k.tube(M.plum, 0.5, 0.4, 0, 0.35, 0, 8, 0.3);
     k.tube(M.violet, 0.2, 0.08, 0, 0.58, 0, 8);
     const wheel = new Kit();
-    wheel.add(new THREE.TorusGeometry(1.45, 0.07, 4, 16).rotateX(Math.PI / 2), M.steel);
+    wheel.add(new THREE.TorusGeometry(1.45, 0.07, 4, 16).rotateX(Math.PI / 2), M.hull);
     for (let i = 0; i < 4; i++) {
       const a = (i / 4) * Math.PI * 2;
       wheel.beam(

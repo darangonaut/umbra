@@ -25,7 +25,7 @@ export function Tile({
   item: Item | undefined;
   on?: boolean;
   onClick?: () => void;
-  mark?: 'better' | null;
+  mark?: 'better' | 'other' | null;
   label?: string;
 }) {
   return (
@@ -42,7 +42,12 @@ export function Tile({
           <Icon glyph={baseGlyph(item.base)} size={28} />
           <small>{item.level}</small>
           {item.power > 0 && <sup>+{item.power}</sup>}
-          {mark && <mark aria-label={t`lepšie než namontované`}>▲</mark>}
+          {mark === 'better' && <mark aria-label={t`lepšie než namontované`}>▲</mark>}
+          {mark === 'other' && (
+            <mark className="other" aria-label={t`silné, ale iné než namontované`}>
+              ◆
+            </mark>
+          )}
         </>
       ) : (
         <span>+</span>

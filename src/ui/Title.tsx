@@ -21,6 +21,7 @@ export function Switches({ game }: { game: Game }) {
 
 export function Title({ game }: { game: Game }) {
   const [sure, setSure] = useState(false);
+  const touch = matchMedia('(pointer: coarse)').matches;
   return (
     <div className="title">
       <h1>Umbra</h1>
@@ -43,13 +44,13 @@ export function Title({ game }: { game: Game }) {
       </button>
       <dl className="keys">
         <dt>{t`Let`}</dt>
-        <dd>{t`šípky alebo WASD`}</dd>
+        <dd>{touch ? t`ťahaj prstom po obrazovke` : t`šípky alebo WASD`}</dd>
         <dt>{t`Streľba`}</dt>
         <dd>{t`automatická`}</dd>
         <dt>{t`Nova`}</dt>
-        <dd>{t`medzerník`}</dd>
+        <dd>{touch ? t`tlačidlo vľavo dole` : t`medzerník`}</dd>
         <dt>{t`Pauza`}</dt>
-        <dd>Esc</dd>
+        <dd>{touch ? t`tlačidlo vpravo dole` : 'Esc'}</dd>
       </dl>
     </div>
   );

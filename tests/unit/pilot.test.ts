@@ -143,6 +143,7 @@ describe('výbava a obchod', () => {
       xp: 0,
       credits: 0,
       kills: 0,
+      total: 0,
       loot: [makeItem({ seed: 1 }, 5, 4)],
     });
     expect(sold.map((one) => one.rarity)).toEqual([0]);
@@ -166,7 +167,7 @@ describe('výbava a obchod', () => {
   it('prázdny odlet tovar nevymení, výhra áno', () => {
     const pilot = newPilot(1);
     const { stock } = pilot;
-    const report = { difficulty: 0, mission: 0, xp: 0, credits: 0, loot: [], kills: 0 };
+    const report = { difficulty: 0, mission: 0, xp: 0, credits: 0, loot: [], kills: 0, total: 0 };
     settle(pilot, { ...report, won: false });
     expect(pilot.stock).toBe(stock);
     settle(pilot, { ...report, won: true });
@@ -176,7 +177,16 @@ describe('výbava a obchod', () => {
 
 describe('kampaň', () => {
   const win = (pilot: ReturnType<typeof newPilot>, difficulty: number, mission: number) =>
-    settle(pilot, { won: true, difficulty, mission, xp: 0, credits: 0, loot: [], kills: 0 });
+    settle(pilot, {
+      won: true,
+      difficulty,
+      mission,
+      xp: 0,
+      credits: 0,
+      loot: [],
+      kills: 0,
+      total: 0,
+    });
   it('misie sa otvárajú po poradí, obťažnosť po celej kampani', () => {
     const pilot = newPilot(1);
     expect(missionOpen(pilot, 0, 0)).toBe(true);
@@ -205,6 +215,7 @@ describe('kampaň', () => {
       credits: 50,
       loot: [],
       kills: 0,
+      total: 0,
     });
     expect(pilot).toMatchObject({ xp: 10, credits: 200, done: [0, 0, 0, 0] });
   });

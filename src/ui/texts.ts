@@ -75,7 +75,8 @@ export const MISSION: Record<string, [name: string, text: string]> = {
   ],
 };
 export const HAZARD: Record<string, string> = {
-  'ice-2': t`Snehová búrka: vietor znáša loď aj strely.`,
+  'ice-1': t`Keď je striel priveľa, nova ich zmaže a zraní všetko naokolo: medzerník alebo ikona vľavo dole.`,
+  'ice-2': t`Vietor znáša loď aj strely. Zostrelená mína vystrelí do kruhu.`,
   'ice-3': t`Ľad praská. Z kruhov uhni, kým sa zaplnia.`,
   'lava-1': t`Zem vybuchuje. Kruhy ublížia aj nepriateľom.`,
   'lava-2': t`Letia tadiaľto nákladné lode plné kreditov. Nestrieľajú, ale ujdú.`,

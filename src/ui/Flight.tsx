@@ -60,7 +60,10 @@ export function FlightScreen({ game }: { game: Game }) {
           />
         </div>
         <p className="money">
-          <Icon glyph="coin" size={16} /> {short(f.credits)}
+          <Icon glyph="coin" size={16} /> +{short(f.credits)}
+          <span>
+            <Icon glyph="skull" size={16} /> {f.kills}/{f.total}
+          </span>
         </p>
         <i className="route">
           <em style={{ transform: `scaleX(${progress(f)})` }} />
@@ -108,12 +111,22 @@ export function FlightScreen({ game }: { game: Game }) {
         </div>
       )}
       <ul className="notices">
-        {game.notices.map((n) => (
-          <li key={n.id} className={n.tone}>
-            {n.text}
-          </li>
-        ))}
+        {game.notices
+          .filter((n) => n.tone !== 'level')
+          .map((n) => (
+            <li key={n.id} className={n.tone}>
+              {n.text}
+            </li>
+          ))}
       </ul>
+      {game.notices
+        .filter((n) => n.tone === 'level')
+        .slice(-1)
+        .map((n) => (
+          <p key={n.id} className="levelup">
+            {n.text}
+          </p>
+        ))}
       {game.paused && <Pause game={game} />}
     </div>
   );

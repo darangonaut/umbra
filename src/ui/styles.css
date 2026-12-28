@@ -307,7 +307,9 @@ button.main .price {
 .missions li {
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+}
+.missions li button {
+  flex: 1;
 }
 .missions li h3 {
   margin-bottom: 6px;
@@ -406,6 +408,13 @@ button.main .price {
   font-size: 11px;
   background: none;
   color: var(--up);
+}
+.tile mark.other {
+  color: var(--quiet);
+}
+.actions small {
+  font-weight: 500;
+  margin-left: 4px;
 }
 .mounted {
   display: grid;
@@ -748,6 +757,41 @@ button.main .price {
   color: var(--gold);
 }
 
+.flight .money span {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: auto;
+  color: var(--quiet);
+}
+.levelup {
+  position: absolute;
+  left: 50%;
+  top: 20%;
+  font-size: 40px;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 2px 12px #000;
+  animation: rise 1.8s ease-out forwards;
+}
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 20px) scale(0.7);
+  }
+  15% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1.1);
+  }
+  70% {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -14px);
+  }
+}
+
 .cover {
   position: absolute;
   inset: 0;
@@ -775,13 +819,14 @@ button.main .price {
   color: var(--quiet);
 }
 .result dd {
+  text-align: right;
   font-weight: 700;
 }
 .found {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  max-height: 190px;
+  max-height: 34vh;
   overflow-y: auto;
 }
 .found li {
@@ -831,7 +876,24 @@ button.main .price {
     font-size: 14px;
   }
   .missions li svg {
-    display: none;
+    right: 4px;
+    bottom: 5px;
+  }
+  .missions li h3 {
+    min-height: 2.4em;
+    line-height: 1.2;
+    display: flex;
+    align-items: flex-end;
+  }
+  .notices {
+    top: 198px;
+  }
+  .line.locked {
+    padding-top: 17px;
+  }
+  .line small {
+    left: 0;
+    right: 0;
   }
   .tabs button {
     padding: 8px 4px;
@@ -882,7 +944,9 @@ button.main .price {
     width: 86vw;
   }
   .title {
-    top: 46%;
+    top: auto;
+    bottom: 24px;
+    transform: none;
   }
   .switches {
     flex-wrap: wrap;

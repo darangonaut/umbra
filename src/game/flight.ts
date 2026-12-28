@@ -112,6 +112,8 @@ export interface Enemy {
   dead: boolean;
   /** Boss s časťami sa nedá zraniť, kým aspoň jedna drží. */
   guarded: boolean;
+  /** Privolaný stroj alebo úlomok: bez odmeny, inak by sa oplatilo súboj naťahovať. */
+  bred: boolean;
   touch: number;
 }
 
@@ -162,6 +164,8 @@ export interface Flight {
   difficulty: number;
   missionIndex: number;
   threat: number;
+  /** Misia je už splnená: kreditov je menej. */
+  replay: boolean;
   time: number;
   state: 'flying' | 'won' | 'lost';
   /** Čas od konca, kým sa ukáže výsledok. */
@@ -220,6 +224,7 @@ export function newFlight(
   difficulty: number,
   mission: number,
   seed: number,
+  replay = false,
 ): Flight {
   const plan = MISSIONS[mission]!;
   const spawns: Spawn[] = plan.waves
@@ -244,6 +249,7 @@ export function newFlight(
     difficulty,
     missionIndex: mission,
     threat: threat(difficulty, mission),
+    replay,
     time: 0,
     state: 'flying',
     after: 0,
@@ -689,7 +695,7 @@ function kill(f: Flight, e: Enemy) {
   const boss = info.phases !== undefined;
   const elite = e.traits.length > 0;
   const worth = elite ? 3 : 1;
-  f.kills++;
+  if (!boss && !e.parent && !e.bred) f.kills++;
   f.events.push({
     type: 'boom',
     x: e.x,
@@ -698,7 +704,10 @@ function kill(f: Flight, e: Enemy) {
     tone: boss ? 'boss' : 'enemy',
   });
 
-  const xp = info.xp * worth * xpGrowth(f.threat) * (1 + stats.xp);
+  // Slabší nepriatelia pilota veľa nenaučia, na úroveň 100 treba ísť ďalej.
+  const ahead = Math.max(0, f.level - f.threat - 9);
+  const lesson = e.bred ? 0 : Math.max(0.1, 1 - ahead * 0.12);
+  const xp = info.xp * worth * xpGrowth(f.threat) * (1 + stats.xp) * lesson;
   f.xp += xp;
   const pilot = { level: f.level, xp: f.levelXp };
   if (gainXp(pilot, xp)) {
@@ -708,8 +717,9 @@ function kill(f: Flight, e: Enemy) {
   f.level = pilot.level;
   f.levelXp = pilot.xp;
 
-  drop(f, 'credits', e, info.credits * worth * growth(f.threat) * between(f.rng, 0.8, 1.2));
-  const chance = (boss ? 1 : elite ? 0.85 : info.xp * 0.0022) * (1 + stats.loot);
+  const pay = worth * growth(f.threat) * (f.replay ? 0.5 : 1);
+  if (!e.bred) drop(f, 'credits', e, info.credits * pay * between(f.rng, 0.8, 1.2));
+  const chance = e.bred ? 0 : (boss || elite ? 1 : info.xp * 0.0022) * (1 + stats.loot);
   const luck = f.difficulty * 0.25 + stats.loot;
   for (let left = boss ? 2 + chance : chance; left > 0; left--)
     if (next(f.rng) < left) {
@@ -747,6 +757,7 @@ function kill(f: Flight, e: Enemy) {
   if (e.kind === 'rock' && info.radius === e.radius)
     for (const side of [-1, 1]) {
       const piece = add(f, 'rock', e.x + side, e.y, 'down', false);
+      piece.bred = true;
       piece.radius = 0.8;
       piece.hp = piece.max = piece.max * 0.3;
       piece.spin = side * 2.5;
@@ -824,6 +835,7 @@ function add(
     phase: 0,
     dead: false,
     guarded: false,
+    bred: false,
     touch: 0,
   };
   f.enemies.push(e);
@@ -1016,6 +1028,7 @@ function strike(f: Flight, e: Enemy, attack: Attack) {
       if (f.enemies.length < 30)
         for (const side of [-1, 1]) {
           const child = add(f, 'dart', e.x + side * 1.6, e.y - 1, 'down', false);
+          child.bred = true;
           child.spin = side * 1.5;
         }
       break;

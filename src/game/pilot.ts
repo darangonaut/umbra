@@ -220,16 +220,13 @@ export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'
 
 /** Energia za sekundu, kým sa štít obnovuje. */
 export const SHIELD_DRAW = 4;
-/** Odber zbraní pri nepretržitej streľbe a štítu, na porovnanie s generátorom. */
+/** Odber zbraní pri nepretržitej streľbe, na porovnanie s generátorom. */
 export function demand(gear: Loadout['gear'], rate = 0): number {
-  return SLOTS.reduce(
-    (sum, slot) => {
-      const item = gear[slot];
-      const gun = item && spec(item.base).gun;
-      return sum + (gun ? gun.draw * drawScale(item) * (1 + rate) : 0);
-    },
-    gear.shield ? SHIELD_DRAW : 0,
-  );
+  return SLOTS.reduce((sum, slot) => {
+    const item = gear[slot];
+    const gun = item && spec(item.base).gun;
+    return sum + (gun ? gun.draw * drawScale(item) * (1 + rate) : 0);
+  }, 0);
 }
 
 export interface Report {
@@ -240,7 +237,10 @@ export interface Report {
   credits: number;
   loot: Item[];
   kills: number;
+  total: number;
 }
+/** Splnenú misiu sa oplatí opakovať pre nálezy, nie pre kredity. */
+export const REPLAY = 0.3;
 /** Od koľkých zničených strojov príde nový tovar; inak by sa obchod dal pretáčať odletom a návratom. */
 const RESTOCK_KILLS = 10;
 
@@ -250,8 +250,9 @@ export function settle(pilot: Pilot, report: Report): { levels: number; sold: It
   pilot.credits += Math.round(report.credits);
   if (report.won) {
     const done = pilot.done[report.difficulty] ?? 0;
+    const first = report.mission >= done;
     pilot.done[report.difficulty] = Math.max(done, report.mission + 1);
-    pilot.credits += reward(report.difficulty, report.mission);
+    pilot.credits += Math.round(reward(report.difficulty, report.mission) * (first ? 1 : REPLAY));
   }
   pilot.bag.push(...report.loot.map((one) => own(pilot, one)));
   // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový.

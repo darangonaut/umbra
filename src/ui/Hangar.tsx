@@ -3,6 +3,8 @@ import { DIFFICULTIES, MISSIONS, threat } from '@/game/campaign';
 import {
   MAX_POWER,
   SLOTS,
+  advice,
+  mainValue,
   kindOf,
   price,
   rating,
@@ -71,16 +73,13 @@ const slotFor = (pilot: Pilot, item: Item): Slot =>
     (a, b) =>
       (pilot.gear[a] ? rating(pilot.gear[a]) : 0) - (pilot.gear[b] ? rating(pilot.gear[b]) : 0),
   )[0]!;
-const better = (pilot: Pilot, item: Item) => {
-  const now = pilot.gear[slotFor(pilot, item)];
-  return !now || rating(item) > rating(now);
-};
+const mark = (pilot: Pilot, item: Item) => advice(pilot.gear[slotFor(pilot, item)], item);
 
 export function Hangar({ game }: { game: Game }) {
   const [tab, setTab] = useState<Tab>('missions');
   const { pilot } = game;
   const free = pointsAt(pilot.level) - pilot.masteries.length;
-  const fresh = pilot.bag.filter((item) => better(pilot, item)).length;
+  const fresh = pilot.bag.filter((item) => mark(pilot, item) === 'better').length;
   const badge: Partial<Record<Tab, number>> = { masteries: free, gear: fresh };
   return (
     <div className="hangar">
@@ -208,7 +207,11 @@ function Upgrade({ game, item }: { game: Game; item: Item }) {
       disabled={game.pilot.credits < cost}
       onClick={() => game.act((p) => upgrade(p, item.id))}
     >
-      {t`Vylepšiť na +${item.power + 1}`} <Price value={cost} />
+      {t`Vylepšiť na +${item.power + 1}`}{' '}
+      <small>
+        {short(mainValue(item))} → {short(mainValue({ ...item, power: item.power + 1 }))}
+      </small>{' '}
+      <Price value={cost} />
     </button>
   );
 }
@@ -227,9 +230,13 @@ function Gear({ game }: { game: Game }) {
     (a, b) =>
       SLOTS.indexOf(slotsFor(a)[0]!) - SLOTS.indexOf(slotsFor(b)[0]!) || rating(b) - rating(a),
   );
-  const junk = pilot.bag.filter((one) => one.rarity < 4 && !better(pilot, one));
+  const junk = pilot.bag.filter((one) => one.rarity < 4 && !mark(pilot, one));
   const ship = loadout(pilot);
-  const need = demand(pilot.gear, ship.stats.rate + (ship.perks.has('heated') ? PERK.heated : 0));
+  const need = Math.round(
+    demand(pilot.gear, ship.stats.rate + (ship.perks.has('heated') ? PERK.heated : 0)),
+  );
+  const flow = Math.round(ship.energyRegen);
+  const hungry = need > flow;
   return (
     <section className="panel page gear">
       <div className="mounted">
@@ -251,12 +258,10 @@ function Gear({ game }: { game: Game }) {
         <dt>{t`Štít`}</dt>
         <dd>{short(ship.shield)}</dd>
         <dt>{t`Energia`}</dt>
-        <dd className={need > ship.energyRegen ? 'dn' : 'up'}>
-          {Math.round(ship.energyRegen)} / {Math.round(need)}
-        </dd>
+        <dd className={hungry ? 'dn' : 'up'}>{t`vyrobí ${flow}, zbrane minú ${need}`}</dd>
       </dl>
-      {need > ship.energyRegen && (
-        <p className="warn">{t`Zbrane a štít chcú viac energie, než generátor dáva. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
+      {hungry && (
+        <p className="warn">{t`Zbrane chcú viac energie, než generátor vyrobí. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
       )}
       <div className="split">
         <div>
@@ -277,7 +282,7 @@ function Gear({ game }: { game: Game }) {
                 key={one.id}
                 item={one}
                 on={one.id === id}
-                mark={better(pilot, one) ? 'better' : null}
+                mark={mark(pilot, one)}
                 onClick={() => setId(one.id)}
               />
             ))}
@@ -335,7 +340,7 @@ function Shop({ game }: { game: Game }) {
                 <Tile
                   item={one}
                   on={one.id === id}
-                  mark={better(pilot, one) ? 'better' : null}
+                  mark={mark(pilot, one)}
                   onClick={() => setId(one.id)}
                 />
                 <Price value={price(one)} />
@@ -393,7 +398,7 @@ function Masteries({ game }: { game: Game }) {
           {t`Najviac dve vetvy a jedna schopnosť z posledného radu.`}
         </span>
         {pilot.masteries.length > 0 && (
-          <button onClick={() => game.act(forget)}>{t`Rozdeliť body znova`}</button>
+          <button onClick={() => game.act(forget)}>{t`Rozdeliť body znova, zadarmo`}</button>
         )}
       </div>
       <div className="trees">
