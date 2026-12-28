@@ -1,9 +1,10 @@
 import { ALL, DIFFICULTIES, MISSIONS } from '@/game/campaign';
 import { pointsAt } from '@/game/masteries';
+import { enlightened, tier } from '@/game/pilot';
 import { t } from './lang';
 import type { Game } from './game';
 import { Tile } from './Item';
-import { AFTER, DIFFICULTY, MISSION, count, itemName, short } from './texts';
+import { AFTER, DIFFICULTY, MISSION, TRUTH, boon, count, itemName, short } from './texts';
 
 export function ResultScreen({ game }: { game: Game }) {
   const r = game.result!;
@@ -14,6 +15,10 @@ export function ResultScreen({ game }: { game: Game }) {
     ? { difficulty: r.difficulty + 1, mission: 0 }
     : { difficulty: r.difficulty, mission: r.mission + 1 };
   const { secret } = ALL[r.mission]!;
+  const earned = secret && r.first;
+  /** Práve pribudla posledná chýbajúca tajná misia. */
+  const last3 = earned && enlightened(pilot) && tier(pilot, ALL[r.mission]!.id) === 1;
+  const over = pilot.done[0]! >= MISSIONS.length;
   const free = pointsAt(pilot.level) - pilot.masteries.length;
   return (
     <div className="cover">
@@ -32,6 +37,21 @@ export function ResultScreen({ game }: { game: Game }) {
         {finale && r.difficulty === 3 && (
           <p>{t`Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú ľudia.`}</p>
         )}
+        {earned && secret && (
+          <p className="warn">{t`Natrvalo: ${boon(secret.rule, tier(pilot, ALL[r.mission]!.id))}.`}</p>
+        )}
+        {last3 && (
+          <p>
+            {t`Všetky tri tajné misie sú splnené, loď má nový fialový náter.`}{' '}
+            {!over && t`Kto stroje zapol, sa dozvieš po porazení Matky.`}
+          </p>
+        )}
+        {((finale && enlightened(pilot)) || (last3 && over)) &&
+          TRUTH.map((line) => (
+            <p key={line} className="truth">
+              {line}
+            </p>
+          ))}
         {r.found && (
           <p className="warn">{t`Pod poklopom bola stopa: ${MISSION[r.found]![0]}. Tajnú misiu nájdeš v hangári.`}</p>
         )}

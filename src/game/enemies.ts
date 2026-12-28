@@ -249,11 +249,11 @@ const SPEC = {
         { fire: 'brood', every: 4 },
       ],
       [
-        { fire: 'spiral', every: 0.13, count: 4, speed: 6.5 },
-        { fire: 'homing', every: 3.6, count: 2, speed: 8.5 },
+        { fire: 'spiral', every: 0.16, count: 4, speed: 6.5 },
+        { fire: 'homing', every: 5, count: 2, speed: 8 },
       ],
       [
-        { fire: 'cross', every: 0.16, count: 5, speed: 7 },
+        { fire: 'cross', every: 0.2, count: 5, speed: 6.5 },
         { fire: 'burst', every: 1.7, count: 7, speed: 11 },
         { fire: 'brood', every: 5 },
       ],

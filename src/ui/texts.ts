@@ -1,4 +1,4 @@
-import type { WorldId } from '@/game/campaign';
+import type { Rule, WorldId } from '@/game/campaign';
 import type { EnemyKind, Trait } from '@/game/enemies';
 import {
   kindOf,
@@ -11,12 +11,13 @@ import {
 } from '@/game/items';
 import type { Branch, Mastery, MasteryProblem } from '@/game/masteries';
 import { drawScale, flowScale, itemScale } from '@/game/items';
+import { BOON } from '@/game/pilot';
 import { PERK, type Perk, type Special, type Stat } from '@/game/stats';
 import { language, t } from './lang';
 
 const slovak = language === 'sk';
 const decimal = (value: number | string) => (slovak ? `${value}`.replace('.', ',') : `${value}`);
-export const percent = (value: number | string) => decimal(value) + (slovak ? ' %' : '%');
+export const percent = (value: number | string) => decimal(value) + (slovak ? '\u00a0%' : '%');
 const pc = (value: number) => percent(Math.round(value * 1000) / 10);
 export const plus = (value: number) => `+${pc(value)}`;
 /** Veľké čísla skracuje: 12,4 tis. */
@@ -121,6 +122,25 @@ export const HAZARD: Record<string, string> = {
   'colony-x': t`Ciele na zemi dajú trojnásobok kreditov. Nádrž zničí aj sklady vedľa seba.`,
   'colony-3': t`Úľ ťa skúša zastaviť laserovými bránami.`,
 };
+/** Trvalá odmena za tajnú misiu pri danom počte splnených obťažností. */
+export const boon = (rule: Rule, tier: number): string => {
+  switch (rule) {
+    case 'silent':
+      return tier > 1
+        ? t`o jednu novu viac v každom lete a nova silnejšia o ${pc(BOON.silent.power(tier))}`
+        : t`o jednu novu viac v každom lete`;
+    case 'bare':
+      return t`keď sa štít zrúti, zbrane sú na ${BOON.bare.time(tier)} s silnejšie o ${pc(BOON.bare.boost)}`;
+    case 'plunder':
+      return t`ciele na zemi dajú o ${pc(BOON.plunder.credits(tier))} viac kreditov a sklady častejšie nález`;
+  }
+};
+/** Čo za tajnými misiami bolo; vidno po porazení Matky, keď sú splnené všetky tri. */
+export const TRUTH = [
+  t`Stopy z tajných misií do seba zapadli. Matku nezapol človek.`,
+  t`Keď pred dvadsiatimi rokmi odišli z Tisy poslední ľudia, dostala príkaz postarať sa o ich veci, kým sa vrátia. Čakala, počítala hračky a zošity a nikto neprišiel. Nakoniec začala zvážať domov všetko, čo patrilo ľuďom, z každej kolónie, na ktorú dosiahla.`,
+  t`Svetlá v oknách nemali nikoho nalákať. Mali ukázať, že je doma.`,
+];
 export const BOSS: Partial<Record<EnemyKind, string>> = {
   icebreaker: t`Ľadoborec`,
   smelter: t`Taviareň`,

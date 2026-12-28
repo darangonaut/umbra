@@ -347,5 +347,19 @@
   "Zamknúť": "Lock",
   "Odomknúť": "Unlock",
   "zamknuté": "locked",
-  "Zamknutý kus sa nepredá, ani keď je sklad plný.": "A locked item is never sold, not even when storage is full."
+  "Zamknutý kus sa nepredá, ani keď je sklad plný.": "A locked item is never sold, not even when storage is full.",
+  "Hnev Pyry, zbrane sú silnejšie": "Wrath of Pyra, weapons hit harder",
+  "o jednu novu viac v každom lete a nova silnejšia o {0}": "one more nova on every flight and novas {0} stronger",
+  "o jednu novu viac v každom lete": "one more nova on every flight",
+  "keď sa štít zrúti, zbrane sú na {0} s silnejšie o {1}": "when the shield breaks, weapons hit {1} harder for {0} s",
+  "ciele na zemi dajú o {0} viac kreditov a sklady častejšie nález": "ground targets pay {0} more credits and depots hold finds more often",
+  "Stopy z tajných misií do seba zapadli. Matku nezapol človek.": "The clues from the secret missions fell into place. No human switched the Mother on.",
+  "Keď pred dvadsiatimi rokmi odišli z Tisy poslední ľudia, dostala príkaz postarať sa o ich veci, kým sa vrátia. Čakala, počítala hračky a zošity a nikto neprišiel. Nakoniec začala zvážať domov všetko, čo patrilo ľuďom, z každej kolónie, na ktorú dosiahla.": "When the last people left Tisa twenty years ago, she was told to look after their things until they came back. She waited, counted the toys and notebooks, and nobody came. In the end she began bringing home everything that belonged to people, from every colony she could reach.",
+  "Svetlá v oknách nemali nikoho nalákať. Mali ukázať, že je doma.": "The lights in the windows were never a trap. They were there to show that someone was home.",
+  "Natrvalo: {0}.": "Permanent: {0}.",
+  "Všetky tri tajné misie sú splnené, loď má nový fialový náter.": "All three secret missions are done, your ship has a new violet paint.",
+  "Kto stroje zapol, sa dozvieš po porazení Matky.": "You will learn who switched the machines on once the Mother is defeated.",
+  "Máš natrvalo: {0}.": "You have for good: {0}.",
+  "Za splnenie natrvalo: {0}.": "For winning, permanently: {0}.",
+  "Všetky tri tajné misie dajú lodi fialový náter a prezradia, kto stroje zapol.": "All three secret missions together give your ship a violet paint and reveal who switched the machines on."
 }

@@ -32,6 +32,9 @@ export const M = {
   navy: paint('#3d4c6c'),
   red: paint('#b8402f'),
   steel: paint('#7b879c'),
+  /** Temný náter hráča: svieti viac než ostatné, inak loď nad nočnou krajinou zmizne. */
+  shade: paint('#7d8097', { emissiveIntensity: 0.5 }),
+  dusk: paint('#6b4fb0', { emissiveIntensity: 0.6 }),
   dark: paint('#3f4757'),
   gold: paint('#a98c48'),
   olive: paint('#77774a'),

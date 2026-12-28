@@ -19,7 +19,7 @@ import {
   type Item,
   type Slot,
 } from './items';
-import { SHIELD_DRAW, gainXp, xpGrowth, type Loadout } from './pilot';
+import { BOON, SHIELD_DRAW, gainXp, xpGrowth, type Loadout } from './pilot';
 import { between, next, pick, type Rng } from './random';
 import { PERK, type Perk } from './stats';
 
@@ -198,6 +198,7 @@ export type FlightEvent =
   | { type: 'split'; x: number; y: number }
   | { type: 'raze'; id: number; kind: TargetKind }
   | { type: 'jam' }
+  | { type: 'fury' }
   | { type: 'secret'; id: string }
   | { type: 'end'; won: boolean };
 
@@ -251,6 +252,8 @@ export interface Flight {
   /** Čas letu nad krajinou; v časovej bubline plynie pomalšie ako `time`. */
   road: number;
   jam: number;
+  /** Hnev Pyry: kladné sú zosilnené zbrane, záporné čas od konca. */
+  fury: number;
   razed: number;
   /** Tajná misia nájdená v tomto lete. */
   found: string | null;
@@ -323,7 +326,7 @@ export function newFlight(
     hull: ship.hull,
     shield: plan.secret?.rule === 'bare' ? 0 : ship.shield,
     energy: ship.energy,
-    bombs: ship.perks.has('spareBomb') ? 3 : 2,
+    bombs: 2 + (ship.perks.has('spareBomb') ? 1 : 0) + (ship.boons.silent ? BOON.silent.bombs : 0),
     safe: 2,
     sinceHurt: 9,
     sinceFire: 9,
@@ -356,6 +359,7 @@ export function newFlight(
     }),
     road: 0,
     jam: 0,
+    fury: -BOON.bare.rest,
     razed: 0,
     found: null,
     ends,
@@ -464,6 +468,7 @@ function moveShip(f: Flight, input: Input, dt: number) {
 
 function recover(f: Flight, dt: number) {
   const { ship } = f;
+  f.fury -= dt;
   f.safe = Math.max(0, f.safe - dt);
   f.sinceHurt += dt;
   f.streakLeft -= dt;
@@ -499,7 +504,8 @@ function bomb(f: Flight) {
   f.bullets = [];
   f.beams = [];
   f.events.push({ type: 'bomb' });
-  const power = gunPower(f, 'front') * 7 * (has(f, 'bigBomb') ? 1 + PERK.bigBomb : 1);
+  const reserve = f.ship.boons.silent ? BOON.silent.power(f.ship.boons.silent) : 0;
+  const power = gunPower(f, 'front') * 7 * (1 + (has(f, 'bigBomb') ? PERK.bigBomb : 0) + reserve);
   for (const e of [...f.enemies]) if (inside(e.x, e.y, 2)) wound(f, e, power, false);
   for (const t of f.ground) hitTarget(f, t, power);
   // Aj strely, ktoré práve vypustili zničené míny.
@@ -513,7 +519,7 @@ function gunPower(f: Flight, slot: Slot): number {
   if (!gun) return 0;
   const { stats } = f.ship;
   const source = slot === 'front' ? stats.front : slot === 'rear' ? stats.rear : stats.module;
-  const charged = rule(f) === 'bare' ? 2 : 1;
+  const charged = (rule(f) === 'bare' ? 2 : 1) * (f.fury > 0 ? 1 + BOON.bare.boost : 1);
   return gun.dps * itemScale(item) * (1 + stats.damage + source) * charged;
 }
 
@@ -737,7 +743,11 @@ function hitTarget(f: Flight, t: Target, amount: number) {
   t.dead = true;
   f.razed++;
   f.events.push({ type: 'raze', id: t.id, kind: t.kind });
-  const pay = growth(f.threat) * (f.replay ? 0.5 : 1) * (rule(f) === 'plunder' ? 3 : 1);
+  const pay =
+    growth(f.threat) *
+    (f.replay ? 0.5 : 1) *
+    (rule(f) === 'plunder' ? 3 : 1) *
+    (1 + (f.ship.boons.plunder ? BOON.plunder.credits(f.ship.boons.plunder) : 0));
   switch (t.kind) {
     case 'tank':
       drop(f, 'credits', t, 6 * pay);
@@ -749,7 +759,7 @@ function hitTarget(f: Flight, t: Target, amount: number) {
       break;
     case 'depot':
       for (let i = 0; i < 3; i++) drop(f, 'credits', t, 9 * pay * between(f.rng, 0.8, 1.2));
-      if (next(f.rng) < 0.05 * (1 + f.ship.stats.loot)) {
+      if (next(f.rng) < BOON.plunder.find(f.ship.boons.plunder) * (1 + f.ship.stats.loot)) {
         const luck = f.difficulty * 0.25 + f.ship.stats.loot;
         drop(f, 'item', t, 0, makeItem(f.rng, f.threat, rollRarity(f.rng, luck, 0)));
       }
@@ -1520,6 +1530,10 @@ function hurt(f: Flight, amount: number, shot: boolean) {
   f.sinceHurt = 0;
   if (before > 0 && f.shield <= 0) {
     f.events.push({ type: 'shieldBreak' });
+    if (ship.boons.bare && f.fury <= -BOON.bare.rest) {
+      f.fury = BOON.bare.time(ship.boons.bare);
+      f.events.push({ type: 'fury' });
+    }
     if (ready(f, 'burst', PERK.burstEvery)) wipe(f, f.x, f.y, 7);
   }
   f.events.push({ type: 'hurt', hull: left > 0 });

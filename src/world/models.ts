@@ -9,7 +9,24 @@ function named<T extends THREE.Object3D>(object: T, name: string): T {
   return object;
 }
 
-export function playerShip(gear: Partial<Record<Slot, Item>>): THREE.Group {
+/** Náter za všetky tajné misie: grafit s fialovými svetlami, stále svetlejší než krajina pod ním. */
+const DARK = new Map<THREE.Material, THREE.Material>([
+  [M.hull, M.shade],
+  [M.blue, M.dusk],
+  [M.navy, M.dusk],
+  [M.red, M.violet],
+  [M.cyan, M.violet],
+]);
+export function playerShip(gear: Partial<Record<Slot, Item>>, dark = false): THREE.Group {
+  const ship = buildShip(gear);
+  if (dark)
+    ship.traverse((one) => {
+      if (one instanceof THREE.Mesh)
+        one.material = DARK.get(one.material as THREE.Material) ?? one.material;
+    });
+  return ship;
+}
+function buildShip(gear: Partial<Record<Slot, Item>>): THREE.Group {
   const k = new Kit();
   const base = gear.hull?.base ?? 'falcon';
   let engines = [-0.36, 0.36];

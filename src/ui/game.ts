@@ -5,6 +5,7 @@ import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
 import type { Item } from '@/game/items';
 import {
   REPLAY,
+  enlightened,
   reward,
   frontier,
   loadout,
@@ -120,7 +121,7 @@ export class Game {
   }
   private dress() {
     const { gear, perks } = loadout(this.pilot);
-    this.world.setShip(gear, perks.has('twin'));
+    this.world.setShip(gear, perks.has('twin'), enlightened(this.pilot));
   }
 
   go(screen: Screen) {
@@ -224,6 +225,7 @@ export class Game {
       found,
     });
     savePilot(this.pilot);
+    this.dress();
     this.result = {
       won,
       difficulty,
@@ -294,6 +296,7 @@ export class Game {
         this.sound.hear(event);
         if (event.type === 'hurt' && event.hull) this.wounds++;
         if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'level');
+        if (event.type === 'fury') this.notify(t`Hnev Pyry, zbrane sú silnejšie`, 'level');
         if (event.type === 'jam') this.notify(t`Anténa zničená, nepriatelia nestrieľajú`, 'level');
         if (event.type === 'secret' && !(event.id in this.pilot.secrets))
           this.notify(t`Našiel si tajnú misiu`, 'gold');

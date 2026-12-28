@@ -217,7 +217,7 @@ export function campaign(
   const log: Log[] = [];
   let tries = 0;
   let flights = 0;
-  /** Na koľký pokus vyšla tajná misia; 0, ak ani na piaty. Do postupu sa nepočíta. */
+  /** Na koľký pokus vyšla tajná misia; 0, ak ani na piaty. */
   const secrets: string[] = [];
   while (flights < limit) {
     const { difficulty, mission } = frontier(pilot);
@@ -244,9 +244,12 @@ export function campaign(
         const index = MISSIONS.length + i;
         if (hostOf(index) !== mission) return;
         manage(pilot, branches);
-        const at = [1, 2, 3, 4, 5].find(
-          (n) => fly(pilot, difficulty, index, seed * 100 + n, skill).state === 'won',
-        );
+        const at = [1, 2, 3, 4, 5].find((n) => {
+          const f = fly(pilot, difficulty, index, seed * 100 + n, skill);
+          // Odmeny z tajných misií patria k postupu, neúspešné pokusy sa len spočítajú.
+          if (f.state === 'won') settle(pilot, report(f));
+          return f.state === 'won';
+        });
         secrets.push(`${one.id}/${difficulty}:×${at ?? 0} ${Math.round(100 * lowest)}%`);
       });
     }

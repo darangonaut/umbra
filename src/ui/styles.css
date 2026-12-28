@@ -365,6 +365,16 @@ button.main .price {
 .missions li .secret svg {
   color: #b98cff;
 }
+.result .truth {
+  padding-left: 12px;
+  border-left: 3px solid #b98cff;
+}
+.missions .boon span {
+  display: block;
+}
+.missions .boon span:not(.quiet) {
+  color: #c9a6ff;
+}
 .missions .hint {
   flex: 1;
   margin: 0;

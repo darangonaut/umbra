@@ -99,6 +99,48 @@ describe('ciele na zemi', () => {
   });
 });
 
+describe('trvalé odmeny za tajné misie', () => {
+  const rewarded = (secrets: Record<string, number[]>) => {
+    const f = newFlight(loadout({ ...newPilot(1), secrets }), 0, 0, 7);
+    f.safe = 0;
+    return f;
+  };
+  it('Spiaca trhlina pridá novu', () => {
+    expect(rewarded({}).bombs).toBe(2);
+    expect(rewarded({ 'ice-x': [] }).bombs).toBe(2);
+    expect(rewarded({ 'ice-x': [0] }).bombs).toBe(3);
+  });
+  it('po zrútení štítu zbrane zosilnejú, ale nie hneď znova', () => {
+    const f = rewarded({ 'lava-x': [0, 1] });
+    const crash = () => {
+      f.safe = 0;
+      f.shield = 1;
+      f.bullets = [bulletAt(f, 5)];
+      step(f, idle);
+    };
+    crash();
+    expect(f.fury).toBe(5);
+    run(f, 6);
+    crash();
+    expect(f.fury).toBeLessThan(0);
+    const plain = rewarded({});
+    plain.shield = 1;
+    plain.bullets = [bulletAt(plain, 5)];
+    step(plain, idle);
+    expect(plain.fury).toBeLessThan(0);
+  });
+  it('Zabudnuté sklady zvýšia kredity zo zeme', () => {
+    const earned = (secrets: Record<string, number[]>) => {
+      const f = rewarded(secrets);
+      f.spawns = f.spawns.slice(-1);
+      f.ground = [{ id: -1, kind: 'tank', x: f.x, y: 0, at: 1, hp: 1, max: 1, dead: false }];
+      run(f, 0.8, { fire: true });
+      return f.credits + f.pickups.reduce((sum, p) => sum + p.value, 0);
+    };
+    expect(earned({ 'colony-x': [0] })).toBeCloseTo(earned({}) * 1.5);
+  });
+});
+
 describe('let', () => {
   it('rovnaké semienko a vstup dajú rovnaký priebeh', () => {
     const [a, b] = [flight([], 1), flight([], 1)];

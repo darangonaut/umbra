@@ -44,6 +44,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   Poklop (`hatch`) svetlé rohy nemá, len bliká fialovo. Obsadené miesta stráži `tests/unit/scenes.test.ts`.
 - Tajné misie sú v `SECRETS`, ich index pokračuje za `MISSIONS`; na čítanie misie podľa indexu použi `ALL`. Každá má vlastné pravidlo (`Rule`),
   kampaň ani otvorenie obťažnosti neposúva. `npm run balance` ukáže, na koľký pokus ju bot prešiel (×0 = ani na piaty).
+- Trvalé odmeny za tajné misie (`BOON` v `pilot.ts`) sa počítajú z `pilot.secrets`, nič ďalšie sa neukladá. Po všetkých troch (`enlightened`)
+  má loď fialový náter a po Matke sa ukáže `TRUTH`. Poslednú misiu na Priepasti meraj na viacerých semienkach: dve kampane jej zaseknutie neukázali.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

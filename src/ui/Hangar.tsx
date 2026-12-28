@@ -29,6 +29,7 @@ import {
   buy,
   demand,
   difficultyOpen,
+  enlightened,
   equip,
   forget,
   frontier,
@@ -39,6 +40,7 @@ import {
   missionOpen,
   reward,
   sell,
+  tier,
   upgrade,
   xpNeeded,
   type Pilot,
@@ -57,6 +59,7 @@ import {
   PROBLEM,
   SLOT,
   WORLD,
+  boon,
   count,
   masteryText,
   short,
@@ -140,6 +143,8 @@ function Missions({ game }: { game: Game }) {
   const [chosen, setChosen] = useState(next.mission);
   const [name, text] = MISSION[ALL[chosen]!.id]!;
   const level = threat(difficulty, chosen);
+  const { secret } = ALL[chosen]!;
+  const owned = tier(pilot, ALL[chosen]!.id);
   const choose = (mission: number) => {
     setChosen(mission);
     game.preview(mission);
@@ -217,6 +222,17 @@ function Missions({ game }: { game: Game }) {
           <h2>{name}</h2>
           <p>{text}</p>
           {HAZARD[ALL[chosen]!.id] && <p className="warn">{HAZARD[ALL[chosen]!.id]}</p>}
+          {secret && (
+            <p className="boon">
+              {owned > 0 && <span>{t`Máš natrvalo: ${boon(secret.rule, owned)}.`}</span>}
+              {!missionDone(pilot, difficulty, chosen) && (
+                <span>{t`Za splnenie natrvalo: ${boon(secret.rule, owned + 1)}.`}</span>
+              )}
+              {!enlightened(pilot) && (
+                <span className="quiet">{t`Všetky tri tajné misie dajú lodi fialový náter a prezradia, kto stroje zapol.`}</span>
+              )}
+            </p>
+          )}
           <p className="quiet">
             {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (missionDone(pilot, difficulty, chosen) ? REPLAY : 1))} kreditov.`}
             {ALL[chosen]!.secret?.rule !== 'silent' && ` ${t`Za zostrely pribudnú ďalšie.`}`}

@@ -413,11 +413,8 @@ export const MISSIONS: Mission[] = [
         ...both(20, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
         row(62, 'gunship', 2, 16, { path: 'dash' }),
       ],
-      [row(38, 'warden', 2, 18, { path: 'dash' }), row(53, 'mine', 8, 4.5)],
-      [
-        w(28, 'spinner', 1, { path: 'dash', elite: true }),
-        row(66, 'sniper', 4, 8, { path: 'hover' }),
-      ],
+      [row(38, 'warden', 1, 0, { path: 'dash' }), row(53, 'mine', 8, 4.5)],
+      [w(28, 'spinner', 1, { path: 'dash' }), row(66, 'sniper', 2, 16, { path: 'hover' })],
     ],
     boss: 'mother',
   },

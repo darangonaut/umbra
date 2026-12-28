@@ -421,9 +421,9 @@ export class World {
     }
   }
 
-  setShip(gear: Partial<Record<Slot, Item>>, twin: boolean) {
+  setShip(gear: Partial<Record<Slot, Item>>, twin: boolean, dark: boolean) {
     discard(this.ship);
-    this.ship = playerShip(gear);
+    this.ship = playerShip(gear, dark);
     this.keepPaint(this.ship);
     this.scene.add(this.ship);
     if (this.twin) discard(this.twin);
@@ -691,10 +691,12 @@ export class World {
   }
 
   private placeShots(flight: Flight) {
+    const furious = flight.fury > 0;
     let n = 0;
     for (const s of flight.shots.slice(0, 590)) {
-      const { color, size } = SHOT[s.kind];
-      this.tint.set(color).multiplyScalar(s.source === 'front' ? 1.9 : 1.4);
+      const { color, size: usual } = SHOT[s.kind];
+      const size = usual.map((one) => one * (furious ? 1.35 : 1)) as typeof usual;
+      this.tint.set(color).multiplyScalar((s.source === 'front' ? 1.9 : 1.4) * (furious ? 1.4 : 1));
       const turn = s.kind === 'plasma' ? this.clock * 7 : Math.atan2(-s.vx, s.vy);
       this.put(this.shots, n++, s.x, 0, -s.y, ...size, turn, this.tint);
       if (s.kind === 'plasma' && n < 600) {
@@ -992,6 +994,10 @@ export class World {
         }
         break;
       }
+      case 'fury':
+        this.ripple(flight.x, -flight.y, 5, '#b06bff');
+        this.burst(flight.x, -flight.y, 26, '#b98cff', 1.4);
+        break;
       case 'jam':
         this.ripple(flight.x, -flight.y, 26, '#58c4ff', true);
         for (const e of flight.enemies)

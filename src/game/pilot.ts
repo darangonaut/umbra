@@ -1,4 +1,4 @@
-import { ALL, DIFFICULTIES, MISSIONS, hostOf, threat } from './campaign';
+import { ALL, DIFFICULTIES, MISSIONS, SECRETS, hostOf, threat, type Rule } from './campaign';
 import {
   MAX_POWER,
   SLOTS,
@@ -173,6 +173,23 @@ export const forget = (pilot: Pilot) => {
   pilot.masteries = [];
 };
 
+/**
+ * Trvalé odmeny za tajné misie podľa ich pravidla. `tier` je počet obťažností, na ktorých je misia splnená;
+ * prvá obťažnosť odmenu dá, ďalšie ju zosilnia.
+ */
+export const BOON = {
+  silent: { bombs: 1, power: (tier: number) => 0.2 * (tier - 1) },
+  bare: { boost: 0.5, time: (tier: number) => 3 + tier, rest: 12 },
+  plunder: {
+    credits: (tier: number) => 0.3 + 0.2 * tier,
+    find: (tier: number) => 0.05 * (1 + tier),
+  },
+} as const;
+export const tier = (pilot: Pick<Pilot, 'secrets'>, id: string) => pilot.secrets[id]?.length ?? 0;
+/** Všetky tajné misie sú splnené aspoň raz: loď má temný náter a pilot pozná koniec príbehu. */
+export const enlightened = (pilot: Pick<Pilot, 'secrets'>) =>
+  SECRETS.every((m) => tier(pilot, m.id) > 0);
+
 /** Všetko, čo let potrebuje vedieť o lodi. */
 export interface Loadout {
   level: number;
@@ -180,6 +197,7 @@ export interface Loadout {
   gear: Partial<Record<Slot, Item>>;
   stats: Record<Stat, number>;
   perks: Set<Perk>;
+  boons: Record<Rule, number>;
   hull: number;
   shield: number;
   shieldRegen: number;
@@ -192,7 +210,9 @@ export interface Loadout {
 /** Zbroj a kritické zásahy majú strop, inak by sa loď stala nezraniteľnou. */
 const CAPS: Partial<Record<Stat, number>> = { armor: 0.45, crit: 0.75, speed: 0.4 };
 
-export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'>): Loadout {
+export function loadout(
+  pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries' | 'secrets'>,
+): Loadout {
   const stats = Object.fromEntries(STATS.map((s) => [s, 0])) as Record<Stat, number>;
   const perks = new Set<Perk>();
   stats.crit = 0.05;
@@ -226,6 +246,9 @@ export function loadout(pilot: Pick<Pilot, 'level' | 'xp' | 'gear' | 'masteries'
     gear: pilot.gear,
     stats,
     perks,
+    boons: Object.fromEntries(
+      SECRETS.map((m) => [m.secret!.rule, tier(pilot, m.id)]),
+    ) as Loadout['boons'],
     hull: body.size * strength(hull) * (1 + stats.hull),
     shield: field ? field.size * strength(shield) * (1 + stats.shield) : 0,
     shieldRegen: field ? field.regen * strength(shield) * (1 + stats.shieldRegen) : 0,
