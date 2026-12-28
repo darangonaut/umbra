@@ -489,6 +489,126 @@ const ENEMY: Record<EnemyKind, Build> = {
     }
     k.tube(M.violet, 0.42, 1.5, 0, 0.95, 0, 6, 0.26);
   },
+  wagon(k) {
+    k.box(M.dark, 1.7, 0.5, 2.7, 0, -0.1, 0);
+    k.box(M.rust, 1.9, 0.5, 2.1, 0, 0.25, 0);
+    for (const z of [-0.8, 0, 0.8]) k.box(M.steel, 2, 0.12, 0.14, 0, 0.5, z);
+    k.box(M.steel, 0.24, 0.16, 1.1, 0, -0.1, 1.8);
+    const top = new Kit();
+    top.tube(M.dark, 0.62, 0.35, 0, 0.68, 0, 7, 0.45);
+    for (const x of [-0.16, 0.16]) top.barrel(M.hull, 0.09, 1.3, x, 0.75, 0.85, 6);
+    slit(top, 0.36, 0.9, 0.18);
+    const aim = named(top.done(), 'aim');
+    k.group.add(aim);
+    return [aim];
+  },
+  tanker(k) {
+    k.box(M.dark, 1.5, 0.4, 2.7, 0, -0.2, 0);
+    k.barrel(M.steel, 0.88, 2.3, 0, 0.3, 0, 9);
+    for (const z of [-0.8, 0.8]) k.barrel(M.dark, 0.94, 0.2, 0, 0.3, z, 9);
+    k.tube(M.dark, 0.42, 0.2, 0, 1.15, 0, 7);
+    k.tube(M.ember, 0.24, 0.06, 0, 1.27, 0, 7);
+    k.box(M.steel, 0.24, 0.16, 1.1, 0, -0.1, 1.8);
+  },
+  /** Vonkajšia strana mieri na +z, svet ju otáča od stredu. */
+  plate(k) {
+    k.slab(
+      M.bone,
+      [
+        [0, 1.15],
+        [1.1, 0.75],
+        [1.7, -0.15],
+        [1.35, -0.45],
+        [0, 0.25],
+      ],
+      0.8,
+      0,
+      true,
+      0.08,
+    );
+    k.box(M.dark, 0.5, 0.95, 0.7, 0, 0, 0.55);
+    k.box(M.gold, 0.12, 1, 0.75, 0, 0, 0.55);
+  },
+  talon(k) {
+    // Dopredu zahnuté krídla a zobák, aby bolo jasné, ktorým koncom udrie.
+    k.loft(M.steel, [
+      [4.3, 0.04, 0.05, 0.12],
+      [3, 0.34, 0.34, 0.4],
+      [1.4, 0.85, 0.7, 0.55],
+      [-1, 1, 0.75, 0.55],
+      [-2.7, 0.5, 0.35, 0.3],
+    ]);
+    k.wing(M.navy, [0.8, 0.15, 0.9, -1.7, 0.34], [4.4, -0.1, 1.5, 0.3, 0.12]);
+    k.wing(M.hull, [4.2, -0.1, 1.9, 0.3, 0.14], [4.9, -0.2, 3.4, 3.1, 0.03]);
+    k.wing(M.bone, [0.8, 0.44, 0.95, 0.6, 0.08], [4.4, 0, 1.55, 1.3, 0.05]);
+    k.wing(M.dark, [0.4, 0.3, -1.5, -2.6, 0.14], [1.6, 0.9, -3, -3.5, 0.03]);
+    for (const x of [-0.42, 0.42]) slit(k, 0.44, 0.56, 2.1, x);
+    ribs(k, 0.9, 0.76, 1, -1.2, 6);
+    for (const x of [-0.62, 0.62]) nozzle(k, x, -2.6, 0.3);
+  },
+  convoy(k) {
+    k.loft(M.rust, [
+      [3.1, 0.7, 0.3, 0.5],
+      [2.2, 1.3, 0.9, 0.7],
+      [-1.6, 1.45, 1, 0.7],
+      [-2.5, 1.1, 0.7, 0.6],
+    ]);
+    // Pluh pred lokomotívou.
+    k.slab(
+      M.steel,
+      [
+        [0, 4.4],
+        [1.9, 2.9],
+        [1.9, 2.3],
+        [0, 3.4],
+      ],
+      0.9,
+      -0.1,
+      true,
+    );
+    k.barrel(M.dark, 0.72, 3, 0, 0.95, 0.3, 9);
+    for (const z of [1.3, 0.3, -0.7]) k.barrel(M.steel, 0.78, 0.16, 0, 0.95, z, 9);
+    k.box(M.dark, 1.7, 0.9, 1, 0, 1.2, -1.7);
+    slit(k, 1.2, 1.5, -1.18, 0, M.window);
+    for (const x of [-0.6, 0.6]) slit(k, 0.5, 0.82, 2.25, x);
+    for (const side of [-1, 1])
+      for (const z of [0.9, 0, -0.9]) {
+        k.tube(M.dark, 0.2, 0.7, side * 1.1, 1.1, z, 6, 0.26);
+        k.tube(M.ember, 0.15, 0.05, side * 1.1, 1.46, z, 6);
+      }
+  },
+  orloj(k) {
+    k.tube(M.dark, 2.8, 0.8, 0, 0, 0, 12, 2.5);
+    k.tube(M.plum, 2.15, 0.3, 0, 0.5, 0, 12, 2.05);
+    k.add(new THREE.TorusGeometry(2.4, 0.12, 4, 24).rotateX(Math.PI / 2), M.gold, 0, 0.45, 0);
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      const mark = k.box(
+        i % 3 ? M.bone : M.window,
+        i % 3 ? 0.3 : 0.5,
+        0.08,
+        0.12,
+        Math.cos(a) * 1.75,
+        0.68,
+        Math.sin(a) * 1.75,
+      );
+      mark.rotation.y = -a;
+    }
+    // Rameno smerom k hráčovi, nech ciferník nie je len kruh.
+    k.loft(M.steel, [
+      [3.9, 0.12, 0.12, 0.2],
+      [2.9, 0.6, 0.35, 0.4],
+      [2.2, 0.75, 0.45, 0.4],
+    ]);
+    slit(k, 0.6, 0.42, 2.95);
+    const hands = new Kit();
+    hands.box(M.hull, 0.16, 0.1, 1.9, 0, 0.8, 0.75);
+    hands.box(M.hull, 1.25, 0.1, 0.22, 0.45, 0.9, 0);
+    hands.tube(M.eye, 0.3, 0.16, 0, 0.98, 0, 8);
+    const spin = named(hands.done(), 'spin');
+    k.group.add(spin);
+    return [spin];
+  },
   icebreaker(k) {
     k.loft(M.steel, [
       [4.4, 0.15, 0.2, 0.3],

@@ -213,9 +213,18 @@ export const MOD_TEXT: Record<ModId, { name: string; good: string; bad: string }
   },
 };
 export const BOSS: Partial<Record<EnemyKind, string>> = {
+  talon: t`Dravec`,
+  convoy: t`Konvoj`,
+  orloj: t`Orloj`,
   icebreaker: t`Ľadoborec`,
   smelter: t`Taviareň`,
   mother: t`Matka`,
+};
+/** Rada pri príchode bossa, ktorý sa správa inak než ostatní. */
+export const BOSS_HINT: Partial<Record<EnemyKind, string>> = {
+  talon: t`Keď sa rozsvieti dráha, uhni do strany`,
+  convoy: t`Najprv odstreľ vagóny`,
+  orloj: t`Triafaj medzi pláty`,
 };
 export const TRAIT: Record<Trait, string> = {
   fast: t`rýchly`,

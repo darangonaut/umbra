@@ -46,6 +46,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   kampaň ani otvorenie obťažnosti neposúva. `npm run balance` ukáže, na koľký pokus ju bot prešiel (×0 = ani na piaty).
 - Trvalé odmeny za tajné misie (`BOON` v `pilot.ts`) sa počítajú z `pilot.secrets`, nič ďalšie sa neukladá. Po všetkých troch (`enlightened`)
   má loď fialový náter a po Matke sa ukáže `TRUTH`. Poslednú misiu na Priepasti meraj na viacerých semienkach: dve kampane jej zaseknutie neukázali.
+- Bossov je šesť, v druhej misii sveta menší (`minor`), v tretej veľký. Každý sa má správať inak, nielen inak strieľať: `move` v `enemies.ts`
+  (`dive` ukáže dráhu a vrhne sa, `snake` ťahá vagóny, okolo `orbit` krúžia pláty). Nový boss potrebuje aj radu `BOSS_HINT` a bot musí poznať jeho útok.
 - Nekonečný let (`endless.ts`): úsek je bežný let cez `takeOff` s vlnami požičanými z kampane, zmeny pravidiel idú cez `Rules`
   (v kampani `PLAIN`), čísla úprav sú v `MOD`. Odmeny a výdrž rastú pomaly (`STEEP`), poškodenie rýchlo (`DANGER`); keď rástlo všetko rovnako,
   jeden let preskočil 50 úrovní a boss trval deväť minút. Po zmene spusti `npm run balance:endless` (`BOT=`, `FROM=1` po Normálnej, `FROM=4` po Priepasti).

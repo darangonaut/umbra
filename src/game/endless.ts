@@ -127,7 +127,7 @@ export function newRun(pilot: Pilot, seed: number): Run {
     difficulty,
     threat: Math.max(1, threat(difficulty, mission) - EASE),
     scenery: '',
-    boss: Math.floor(next(rng) * 3),
+    boss: Math.floor(next(rng) * BOSSES.length),
     hull: 1,
     bombs: null,
     xp: 0,

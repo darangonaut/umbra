@@ -82,6 +82,7 @@ function decide(f: Flight, skill: Skill): [number, number] {
       for (const e of f.enemies) {
         const d = Math.hypot(e.x - x, e.y - 6 * ahead - y);
         if (d < e.radius + 1.8) c += (20 * skill.dodge) / (0.3 + d);
+        if (e.dive > 0 && e.y > y && Math.abs(e.goal - x) < e.radius + 1.6) c += 14 * skill.dodge;
       }
       for (const beam of f.beams)
         if (beam.age < BEAM.warn + BEAM.live && Math.abs(beam.x - x) < 1.6 && y < beam.y)

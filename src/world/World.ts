@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ENEMIES } from '@/game/enemies';
 import {
   BEAM,
+  DIVE,
   FIELD,
   modulePlace,
   twinSide,
@@ -155,6 +156,18 @@ export class World {
   private readonly shield: THREE.Mesh;
   private readonly smokes: THREE.InstancedMesh;
   private readonly beams: THREE.Mesh[][] = [];
+  private readonly lane = [0.1, 0.14].map(
+    (opacity) =>
+      new THREE.Mesh(
+        new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
+        new THREE.MeshBasicMaterial({
+          color: '#ff2448',
+          transparent: true,
+          opacity,
+          depthWrite: false,
+        }),
+      ),
+  );
   private readonly enemies = new Map<number, Enemy3D>();
   private readonly targets = new Map<number, { model: THREE.Group; pad: Pad; ruin?: boolean }>();
   private dying: { model: THREE.Group; left: number }[] = [];
@@ -217,7 +230,14 @@ export class World {
     });
     this.moon.shadow.normalBias = 0.05;
     this.lamp.target.position.set(0, -11, -14);
-    this.scene.add(this.sky, this.moon, this.lamp, this.lamp.target, this.terrain.group);
+    this.scene.add(
+      this.sky,
+      this.moon,
+      this.lamp,
+      this.lamp.target,
+      this.terrain.group,
+      ...this.lane,
+    );
     for (let i = 0; i < FLASHES; i++) {
       const light = new THREE.PointLight('#ff9a4a', 0, 26, 1.5);
       this.flashes.push({ light, left: 0 });
@@ -478,6 +498,7 @@ export class World {
     this.shots.count = this.cores.count = 0;
     for (const mesh of Object.values(this.bullets)) mesh.count = 0;
     for (const beam of this.beams) for (const mesh of beam) mesh.visible = false;
+    for (const mesh of this.lane) mesh.visible = false;
     for (const { ring, fill } of this.circles) ring.visible = fill.visible = false;
     for (const bars of this.gates) for (const bar of bars) bar.visible = false;
   }
@@ -497,6 +518,7 @@ export class World {
       this.placeBullets(flight, dt);
       this.placePickups(flight);
       this.placeBeams(flight);
+      this.placeLane(flight);
       this.placeHazards(flight);
     }
     this.moveEffects(dt);
@@ -593,19 +615,28 @@ export class World {
         this.scene.add(model);
       }
       const { model, halo, boss } = entry;
-      const lean = dt ? (e.x - model.position.x) / dt : 0;
+      const [dx, dz] = [e.x - model.position.x, -e.y - model.position.z];
+      const lean = dt ? dx / dt : 0;
       model.position.set(e.x, 0, -e.y);
       if (e.kind === 'rock' || e.kind === 'mine') model.rotation.set(e.age * 0.7, e.age * 0.9, 0);
       else if (e.path === 'cross') model.rotation.set(0, (e.id % 2 ? -1 : 1) * 0.9, 0);
       else if (e.path === 'flank') model.rotation.set(0, e.ox < 0 ? 1.1 : -1.1, 0);
       else if (e.kind === 'warden') model.rotation.y = e.age * 0.8;
-      else if (!e.parent && e.kind !== 'tower')
+      else if (e.kind === 'plate')
+        model.rotation.y = Math.atan2(Math.cos(e.spin), -Math.sin(e.spin));
+      else if (e.kind === 'convoy' || e.kind === 'wagon' || e.kind === 'tanker') {
+        // Vlak sa otáča tam, kam ide; pri pauze a v obrátke ostane, ako je.
+        if (dt && Math.hypot(dx, dz) > dt) {
+          const turn = Math.atan2(dx, dz) - model.rotation.y;
+          model.rotation.y += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 7);
+        }
+      } else if (!e.parent && e.kind !== 'tower')
         model.rotation.z += (Math.max(-0.6, Math.min(0.6, -lean * 0.05)) - model.rotation.z) * 0.15;
       const spin = model.getObjectByName('spin');
       if (spin) spin.rotation.y = e.age * (e.kind === 'spinner' ? 3 : 0.8);
       const aim = model.getObjectByName('aim');
       if (aim) {
-        const goal = Math.atan2(flight.x - e.x, e.y - flight.y);
+        const goal = Math.atan2(flight.x - e.x, e.y - flight.y) - model.rotation.y;
         const turn = Math.atan2(Math.sin(goal - aim.rotation.y), Math.cos(goal - aim.rotation.y));
         aim.rotation.y += turn * Math.min(1, dt * 6);
       }
@@ -623,7 +654,9 @@ export class World {
       if (!seen.has(id)) {
         const { model, halo } = entry;
         const owner = seen.has(entry.parent) ? this.enemies.get(entry.parent) : undefined;
-        if (owner) {
+        const boss = flight.enemies.find((e) => e.id === entry.parent);
+        // Čo nie je k bossovi pevne prichytené, po sebe nič nenechá.
+        if (owner && boss && !ENEMIES[boss.kind].move) {
           // Po zničenej časti ostane na bossovi pahýľ, z ktorého sa dymí.
           const stump = stumpModel();
           stump.position.copy(model.position).sub(owner.model.position).divideScalar(owner.size);
@@ -828,6 +861,19 @@ export class World {
         discard(mesh);
         this.pickups.delete(p);
       }
+  }
+
+  /** Dráha bossa, ktorý sa vrhá: červený pás sa napĺňa zhora a keď je plný, boss letí. */
+  private placeLane(flight: Flight) {
+    const e = flight.enemies.find((one) => one.dive > 0 && !one.dead);
+    this.lane.forEach((mesh, i) => {
+      mesh.visible = !!e;
+      if (!e) return;
+      const top = Math.min(e.y, FIELD.y);
+      const length = Math.max(0.1, (top + FIELD.y + 4) * (i ? Math.min(1, e.dive / DIVE.warn) : 1));
+      mesh.position.set(e.goal, -0.6 + i * 0.05, -top + length / 2);
+      mesh.scale.set((e.radius + 0.7) * 2, 1, length);
+    });
   }
 
   private placeBeams(flight: Flight) {

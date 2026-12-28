@@ -16,6 +16,7 @@ import {
 import { land, newRun, nextLeg, offers, type ModId, type Run } from '@/game/endless';
 import { World } from '@/world/World';
 import { t } from './lang';
+import { BOSS_HINT } from './texts';
 import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
 
 export type Screen = 'title' | 'hangar' | 'flight' | 'result' | 'choice' | 'run';
@@ -336,6 +337,8 @@ export class Game {
       for (const event of flight.events) {
         this.sound.hear(event);
         if (event.type === 'hurt' && event.hull) this.wounds++;
+        const hint = event.type === 'boss' && BOSS_HINT[flight.mission.boss!];
+        if (hint) this.notify(hint, 'level');
         if (event.type === 'level') this.notify(t`Úroveň ${event.level}`, 'level');
         if (event.type === 'fury') this.notify(t`Hnev Pyry, zbrane sú silnejšie`, 'level');
         if (event.type === 'jam') this.notify(t`Anténa zničená, nepriatelia nestrieľajú`, 'level');

@@ -142,7 +142,12 @@ export interface Enemy {
   /** Privolaný stroj alebo úlomok: bez odmeny, inak by sa oplatilo súboj naťahovať. */
   bred: boolean;
   touch: number;
+  /** Boss, ktorý sa vrhá: záporné je čas do ďalšieho útoku, od nuly svieti dráha, od `DIVE.warn` padá. */
+  dive: number;
+  /** Kam sa vrhne. */
+  goal: number;
 }
+export const DIVE = { warn: 1.15, speed: 36, rest: [4.2, 3.4, 2.6], spray: 0.16 } as const;
 
 /** Cieľ na zemi. Strely ho zasiahnu a letia ďalej, aby nekryl nepriateľov. */
 export interface Target {
@@ -942,7 +947,7 @@ function kill(f: Flight, e: Enemy) {
   if (!e.bred) drop(f, 'credits', e, info.credits * pay * between(f.rng, 0.8, 1.2));
   const chance = e.bred ? 0 : (boss || elite ? 1 : info.xp * 0.0022) * (1 + stats.loot);
   const luck = f.difficulty * 0.25 + stats.loot;
-  for (let left = boss ? 2 + chance : chance; left > 0; left--)
+  for (let left = boss && !info.minor ? 2 + chance : chance; left > 0; left--)
     if (next(f.rng) < left) {
       const level = Math.max(1, Math.min(100, f.threat + Math.round(between(f.rng, -1, 3))));
       drop(
@@ -950,7 +955,11 @@ function kill(f: Flight, e: Enemy) {
         'item',
         e,
         0,
-        makeItem(f.rng, level, rollRarity(f.rng, luck, boss ? 2 : elite ? 1 : 0)),
+        makeItem(
+          f.rng,
+          level,
+          rollRarity(f.rng, luck, boss && !info.minor ? 2 : boss || elite ? 1 : 0),
+        ),
       );
     }
   if (!boss && info.xp >= 5) {
@@ -1061,6 +1070,8 @@ function add(
     guarded: false,
     bred: false,
     touch: 0,
+    dive: 0,
+    goal: 0,
   };
   f.enemies.push(e);
   return e;
@@ -1087,6 +1098,7 @@ function spawn(f: Flight) {
       e.ox = part.x;
       e.oy = part.y;
       e.parent = boss.id;
+      if (ENEMIES[boss.kind].move === 'orbit') e.spin = part.x;
     }
   }
 }
@@ -1115,7 +1127,7 @@ function moveEnemies(f: Flight, dt: number) {
     travel(f, e, info.speed, own);
     if (e.dead) continue;
     if (info.phases) {
-      e.guarded = f.enemies.some((p) => p.parent === e.id && !p.dead);
+      e.guarded = !info.open && f.enemies.some((p) => p.parent === e.id && !p.dead);
       const phase = Math.min(2, Math.floor((1 - e.hp / e.max) * 3));
       if (phase > e.phase) {
         e.phase = phase;
@@ -1131,7 +1143,7 @@ function moveEnemies(f: Flight, dt: number) {
         : e.y > -FIELD.y * 0.45;
     // Anténa riadi obyčajné stroje; boss mieri sám.
     const mute = f.jam > 0 && !info.phases && !e.parent;
-    if (settled && !mute && inside(e.x, e.y) && f.state === 'flying')
+    if (settled && !mute && e.dive <= 0 && inside(e.x, e.y) && f.state === 'flying')
       attacks.forEach((attack, i) => {
         const fury =
           (1 + f.difficulty * 0.12) * (e.traits.includes('furious') ? 1.6 : 1) * f.rules.foeFire;
@@ -1208,12 +1220,28 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
       break;
     }
     case 'boss':
+      if (ENEMIES[e.kind].move === 'dive' && t > 2) {
+        dive(f, e, dt);
+        break;
+      }
+      if (ENEMIES[e.kind].move === 'snake') {
+        const s = Math.max(0, t - 2);
+        e.x = Math.sin(s * 0.55) * (FIELD.x - 5);
+        e.y += (FIELD.y - 6.5 + Math.sin(s * 0.9) * 3.5 - e.y) * Math.min(1, dt * 1.6);
+        break;
+      }
       e.y += (FIELD.y - 5 - e.y) * Math.min(1, dt * 1.1);
       e.x = t > 3 ? Math.sin((t - 3) * 0.45) * 6 * WIDE : 0;
       break;
     case 'part': {
       const boss = f.enemies.find((b) => b.id === e.parent);
-      if (boss) {
+      const move = boss && ENEMIES[boss.kind].move;
+      if (move === 'snake') follow(f, e, boss!, dt);
+      else if (move === 'orbit') {
+        e.spin += dt * 0.7 * (1 + boss!.phase * 0.35);
+        e.x = boss!.x + Math.cos(e.spin) * e.oy;
+        e.y = boss!.y + Math.sin(e.spin) * e.oy;
+      } else if (boss) {
         e.x = boss.x + e.ox;
         e.y = boss.y + e.oy;
       }
@@ -1221,6 +1249,51 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
     }
   }
   if (e.y < -FIELD.y - OUT) e.dead = true;
+}
+
+/** Vyhliadne si hráča, rozsvieti dráhu a prefrčí ňou cez celé pole. */
+function dive(f: Flight, e: Enemy, dt: number) {
+  if (!e.dive) e.dive = -2;
+  const waiting = e.dive < 0;
+  e.dive += dt;
+  if (e.dive < 0) {
+    e.x += (Math.sin(e.age * 0.7) * 9 - e.x) * Math.min(1, dt * 2);
+    e.y += (FIELD.y - 5 - e.y) * Math.min(1, dt * 1.8);
+    return;
+  }
+  if (waiting) {
+    e.goal = Math.max(-FIELD.x + 3, Math.min(FIELD.x - 3, f.x));
+    e.dive = Math.max(e.dive, 1e-6);
+    f.events.push({ type: 'beam' });
+  }
+  if (e.dive < DIVE.warn) {
+    e.x += (e.goal - e.x) * Math.min(1, dt * 6);
+    return;
+  }
+  e.y -= DIVE.speed * dt;
+  e.spin += dt;
+  // Od druhej fázy rozhadzuje strely do strán, takže nestačí uhnúť len o kúsok.
+  if (e.phase && e.spin > DIVE.spray) {
+    e.spin = 0;
+    for (const side of [-1, 1]) spit(f, e.x, e.y, side * Math.PI * 0.5, 5.5, { kind: 'blade' });
+  }
+  if (e.y < -FIELD.y - 3) {
+    e.y = FIELD.y + 6;
+    e.dive = -DIVE.rest[e.phase]!;
+  }
+}
+
+const LINK = 3.5;
+/** Vagón drží odstup od toho pred sebou; keď ten vybuchne, dotiahne sa. */
+function follow(f: Flight, e: Enemy, boss: Enemy, dt: number) {
+  const ahead = f.enemies.filter((b) => b.parent === boss.id && b.id < e.id && !b.dead);
+  const front = ahead[ahead.length - 1] ?? boss;
+  const far = Math.hypot(front.x - e.x, front.y - e.y);
+  const gap = LINK + (front === boss ? 0.6 : 0);
+  if (far <= gap) return;
+  const pull = Math.min(far - gap, 24 * dt) / far;
+  e.x += (front.x - e.x) * pull;
+  e.y += (front.y - e.y) * pull;
 }
 
 const bulletPower = (f: Flight) => 12 * foeDamage(f);

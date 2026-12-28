@@ -136,6 +136,7 @@ export const MISSIONS: Mission[] = [
       ],
       [row(18, 'mine', 7, 5), row(60, 'warden', 2, 14, { path: 'hover' })],
     ],
+    boss: 'talon',
   },
   {
     id: 'ice-3',
@@ -259,6 +260,7 @@ export const MISSIONS: Mission[] = [
         row(94, 'sniper', 4, 8, { path: 'hover' }),
       ],
     ],
+    boss: 'convoy',
   },
   {
     id: 'lava-3',
@@ -382,6 +384,7 @@ export const MISSIONS: Mission[] = [
         row(83, 'bomber', 4, 7, { path: 'cross' }),
       ],
     ],
+    boss: 'orloj',
   },
   {
     id: 'colony-3',

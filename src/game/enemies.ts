@@ -54,6 +54,15 @@ export interface EnemySpec {
   /** Čo pribudne na vyšších obťažnostiach: na Ťažkej v prvej fáze, v Pekle aj v druhej, v Priepasti aj v tretej. */
   harder?: Attack[];
   parts?: { kind: EnemyKind; x: number; y: number }[];
+  /**
+   * Čím sa boss hýbe inak: `dive` sa vrhá na hráča, `snake` ťahá časti za sebou, okolo `orbit` krúžia
+   * (`x` časti je potom uhol a `y` vzdialenosť).
+   */
+  move?: 'dive' | 'snake' | 'orbit';
+  /** Časti bossa nechránia, len zavadzajú strelám. */
+  open?: boolean;
+  /** Menší boss uprostred sveta: jeden nález a nie hneď epický. */
+  minor?: boolean;
 }
 
 const SPEC = {
@@ -165,6 +174,110 @@ const SPEC = {
     ram: 2,
     attacks: [{ fire: 'fan', every: 2.6, count: 3, speed: 7 }],
   },
+  /** Nákladný vagón s vežou. */
+  wagon: {
+    hp: 125,
+    radius: 1.5,
+    xp: 18,
+    credits: 40,
+    speed: 0,
+    ram: 2,
+    attacks: [{ fire: 'aimed', every: 2.2, speed: 9 }],
+  },
+  tanker: {
+    hp: 125,
+    radius: 1.5,
+    xp: 18,
+    credits: 40,
+    speed: 0,
+    ram: 2,
+    attacks: [{ fire: 'drop', every: 2.8, speed: 9 }],
+  },
+  plate: { hp: 170, radius: 1.4, xp: 16, credits: 30, speed: 0, ram: 2 },
+  talon: {
+    hp: 1000,
+    radius: 2.6,
+    xp: 80,
+    credits: 200,
+    speed: 4,
+    ram: 2.4,
+    move: 'dive',
+    minor: true,
+    harder: [
+      { fire: 'homing', every: 3.4, count: 2, speed: 8 },
+      { fire: 'burst', every: 2.2, count: 4, speed: 10 },
+      { fire: 'cross', every: 0.24, count: 3, speed: 6.5 },
+    ],
+    phases: [
+      [{ fire: 'fan', every: 1.5, count: 5, speed: 7.5 }],
+      [{ fire: 'burst', every: 1.2, count: 4, speed: 10 }],
+      [
+        { fire: 'fan', every: 1.1, count: 7, speed: 8 },
+        { fire: 'homing', every: 2.6, count: 2, speed: 8 },
+      ],
+    ],
+  },
+  convoy: {
+    hp: 720,
+    radius: 2.3,
+    xp: 100,
+    credits: 280,
+    speed: 4,
+    ram: 2.4,
+    move: 'snake',
+    minor: true,
+    parts: [
+      { kind: 'wagon', x: 0, y: 3.8 },
+      { kind: 'tanker', x: 0, y: 7.2 },
+      { kind: 'wagon', x: 0, y: 10.6 },
+      { kind: 'tanker', x: 0, y: 14 },
+      { kind: 'wagon', x: 0, y: 17.4 },
+    ],
+    harder: [
+      { fire: 'ring', every: 3.4, count: 12, speed: 5.5 },
+      { fire: 'homing', every: 3.4, count: 2, speed: 8 },
+      { fire: 'split', every: 3, count: 10, speed: 7 },
+    ],
+    phases: [
+      [{ fire: 'fan', every: 2.4, count: 3, speed: 7.5 }],
+      [
+        { fire: 'drop', every: 0.9, speed: 9 },
+        { fire: 'fan', every: 1.8, count: 5, speed: 7.5 },
+      ],
+      [
+        { fire: 'drop', every: 0.7, speed: 9 },
+        { fire: 'ring', every: 1.8, count: 14, speed: 6.5 },
+      ],
+    ],
+  },
+  orloj: {
+    hp: 1350,
+    radius: 2.8,
+    xp: 130,
+    credits: 360,
+    speed: 4,
+    ram: 2.6,
+    move: 'orbit',
+    open: true,
+    minor: true,
+    parts: [0, 1, 2, 3, 4].map((i) => ({ kind: 'plate', x: (i / 5) * Math.PI * 2, y: 5.2 })),
+    harder: [
+      { fire: 'burst', every: 2.4, count: 4, speed: 10 },
+      { fire: 'lob', every: 3, count: 3, speed: 9 },
+      { fire: 'ring', every: 2.6, count: 14, speed: 5.5 },
+    ],
+    phases: [
+      [{ fire: 'spiral', every: 0.2, count: 2, speed: 6.5 }],
+      [
+        { fire: 'ring', every: 1.9, count: 12, speed: 6 },
+        { fire: 'beam', every: 2.8 },
+      ],
+      [
+        { fire: 'cross', every: 0.2, count: 3, speed: 6.5 },
+        { fire: 'split', every: 2.8, count: 10, speed: 7 },
+      ],
+    ],
+  },
   icebreaker: {
     hp: 1500,
     radius: 3.6,
@@ -240,8 +353,8 @@ const SPEC = {
     ],
     harder: [
       { fire: 'burst', every: 2.6, count: 5, speed: 10 },
-      { fire: 'ring', every: 3, count: 16, speed: 5.5 },
-      { fire: 'beam', every: 3 },
+      { fire: 'ring', every: 3.6, count: 12, speed: 5.5 },
+      { fire: 'beam', every: 4.5 },
     ],
     phases: [
       [
@@ -254,7 +367,7 @@ const SPEC = {
       ],
       [
         { fire: 'cross', every: 0.2, count: 5, speed: 6.5 },
-        { fire: 'burst', every: 1.7, count: 7, speed: 11 },
+        { fire: 'burst', every: 2.1, count: 6, speed: 10.5 },
         { fire: 'brood', every: 5 },
       ],
     ],

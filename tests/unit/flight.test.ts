@@ -5,6 +5,7 @@ import {
   BLAST,
   landing,
   newFlight,
+  STEP,
   step,
   type Bullet,
   type Flight,
@@ -249,6 +250,66 @@ describe('let', () => {
     f.enemies.filter((e) => e.parent).forEach((e) => (e.dead = true));
     run(f, 3, { fire: true });
     expect(f.state).toBe('won');
+  });
+  const boss = (mission: number) => {
+    const f = flight([], mission);
+    f.spawns = [];
+    f.time = f.bossAt;
+    f.ground = [];
+    run(f, STEP);
+    return { f, e: f.enemies.find((one) => one.id === f.boss)! };
+  };
+  it('každý boss v kampani je iný', () => {
+    const all = ALL.flatMap((m) => m.boss ?? []);
+    expect(all).toHaveLength(6);
+    expect(new Set(all).size).toBe(6);
+  });
+  it('Dravec najprv ukáže dráhu, potom ňou prefrčí a vráti sa hore', () => {
+    const { f, e } = boss(1);
+    // Vietor by loď počas čakania odniesol.
+    while (e.dive <= 0) {
+      f.x = 9;
+      run(f, STEP);
+    }
+    expect(e.goal).toBeCloseTo(9, 0);
+    f.x = -15;
+    const top = e.y;
+    run(f, 1);
+    expect(e.y).toBeCloseTo(top, 0);
+    expect(e.x).toBeCloseTo(9, 0);
+    run(f, 0.8);
+    expect(e.y).toBeLessThan(0);
+    expect(f.shield).toBe(f.ship.shield);
+    run(f, 3);
+    expect([e.dead, e.dive < 0, e.y > 5]).toEqual([false, true, true]);
+  });
+  it('vagóny Konvoja idú za sebou a medzera po zničenom sa zatvorí', () => {
+    const { f, e } = boss(4);
+    f.safe = 60;
+    run(f, 9);
+    const wagons = f.enemies.filter((one) => one.parent === e.id);
+    expect([wagons.length, e.guarded]).toEqual([5, true]);
+    const far = () => Math.hypot(wagons[1]!.x - e.x, wagons[1]!.y - e.y);
+    wagons[0]!.dead = true;
+    run(f, 2);
+    expect(far()).toBeLessThan(4.6);
+    wagons.forEach((one) => (one.dead = true));
+    run(f, STEP);
+    expect(e.guarded).toBe(false);
+  });
+  it('pláty Orloja zachytia strelu, medzi nimi sa dá trafiť', () => {
+    const { f, e } = boss(7);
+    f.safe = 60;
+    run(f, 5);
+    expect(e.guarded).toBe(false);
+    const plates = f.enemies.filter((one) => one.parent === e.id);
+    for (let i = 0; i < 12 * 60; i++) {
+      f.x = e.x;
+      f.energy = 60;
+      run(f, STEP, { fire: true });
+    }
+    expect(e.hp).toBeLessThan(e.max);
+    expect(plates.some((one) => one.hp < one.max)).toBe(true);
   });
   it('nález výbavy z obrazu nevypadne', () => {
     const f = flight();
