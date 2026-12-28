@@ -615,11 +615,11 @@ function damageEnemy(f: Flight, e: Enemy, base: number, source: Source) {
 function wound(f: Flight, e: Enemy, amount: number, crit: boolean) {
   if (e.dead) return;
   if (e.guarded) {
-    e.flash = 0.04;
     return;
   }
   e.hp -= amount;
-  e.flash = 0.08;
+  // Pod súvislou paľbou bliká, nesvieti nepretržite.
+  if (e.flash <= -0.08) e.flash = 0.05;
   f.events.push({ type: 'hit', x: e.x, y: e.y, crit });
   if (e.hp <= 0) kill(f, e);
 }
@@ -802,7 +802,7 @@ function moveEnemies(f: Flight, dt: number) {
   for (const e of f.enemies) {
     if (e.dead) continue;
     const info = ENEMIES[e.kind];
-    e.flash = Math.max(0, e.flash - dt);
+    e.flash = Math.max(-0.1, e.flash - dt);
     e.slow = Math.max(0, e.slow - dt);
     e.touch = Math.max(0, e.touch - dt);
     const own = dt * (e.slow > 0 ? 1 - PERK.frost : 1) * (e.traits.includes('fast') ? 1.4 : 1);

@@ -1,0 +1,163 @@
+// Snímky na kontrolu vzhľadu, tri stránky naraz: node tests/e2e/shots.mjs [let-1 let-9 menu …]
+import { chromium } from '@playwright/test';
+const only = process.argv.slice(2);
+const out = 'test-results';
+const browser = await chromium.launch({
+  channel: 'chromium',
+  args: ['--enable-gpu', '--use-angle=metal'],
+});
+
+const flights = [
+  [0, 15],
+  [1, 40],
+  [2, 80],
+  [4, 28],
+  [5, 84],
+  [6, 34],
+  [8, 86],
+].map(([mission, skip]) => ({
+  name: `let-${mission + 1}`,
+  async shoot(page) {
+    // Let sa pretočí dopredu priamo v simulácii, aby sa nečakalo minúty.
+    await page.evaluate(
+      ([m, s]) => {
+        const g = window.umbra;
+        g.launch(0, m);
+        const f = g.flight;
+        f.spawns = f.spawns.filter((one) => one.at > s);
+        f.time = s;
+        f.ship.hull = f.hull = 1e6;
+      },
+      [mission, skip],
+    );
+    await page.mouse.move(600, 600);
+    await page.waitForTimeout(3000);
+    await page.mouse.move(800, 560, { steps: 5 });
+    await page.waitForTimeout(3000);
+    await page.screenshot({ path: `${out}/let-${mission + 1}.png` });
+  },
+}));
+const menu = {
+  name: 'menu',
+  async shoot(page) {
+    await page.waitForTimeout(500);
+    await page.screenshot({ path: `${out}/uvod.png` });
+    await page.getByRole('button', { name: 'Začať hrať' }).click();
+    await page.waitForTimeout(300);
+    for (const [tab, file] of [
+      ['Misie', 'misie'],
+      ['Výbava', 'vybava'],
+      ['Obchod', 'obchod'],
+      ['Schopnosti', 'schopnosti'],
+    ]) {
+      await page.getByRole('navigation').getByRole('button', { name: tab }).click();
+      await page.screenshot({ path: `${out}/${file}.png` });
+    }
+  },
+};
+/** Plný boj s výbavou z konca hry: čitateľnosť a plynulosť. */
+const fight = {
+  name: 'boj',
+  async shoot(page) {
+    await page.evaluate(() => {
+      const g = window.umbra;
+      const p = g.pilot;
+      p.level = 82;
+      p.credits = 254000;
+      const make = (id, base, rarity, affixes, special) => ({
+        id,
+        base,
+        level: 78,
+        rarity,
+        power: 7,
+        affixes,
+        ...(special && { special }),
+      });
+      const a = (stat, value) => ({ stat, value });
+      p.gear = {
+        front: make(
+          901,
+          'fan',
+          4,
+          [a('damage', 0.1), a('crit', 0.06), a('rate', 0.08), a('boss', 0.15)],
+          'fork',
+        ),
+        rear: make(902, 'seeker', 3, [a('damage', 0.1), a('crit', 0.05), a('rear', 0.2)]),
+        left: make(903, 'turret', 2, [a('module', 0.3), a('loot', 0.1)]),
+        right: make(904, 'guard', 3, [a('module', 0.3), a('energy', 0.1), a('xp', 0.05)]),
+        shield: make(905, 'wall', 2, [a('shield', 0.15), a('armor', 0.04)]),
+        generator: make(906, 'reactor', 3, [a('energy', 0.1), a('rate', 0.07), a('damage', 0.1)]),
+        hull: make(907, 'anvil', 3, [a('hull', 0.14), a('armor', 0.04), a('xp', 0.05)]),
+      };
+      p.bag = [
+        make(910, 'plasma', 3, [a('damage', 0.1), a('crit', 0.06), a('front', 0.1)]),
+        make(911, 'swift', 2, [a('speed', 0.06), a('hull', 0.1)]),
+        make(912, 'drone', 1, [a('module', 0.3)]),
+      ];
+      p.masteries = [
+        'weapons-0-0',
+        'weapons-1-0',
+        'weapons-2-1',
+        'weapons-3-2',
+        'weapons-4-2',
+        'weapons-5-1',
+        'tech-0-0',
+        'tech-1-2',
+        'tech-2-0',
+        'tech-3-0',
+        'tech-4-1',
+      ];
+      p.done = [9, 9, 9, 3];
+      g.go('hangar');
+    });
+    const nav = page.getByRole('navigation');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${out}/misie-neskor.png` });
+    await nav.getByRole('button', { name: 'Výbava' }).click();
+    await page.getByRole('button', { name: /Plazma/ }).click();
+    await page.screenshot({ path: `${out}/vybava-neskor.png` });
+    await nav.getByRole('button', { name: 'Schopnosti' }).click();
+    await page.screenshot({ path: `${out}/schopnosti-neskor.png` });
+    const fps = await page.evaluate(async () => {
+      const g = window.umbra;
+      g.launch(3, 4);
+      const f = g.flight;
+      f.spawns = f.spawns.filter((one) => one.at > 30);
+      f.time = 30;
+      f.ship.hull = f.hull = 1e9;
+      let n = 0;
+      const from = performance.now();
+      await new Promise((done) => {
+        const tick = () => {
+          n++;
+          const t = performance.now() - from;
+          if (t > 9000) done();
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      });
+      return Math.round(n / 9);
+    });
+    console.log('snímok za sekundu v plnom boji:', fps);
+    await page.screenshot({ path: `${out}/boj.png` });
+    await page.evaluate(() => window.umbra.leave());
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: `${out}/vysledok.png` });
+  },
+};
+const queue = [menu, fight, ...flights].filter((one) => !only.length || only.includes(one.name));
+await Promise.all(
+  Array.from({ length: 3 }, async () => {
+    for (let job = queue.shift(); job; job = queue.shift()) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 810 } });
+      const page = await context.newPage();
+      page.on('console', (m) => m.type() === 'error' && console.log(job.name, 'chyba:', m.text()));
+      page.on('pageerror', (e) => console.log(job.name, 'pád:', e.message));
+      await page.goto('http://localhost:4191');
+      await page.waitForFunction(() => window.umbra);
+      await job.shoot(page);
+      await context.close();
+    }
+  }),
+);
+await browser.close();

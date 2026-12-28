@@ -1,0 +1,133 @@
+import { describe, expect, it } from 'vitest';
+import { MISSIONS } from '@/game/campaign';
+import { newFlight, step, type Bullet, type Flight, type Input } from '@/game/flight';
+import { makeItem } from '@/game/items';
+import { loadout, newPilot } from '@/game/pilot';
+import type { Perk } from '@/game/stats';
+
+const idle: Input = { x: 0, y: 0, target: null, fire: false, bomb: false };
+function flight(perks: Perk[] = [], mission = 0): Flight {
+  const f = newFlight(loadout(newPilot(1)), 0, mission, 7);
+  perks.forEach((p) => f.ship.perks.add(p));
+  f.safe = 0;
+  return f;
+}
+const run = (f: Flight, seconds: number, input: Partial<Input> = {}) => {
+  for (let i = 0; i < seconds * 60; i++) step(f, { ...idle, ...input });
+};
+const bulletAt = (f: Flight, damage: number): Bullet => ({
+  x: f.x,
+  y: f.y,
+  vx: 0,
+  vy: 0,
+  radius: 0.3,
+  damage,
+  grazed: false,
+  dead: false,
+});
+
+describe('let', () => {
+  it('rovnaké semienko a vstup dajú rovnaký priebeh', () => {
+    const [a, b] = [flight([], 1), flight([], 1)];
+    run(a, 25, { fire: true });
+    run(b, 25, { fire: true });
+    expect(a).toEqual(b);
+  });
+  it('zásah berie najprv štít, zvyšok trup', () => {
+    const f = flight();
+    f.bullets = [bulletAt(f, f.shield + 10)];
+    step(f, idle);
+    expect(f.shield).toBe(0);
+    expect(f.hull).toBeCloseTo(f.ship.hull - 10);
+  });
+  it('zničená loď prehrá a po prehre sa už nič nezbiera', () => {
+    const f = flight();
+    f.bullets = [bulletAt(f, 1e6)];
+    step(f, idle);
+    expect(f.state).toBe('lost');
+    f.pickups = [{ kind: 'credits', x: f.x, y: f.y, vx: 0, vy: 0, age: 0, value: 50, dead: false }];
+    run(f, 0.5);
+    expect(f.credits).toBe(0);
+  });
+  it('Posledná nádej zachráni raz', () => {
+    const f = flight(['lastHope']);
+    f.bullets = [bulletAt(f, 1e6)];
+    step(f, idle);
+    expect(f.state).toBe('flying');
+    expect(f.hull).toBeCloseTo(f.ship.hull * 0.4, 0);
+    f.safe = 0;
+    f.bullets = [bulletAt(f, 1e6)];
+    step(f, idle);
+    expect(f.state).toBe('lost');
+  });
+  it('nova zmaže strely a držané tlačidlo minie len jednu', () => {
+    const f = flight();
+    f.bullets = [{ ...bulletAt(f, 5), x: 9 }];
+    run(f, 1, { bomb: true });
+    expect(f.bullets).toHaveLength(0);
+    expect(f.bombs).toBe(1);
+  });
+  it('bez energie sa nestrieľa', () => {
+    const f = flight();
+    f.ship.energyRegen = 0;
+    f.energy = 0;
+    run(f, 1, { fire: true });
+    expect(f.shots).toHaveLength(0);
+  });
+  it('boss sa nedá zraniť, kým má časti', () => {
+    const f = flight([], 2);
+    f.spawns = [];
+    f.time = f.bossAt;
+    f.y = -11;
+    run(f, 0.1);
+    const boss = f.enemies.find((e) => e.id === f.boss)!;
+    expect(boss.guarded).toBe(true);
+    f.ship.stats.damage = 1e6;
+    f.x = boss.x;
+    f.safe = 60;
+    boss.y = 4;
+    f.energy = 60;
+    run(f, 0.6, { fire: true });
+    expect(boss.hp).toBe(boss.max);
+    f.enemies.filter((e) => e.parent).forEach((e) => (e.dead = true));
+    run(f, 3, { fire: true });
+    expect(f.state).toBe('won');
+  });
+  it('nález výbavy z obrazu nevypadne', () => {
+    const f = flight();
+    f.x = -14;
+    f.y = 9;
+    f.pickups = [
+      {
+        kind: 'item',
+        x: 14,
+        y: 0,
+        vx: 0,
+        vy: 0,
+        age: 0,
+        value: 0,
+        item: makeItem({ seed: 1 }, 1, 1),
+        dead: false,
+      },
+    ];
+    f.bullets = [];
+    f.spawns = [{ at: 1e6, kind: 'dart', x: 0, path: 'down', elite: false }];
+    run(f, 20);
+    expect(f.pickups).toHaveLength(1);
+    f.spawns = [];
+    run(f, 3);
+    expect(f.loot).toHaveLength(1);
+  });
+  it('každá misia sa skončí aj bez jediného výstrelu, ak nemá bossa', () => {
+    MISSIONS.forEach((m, i) => {
+      if (m.boss) return;
+      const f = flight([], i);
+      for (let n = 0; n < 200 * 60 && f.state === 'flying'; n++) {
+        f.safe = 1;
+        step(f, idle);
+        f.events.length = 0;
+      }
+      expect(f.state, m.id).toBe('won');
+    });
+  });
+});

@@ -12,8 +12,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "vitest run",
-    "test:e2e": "playwright test",
-    "balance": "BALANCE=1 vitest run --reporter=default --silent=false tests/unit/balance.test.ts"
+    "balance": "BALANCE=1 vitest run --reporter=default --silent=false tests/unit/balance.test.ts",
+    "shots": "node tests/e2e/shots.mjs"
   },
   "dependencies": {
     "@fontsource/saira-semi-condensed": "^5.3.1",

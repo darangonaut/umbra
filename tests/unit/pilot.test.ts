@@ -1,0 +1,174 @@
+import { describe, expect, it } from 'vitest';
+import { MISSIONS, threat } from '@/game/campaign';
+import { BASE_IDS, LEGENDARY, SLOTS, kindOf, makeItem, price, sellPrice, spec } from '@/game/items';
+import { MASTERIES, masteryProblem, pointsAt } from '@/game/masteries';
+import {
+  BAG,
+  MAX_LEVEL,
+  buy,
+  difficultyOpen,
+  equip,
+  frontier,
+  gainXp,
+  learn,
+  loadout,
+  missionOpen,
+  newPilot,
+  sell,
+  settle,
+  upgrade,
+  xpNeeded,
+} from '@/game/pilot';
+import { BASE, MISSION, masteryText } from '@/ui/texts';
+
+describe('úrovne', () => {
+  it('končia na sto a ďalšie skúsenosti nič nepokazia', () => {
+    const pilot = newPilot(1);
+    gainXp(pilot, 1e12);
+    expect(pilot.level).toBe(MAX_LEVEL);
+    expect(gainXp(pilot, 1e12)).toBe(0);
+    expect(pilot.xp).toBe(0);
+  });
+  it('zvyšok skúseností sa prenesie do ďalšej úrovne', () => {
+    const pilot = newPilot(1);
+    expect(gainXp(pilot, xpNeeded(1) + 5)).toBe(1);
+    expect(pilot).toMatchObject({ level: 2, xp: 5 });
+  });
+  it('každá úroveň loď posilní', () => {
+    const pilot = newPilot(1);
+    const before = loadout(pilot);
+    pilot.level = 2;
+    const after = loadout(pilot);
+    expect(after.hull).toBeGreaterThan(before.hull);
+    expect(after.stats.damage).toBeGreaterThan(before.stats.damage);
+  });
+});
+
+describe('masteries', () => {
+  const id = (branch: string, row: number, i = 0) => `${branch}-${row}-${i}`;
+  it('bod je na úrovni 3 a potom na každej piatej, spolu 21', () => {
+    expect([1, 2, 3, 4, 5, 10, 100].map(pointsAt)).toEqual([0, 0, 1, 1, 2, 3, 21]);
+  });
+  it('tretia vetva sa neotvorí', () => {
+    expect(masteryProblem([id('weapons', 0), id('defense', 0)], 100, id('tech', 0))).toBe(
+      'branches',
+    );
+  });
+  it('rad potrebuje schopnosť nad sebou aj úroveň', () => {
+    expect(masteryProblem([], 100, id('weapons', 1))).toBe('previous');
+    expect(masteryProblem([id('weapons', 0)], 9, id('weapons', 1))).toBe('level');
+    expect(masteryProblem([id('weapons', 0)], 10, id('weapons', 1))).toBeNull();
+  });
+  it('z posledného radu ide len jedna, aj naprieč vetvami', () => {
+    const path = (b: string) => [0, 1, 2, 3, 4].map((r) => id(b, r));
+    const taken = [...path('weapons'), ...path('tech'), id('weapons', 5)];
+    expect(masteryProblem(taken, 100, id('weapons', 5, 1))).toBe('top');
+    expect(masteryProblem(taken, 100, id('tech', 5))).toBe('top');
+  });
+  it('bez voľného bodu sa nič nenaučí', () => {
+    const pilot = newPilot(1);
+    expect(learn(pilot, id('weapons', 0))).toBe(false);
+    pilot.level = 3;
+    expect(learn(pilot, id('weapons', 0))).toBe(true);
+    expect(learn(pilot, id('weapons', 0, 1))).toBe(false);
+  });
+  it('každá má názov a text', () => {
+    for (const one of MASTERIES)
+      for (const part of masteryText(one)) expect(part, one.id).toBeTruthy();
+  });
+});
+
+describe('výbava a obchod', () => {
+  it('kúpa a predaj nikdy nezarobia', () => {
+    const pilot = newPilot(1);
+    pilot.credits = 1000;
+    const item = pilot.stock[0]!;
+    expect(sellPrice(item)).toBeLessThan(price(item));
+    expect(buy(pilot, item.id)).toBe(true);
+    expect(buy(pilot, item.id)).toBe(false);
+    expect(sell(pilot, item.id)).toBe(true);
+    expect(pilot.credits).toBeLessThan(1000);
+  });
+  it('bez peňazí sa nekúpi ani nevylepší', () => {
+    const pilot = newPilot(1);
+    pilot.credits = 0;
+    expect(buy(pilot, pilot.stock[0]!.id)).toBe(false);
+    expect(upgrade(pilot, pilot.gear.front!.id)).toBe(false);
+  });
+  it('kus sa namontuje len tam, kam patrí, a starý sa vráti do skladu', () => {
+    const pilot = newPilot(1);
+    const old = pilot.gear.front!;
+    pilot.bag = [{ ...makeItem({ seed: 5 }, 3, 2, 'fan'), id: 900 }];
+    expect(equip(pilot, 900, 'shield')).toBe(false);
+    expect(equip(pilot, 900, 'front')).toBe(true);
+    expect(pilot.gear.front!.id).toBe(900);
+    expect(pilot.bag).toEqual([old]);
+  });
+  it('vzácnosť určuje počet vlastností a tie sa neopakujú', () => {
+    const rng = { seed: 9 };
+    for (let i = 0; i < 300; i++) {
+      const rarity = (i % 5) as 0;
+      const item = makeItem(rng, 1 + (i % 100), rarity);
+      expect(new Set(item.affixes.map((a) => a.stat)).size).toBe(rarity);
+      expect(Boolean(item.special)).toBe(item.rarity === LEGENDARY);
+    }
+  });
+  it('každý typ výbavy má miesto na lodi a text', () => {
+    for (const base of BASE_IDS) {
+      expect(SLOTS.some((slot) => kindOf(slot) === spec(base).kind)).toBe(true);
+      expect(BASE[base]).toBeDefined();
+    }
+  });
+  it('plný sklad nálezy predá, nestratí', () => {
+    const pilot = newPilot(1);
+    pilot.bag = Array.from({ length: BAG }, (_, i) => ({
+      ...makeItem({ seed: i }, 1, 0),
+      id: 1000 + i,
+    }));
+    const { credits } = pilot;
+    const { sold } = settle(pilot, {
+      won: false,
+      difficulty: 0,
+      mission: 0,
+      xp: 0,
+      credits: 0,
+      loot: [makeItem({ seed: 1 }, 5, 1)],
+    });
+    expect(sold).toHaveLength(1);
+    expect(pilot.credits).toBeGreaterThan(credits);
+    expect(pilot.bag).toHaveLength(BAG);
+  });
+});
+
+describe('kampaň', () => {
+  const win = (pilot: ReturnType<typeof newPilot>, difficulty: number, mission: number) =>
+    settle(pilot, { won: true, difficulty, mission, xp: 0, credits: 0, loot: [] });
+  it('misie sa otvárajú po poradí, obťažnosť po celej kampani', () => {
+    const pilot = newPilot(1);
+    expect(missionOpen(pilot, 0, 0)).toBe(true);
+    expect(missionOpen(pilot, 0, 1)).toBe(false);
+    MISSIONS.forEach((_, i) => {
+      expect(difficultyOpen(pilot, 1)).toBe(false);
+      win(pilot, 0, i);
+    });
+    expect(difficultyOpen(pilot, 1)).toBe(true);
+    expect(frontier(pilot)).toEqual({ difficulty: 1, mission: 0 });
+  });
+  it('zopakovanie staršej misie postup nevráti', () => {
+    const pilot = newPilot(1);
+    win(pilot, 0, 0);
+    win(pilot, 0, 1);
+    win(pilot, 0, 0);
+    expect(pilot.done[0]).toBe(2);
+  });
+  it('prehra nechá skúsenosti a kredity, misiu nesplní', () => {
+    const pilot = newPilot(1);
+    settle(pilot, { won: false, difficulty: 0, mission: 0, xp: 10, credits: 50, loot: [] });
+    expect(pilot).toMatchObject({ xp: 10, credits: 200, done: [0, 0, 0, 0] });
+  });
+  it('nepriatelia siahajú od úrovne 1 po 99 a každá misia má text', () => {
+    expect(threat(0, 0)).toBe(1);
+    expect(threat(3, 8)).toBe(99);
+    for (const m of MISSIONS) expect(MISSION[m.id]).toBeDefined();
+  });
+});

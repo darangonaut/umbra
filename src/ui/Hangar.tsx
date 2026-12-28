@@ -1,0 +1,441 @@
+import { useState } from 'react';
+import { DIFFICULTIES, MISSIONS, threat } from '@/game/campaign';
+import {
+  MAX_POWER,
+  SLOTS,
+  kindOf,
+  price,
+  rating,
+  sellPrice,
+  spec,
+  upgradePrice,
+  type Item,
+  type Slot,
+} from '@/game/items';
+import {
+  BRANCHES,
+  MASTERIES,
+  ROW_LEVEL,
+  mastery,
+  masteryProblem,
+  pointsAt,
+} from '@/game/masteries';
+import {
+  BAG,
+  MAX_LEVEL,
+  buy,
+  demand,
+  difficultyOpen,
+  equip,
+  forget,
+  frontier,
+  learn,
+  loadout,
+  missionOpen,
+  reward,
+  sell,
+  upgrade,
+  xpNeeded,
+  type Pilot,
+} from '@/game/pilot';
+import type { Game } from './game';
+import { Icon, masteryGlyph } from './icons';
+import { Details, Tile } from './Item';
+import {
+  BRANCH,
+  DIFFICULTY,
+  MISSION,
+  PROBLEM,
+  SLOT,
+  WORLD,
+  count,
+  masteryText,
+  short,
+} from './texts';
+
+type Tab = 'missions' | 'gear' | 'shop' | 'masteries';
+const TABS: [Tab, string][] = [
+  ['missions', 'Misie'],
+  ['gear', 'Výbava'],
+  ['shop', 'Obchod'],
+  ['masteries', 'Schopnosti'],
+];
+
+const slotsFor = (item: Item) => SLOTS.filter((slot) => kindOf(slot) === spec(item.base).kind);
+/** Kam kus patrí: prázdne miesto, inak to so slabším kusom. */
+const slotFor = (pilot: Pilot, item: Item): Slot =>
+  slotsFor(item).sort(
+    (a, b) =>
+      (pilot.gear[a] ? rating(pilot.gear[a]) : 0) - (pilot.gear[b] ? rating(pilot.gear[b]) : 0),
+  )[0]!;
+const better = (pilot: Pilot, item: Item) => {
+  const now = pilot.gear[slotFor(pilot, item)];
+  return !now || rating(item) > rating(now);
+};
+
+export function Hangar({ game }: { game: Game }) {
+  const [tab, setTab] = useState<Tab>('missions');
+  const { pilot } = game;
+  const free = pointsAt(pilot.level) - pilot.masteries.length;
+  const fresh = pilot.bag.filter((item) => better(pilot, item)).length;
+  const badge: Partial<Record<Tab, number>> = { masteries: free, gear: fresh };
+  return (
+    <div className="hangar">
+      <header className="panel">
+        <div className="level">
+          <strong>{pilot.level}</strong>
+          <div>
+            <span>
+              {pilot.level >= MAX_LEVEL
+                ? 'Najvyššia úroveň'
+                : `${short(pilot.xp)} z ${short(xpNeeded(pilot.level))} skúseností`}
+            </span>
+            <i className="route">
+              <em
+                style={{
+                  transform: `scaleX(${pilot.level >= MAX_LEVEL ? 1 : pilot.xp / xpNeeded(pilot.level)})`,
+                }}
+              />
+            </i>
+          </div>
+        </div>
+        <nav>
+          {TABS.map(([id, label]) => (
+            <button
+              key={id}
+              aria-current={tab === id ? 'page' : undefined}
+              onClick={() => {
+                game.sound.click();
+                setTab(id);
+              }}
+            >
+              {label}
+              {(badge[id] ?? 0) > 0 && <sup>{badge[id]}</sup>}
+            </button>
+          ))}
+        </nav>
+        <p className="money">
+          <Icon glyph="coin" size={18} /> {short(pilot.credits)}
+        </p>
+        <button className="quiet" onClick={() => game.go('title')}>
+          Úvod
+        </button>
+      </header>
+      {tab === 'missions' && <Missions game={game} />}
+      {tab === 'gear' && <Gear game={game} />}
+      {tab === 'shop' && <Shop game={game} />}
+      {tab === 'masteries' && <Masteries game={game} />}
+    </div>
+  );
+}
+
+function Missions({ game }: { game: Game }) {
+  const { pilot } = game;
+  const next = frontier(pilot);
+  const [difficulty, setDifficulty] = useState(next.difficulty);
+  const [chosen, setChosen] = useState(next.mission);
+  const [name, text] = MISSION[MISSIONS[chosen]!.id]!;
+  const level = threat(difficulty, chosen);
+  const pick = (d: number) => {
+    setDifficulty(d);
+    setChosen(Math.min(pilot.done[d]!, MISSIONS.length - 1));
+  };
+  return (
+    <section className="panel page missions">
+      <div className="tabs" role="group" aria-label="Obťažnosť">
+        {Array.from({ length: DIFFICULTIES }, (_, d) => (
+          <button
+            key={d}
+            disabled={!difficultyOpen(pilot, d)}
+            aria-pressed={d === difficulty}
+            onClick={() => pick(d)}
+          >
+            {DIFFICULTY[d]}
+          </button>
+        ))}
+      </div>
+      <ol>
+        {MISSIONS.map((m, i) => (
+          <li key={m.id}>
+            {i % 3 === 0 && <h3>{WORLD[m.world]}</h3>}
+            <button
+              className={m.world}
+              disabled={!missionOpen(pilot, difficulty, i)}
+              aria-pressed={i === chosen}
+              onClick={() => setChosen(i)}
+            >
+              <b>{MISSION[m.id]![0]}</b>
+              <span>
+                {i < pilot.done[difficulty]! ? 'splnená' : `úroveň ${threat(difficulty, i)}`}
+              </span>
+              {m.boss && <Icon glyph="skull" size={16} />}
+            </button>
+          </li>
+        ))}
+      </ol>
+      <footer>
+        <div>
+          <h2>{name}</h2>
+          <p>{text}</p>
+          <p className="quiet">
+            Nepriatelia úrovne {level}. Odmena {short(reward(difficulty, chosen))} kreditov.
+            {level > pilot.level + 6 && <strong> Na teba sú zatiaľ silní.</strong>}
+          </p>
+        </div>
+        <button className="main" onClick={() => game.launch(difficulty, chosen)}>
+          Vzlietnuť
+        </button>
+      </footer>
+      {difficulty === 0 && !difficultyOpen(pilot, 1) && (
+        <p className="quiet">Ťažká obťažnosť sa otvorí po porazení Matky.</p>
+      )}
+    </section>
+  );
+}
+
+function Upgrade({ game, item }: { game: Game; item: Item }) {
+  const cost = upgradePrice(item);
+  if (item.power >= MAX_POWER) return <p className="quiet">Lepšie sa už vylepšiť nedá.</p>;
+  return (
+    <button
+      disabled={game.pilot.credits < cost}
+      onClick={() => game.act((p) => upgrade(p, item.id))}
+    >
+      Vylepšiť na +{item.power + 1} <Price value={cost} />
+    </button>
+  );
+}
+const Price = ({ value }: { value: number }) => (
+  <span className="price">
+    <Icon glyph="coin" size={14} /> {short(value)}
+  </span>
+);
+
+function Gear({ game }: { game: Game }) {
+  const { pilot } = game;
+  const [id, setId] = useState<number | null>(pilot.gear.front?.id ?? null);
+  const slot = SLOTS.find((s) => pilot.gear[s]?.id === id);
+  const item = slot ? pilot.gear[slot] : pilot.bag.find((one) => one.id === id);
+  const bag = [...pilot.bag].sort(
+    (a, b) =>
+      SLOTS.indexOf(slotsFor(a)[0]!) - SLOTS.indexOf(slotsFor(b)[0]!) || rating(b) - rating(a),
+  );
+  const junk = pilot.bag.filter((one) => one.rarity < 4 && !better(pilot, one));
+  const ship = loadout(pilot);
+  const need = demand(pilot.gear, ship.stats.rate);
+  return (
+    <section className="panel page gear">
+      <div className="mounted">
+        {SLOTS.map((s) => (
+          <div key={s}>
+            <Tile
+              item={pilot.gear[s]}
+              label={`${SLOT[s]}, prázdne`}
+              on={pilot.gear[s]?.id === id}
+              {...(pilot.gear[s] && { onClick: () => setId(pilot.gear[s]!.id) })}
+            />
+            <span>{SLOT[s]}</span>
+          </div>
+        ))}
+      </div>
+      <dl className="ship">
+        <dt>Trup</dt>
+        <dd>{short(ship.hull)}</dd>
+        <dt>Štít</dt>
+        <dd>{short(ship.shield)}</dd>
+        <dt>Energia</dt>
+        <dd className={need > ship.energyRegen ? 'dn' : 'up'}>
+          {Math.round(ship.energyRegen)} / {Math.round(need)}
+        </dd>
+      </dl>
+      {need > ship.energyRegen && (
+        <p className="warn">
+          Zbrane chcú viac energie, než generátor dáva. Po čase budú strieľať pomalšie a štít sa
+          neobnoví.
+        </p>
+      )}
+      <div className="split">
+        <div>
+          <div className="row">
+            <h3>
+              Sklad {pilot.bag.length}/{BAG}
+            </h3>
+            {junk.length > 0 && (
+              <button onClick={() => game.act((p) => junk.forEach((one) => sell(p, one.id)))}>
+                Predať slabšie ({junk.length}){' '}
+                <Price value={junk.reduce((sum, one) => sum + sellPrice(one), 0)} />
+              </button>
+            )}
+          </div>
+          <div className="tiles">
+            {bag.map((one) => (
+              <Tile
+                key={one.id}
+                item={one}
+                on={one.id === id}
+                mark={better(pilot, one) ? 'better' : null}
+                onClick={() => setId(one.id)}
+              />
+            ))}
+            {bag.length === 0 && (
+              <p className="quiet">
+                Sklad je prázdny. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.
+              </p>
+            )}
+          </div>
+        </div>
+        {item && (
+          <div>
+            <Details item={item} against={slot ? undefined : pilot.gear[slotFor(pilot, item)]} />
+            <div className="actions">
+              {!slot &&
+                slotsFor(item).map((s) => (
+                  <button
+                    key={s}
+                    className="main"
+                    onClick={() => game.act((p) => equip(p, item.id, s))}
+                  >
+                    Namontovať{slotsFor(item).length > 1 && (s === 'left' ? ' vľavo' : ' vpravo')}
+                  </button>
+                ))}
+              <Upgrade game={game} item={item} />
+              {!slot && (
+                <button onClick={() => game.act((p) => sell(p, item.id))}>
+                  Predať <Price value={sellPrice(item)} />
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Shop({ game }: { game: Game }) {
+  const { pilot } = game;
+  const [id, setId] = useState<number | null>(pilot.stock[0]?.id ?? null);
+  const item = pilot.stock.find((one) => one.id === id);
+  const slot = item && slotFor(pilot, item);
+  const full = pilot.bag.length >= BAG;
+  return (
+    <section className="panel page shop">
+      <div className="split">
+        <div>
+          <h3>Tovar</h3>
+          <ul className="stock">
+            {pilot.stock.map((one) => (
+              <li key={one.id}>
+                <Tile
+                  item={one}
+                  on={one.id === id}
+                  mark={better(pilot, one) ? 'better' : null}
+                  onClick={() => setId(one.id)}
+                />
+                <Price value={price(one)} />
+              </li>
+            ))}
+          </ul>
+          {pilot.stock.length === 0 && <p>Všetko si vykúpil.</p>}
+          <p className="quiet">
+            Po každom lete príde nový tovar. Legendárne kusy sa kúpiť nedajú, padajú len z
+            nepriateľov.
+          </p>
+        </div>
+        {item && slot && (
+          <div>
+            <Details item={item} against={pilot.gear[slot]} />
+            <div className="actions">
+              <button
+                className="main"
+                disabled={pilot.credits < price(item) || full}
+                onClick={() => game.act((p) => buy(p, item.id) && equip(p, item.id, slot))}
+              >
+                Kúpiť a namontovať <Price value={price(item)} />
+              </button>
+              <button
+                disabled={pilot.credits < price(item) || full}
+                onClick={() => game.act((p) => buy(p, item.id))}
+              >
+                Kúpiť do skladu
+              </button>
+              {pilot.credits < price(item) && (
+                <p className="quiet">Chýba ti {short(price(item) - pilot.credits)} kreditov.</p>
+              )}
+              {full && <p className="quiet">Sklad je plný.</p>}
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function Masteries({ game }: { game: Game }) {
+  const { pilot } = game;
+  const [id, setId] = useState(MASTERIES[0]!.id);
+  const one = mastery(id)!;
+  const [name, text] = masteryText(one);
+  const problem = masteryProblem(pilot.masteries, pilot.level, id);
+  const free = pointsAt(pilot.level) - pilot.masteries.length;
+  const nextPoint = pilot.level < 3 ? 3 : (Math.floor(pilot.level / 5) + 1) * 5;
+  return (
+    <section className="panel page masteries">
+      <div className="row">
+        <h3>
+          {free > 0 ? count(free, 'voľný bod', 'voľné body', 'voľných bodov') : 'Žiadny voľný bod'}
+        </h3>
+        <span className="quiet">
+          {nextPoint <= MAX_LEVEL && `Ďalší bod na úrovni ${nextPoint}.`} Najviac dve vetvy a jedna
+          schopnosť z posledného radu.
+        </span>
+        {pilot.masteries.length > 0 && (
+          <button onClick={() => game.act(forget)}>Rozdeliť body znova</button>
+        )}
+      </div>
+      <div className="trees">
+        {BRANCHES.map((branch) => (
+          <div key={branch} className={`tree ${branch}`}>
+            <h2>{BRANCH[branch]}</h2>
+            {ROW_LEVEL.map((level, r) => (
+              <div key={r} className={`line ${pilot.level < level ? 'locked' : ''}`}>
+                {MASTERIES.filter((m) => m.branch === branch && m.row === r).map((m) => {
+                  const owned = pilot.masteries.includes(m.id);
+                  const open = !masteryProblem(pilot.masteries, pilot.level, m.id);
+                  return (
+                    <button
+                      key={m.id}
+                      className={`${owned ? 'owned' : open ? 'open' : ''} ${r === 5 ? 'top' : ''}`}
+                      aria-pressed={m.id === id}
+                      aria-label={masteryText(m)[0]}
+                      onClick={() => setId(m.id)}
+                      onDoubleClick={() => game.act((p) => learn(p, m.id))}
+                    >
+                      <Icon glyph={masteryGlyph(m)} size={r === 5 ? 28 : 22} />
+                    </button>
+                  );
+                })}
+                {pilot.level < level && <small>úr. {level}</small>}
+              </div>
+            ))}
+          </div>
+        ))}
+      </div>
+      <footer>
+        <div>
+          <h2>{name}</h2>
+          <p>{text}</p>
+        </div>
+        {problem ? (
+          <p className="quiet">
+            {problem === 'level' ? `Otvorí sa na úrovni ${ROW_LEVEL[one.row]}.` : PROBLEM[problem]}
+          </p>
+        ) : (
+          <button className="main" onClick={() => game.act((p) => learn(p, id))}>
+            Naučiť sa
+          </button>
+        )}
+      </footer>
+    </section>
+  );
+}

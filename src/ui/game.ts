@@ -1,0 +1,270 @@
+import { useSyncExternalStore } from 'react';
+import { Sound } from '@/audio/sound';
+import { MISSIONS } from '@/game/campaign';
+import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
+import type { Item } from '@/game/items';
+import { frontier, loadout, newPilot, settle, type Pilot } from '@/game/pilot';
+import { World } from '@/world/World';
+import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
+
+export type Screen = 'title' | 'hangar' | 'flight' | 'result';
+export interface Result {
+  won: boolean;
+  difficulty: number;
+  mission: number;
+  xp: number;
+  credits: number;
+  loot: Item[];
+  sold: Item[];
+  levels: number;
+  kills: number;
+  total: number;
+}
+export interface Notice {
+  id: number;
+  text: string;
+  tone: string;
+}
+
+const KEYS: Record<string, [number, number]> = {
+  KeyW: [0, 1],
+  ArrowUp: [0, 1],
+  KeyS: [0, -1],
+  ArrowDown: [0, -1],
+  KeyA: [-1, 0],
+  ArrowLeft: [-1, 0],
+  KeyD: [1, 0],
+  ArrowRight: [1, 0],
+};
+
+/** Spája simuláciu, obraz, zvuk a ovládanie; React len číta stav a volá metódy. */
+export class Game {
+  screen: Screen = 'title';
+  pilot: Pilot;
+  fresh: boolean;
+  flight: Flight | null = null;
+  paused = false;
+  result: Result | null = null;
+  settings: Settings = loadSettings();
+  notices: Notice[] = [];
+  readonly sound = new Sound();
+  private readonly world: World;
+  private readonly held = new Set<string>();
+  private pointer: { x: number; y: number; touch: boolean } | null = null;
+  private bombing = false;
+  private last = 0;
+  private rest = 0;
+  private painted = 0;
+  private noticeId = 0;
+  private version = 0;
+  private readonly listeners = new Set<() => void>();
+
+  constructor(canvas: HTMLCanvasElement) {
+    const saved = loadPilot();
+    this.fresh = !saved;
+    this.pilot = saved ?? newPilot(Date.now() | 0);
+    this.world = new World(canvas);
+    this.sound.set(this.settings);
+    this.dress();
+    this.listen();
+    requestAnimationFrame(this.frame);
+  }
+
+  // ------------------------------------------------------------ stav pre React
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+  readonly snapshot = () => this.version;
+  private changed() {
+    this.version++;
+    for (const listener of this.listeners) listener();
+  }
+
+  /** Zmena pilota v hangári: uloží sa a premietne na loď. */
+  act(change: (pilot: Pilot) => boolean | void): boolean {
+    const done = change(this.pilot) !== false;
+    if (done) {
+      savePilot(this.pilot);
+      this.dress();
+      this.sound.click();
+    }
+    this.changed();
+    return done;
+  }
+  private dress() {
+    const { gear, perks } = loadout(this.pilot);
+    this.world.setShip(gear, perks.has('twin'));
+  }
+
+  go(screen: Screen) {
+    this.sound.start();
+    this.sound.click();
+    this.screen = screen;
+    if (screen === 'hangar') {
+      this.flight = null;
+      this.paused = false;
+      this.world.clear();
+      this.world.use(MISSIONS[frontier(this.pilot).mission]!.world);
+      this.sound.play('hangar');
+      this.fresh = false;
+      savePilot(this.pilot);
+    }
+    this.changed();
+  }
+  restart() {
+    this.pilot = newPilot(Date.now() | 0);
+    this.dress();
+    this.go('hangar');
+  }
+
+  launch(difficulty: number, mission: number) {
+    this.sound.start();
+    this.dress();
+    this.world.clear();
+    const { world } = MISSIONS[mission]!;
+    this.world.use(world);
+    this.sound.play(world);
+    this.flight = newFlight(loadout(this.pilot), difficulty, mission, Date.now() | 0);
+    this.screen = 'flight';
+    this.paused = false;
+    this.pointer = null;
+    this.notices = [];
+    this.rest = 0;
+    this.changed();
+  }
+
+  pause(on = !this.paused) {
+    if (this.screen !== 'flight' || this.flight?.state !== 'flying') return;
+    this.paused = on;
+    this.held.clear();
+    this.changed();
+  }
+  /** Predčasný návrat: čo pilot nazbieral, to mu ostáva. */
+  leave() {
+    if (this.flight) this.finish(this.flight);
+  }
+  configure(settings: Settings) {
+    this.settings = settings;
+    saveSettings(settings);
+    this.sound.set(settings);
+    this.changed();
+  }
+  bomb(on: boolean) {
+    this.bombing = on;
+  }
+
+  private finish(flight: Flight) {
+    const won = flight.state === 'won';
+    const { difficulty, missionIndex: mission, xp, credits, loot, kills, total } = flight;
+    const { levels, sold } = settle(this.pilot, { won, difficulty, mission, xp, credits, loot });
+    savePilot(this.pilot);
+    this.result = { won, difficulty, mission, xp, credits, loot, sold, levels, kills, total };
+    this.flight = null;
+    this.paused = false;
+    this.world.clear();
+    this.sound.play('hangar');
+    this.screen = 'result';
+    this.changed();
+  }
+
+  private notify(text: string, tone: string) {
+    const id = ++this.noticeId;
+    this.notices = [...this.notices.slice(-3), { id, text, tone }];
+    window.setTimeout(() => {
+      this.notices = this.notices.filter((n) => n.id !== id);
+    }, 2600);
+  }
+
+  // -------------------------------------------------------------------- slučka
+  private readonly frame = (time: number) => {
+    requestAnimationFrame(this.frame);
+    // Po návrate na kartu sa zmeškaný čas nedobieha.
+    const dt = Math.min(0.05, (time - this.last) / 1000);
+    this.last = time;
+    const { flight } = this;
+    if (flight && !this.paused) {
+      this.rest += dt;
+      const input = this.input();
+      while (this.rest >= STEP) {
+        step(flight, input);
+        this.rest -= STEP;
+      }
+      for (const event of flight.events) {
+        this.sound.hear(event);
+        if (event.type === 'level') this.notify(`Úroveň ${event.level}`, 'gold');
+        if (event.type === 'saved') this.notify('Posledná nádej', 'gold');
+        if (event.type === 'pickup' && event.item)
+          this.notify(this.itemName(event.item), `r${event.item.rarity}`);
+      }
+    }
+    this.world.frame(flight, this.paused ? 0 : dt, this.paused);
+    if (flight) {
+      flight.events.length = 0;
+      if (flight.state !== 'flying' && flight.after > (flight.state === 'won' ? 3 : 2.2))
+        this.finish(flight);
+      else if (time - this.painted > 66) {
+        this.painted = time;
+        this.changed();
+      }
+    }
+  };
+  /** Názvy sú v textoch rozhrania; nastaví ich `main.tsx`, aby tu nebol kruhový import. */
+  itemName: (item: Item) => string = (item) => item.base;
+
+  private input(): Input {
+    let x = 0;
+    let y = 0;
+    for (const code of this.held) {
+      x += KEYS[code]?.[0] ?? 0;
+      y += KEYS[code]?.[1] ?? 0;
+    }
+    if (x || y) this.pointer = null;
+    let target = null;
+    if (this.pointer) {
+      target = this.world.point(this.pointer.x, this.pointer.y);
+      // Prst by loď zakryl, preto letí kúsok pred ním.
+      if (target && this.pointer.touch) target.y += 3;
+    }
+    return { x, y, target, fire: true, bomb: this.bombing || this.held.has('Space') };
+  }
+
+  private listen() {
+    window.addEventListener('keydown', (e) => {
+      if (this.screen !== 'flight') return;
+      if (e.code === 'Escape' || e.code === 'KeyP') this.pause();
+      else if (e.code in KEYS || e.code === 'Space') {
+        if (!this.paused) {
+          this.held.add(e.code);
+          e.preventDefault();
+        }
+      }
+    });
+    window.addEventListener('keyup', (e) => this.held.delete(e.code));
+    window.addEventListener('blur', () => this.pause(true));
+    const move = (e: PointerEvent) => {
+      if (this.screen !== 'flight' || (e.target as HTMLElement).closest('button')) return;
+      this.pointer = { x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch' };
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerdown', (e) => {
+      move(e);
+      if (
+        this.screen === 'flight' &&
+        e.button === 2 &&
+        !(e.target as HTMLElement).closest('button')
+      )
+        this.bombing = true;
+    });
+    for (const type of ['pointerup', 'pointercancel'])
+      window.addEventListener(type, () => (this.bombing = false));
+    window.addEventListener('contextmenu', (e) => {
+      if (this.screen === 'flight') e.preventDefault();
+    });
+  }
+}
+
+export function useGame(game: Game): Game {
+  useSyncExternalStore(game.subscribe, game.snapshot);
+  return game;
+}
