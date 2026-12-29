@@ -14,7 +14,6 @@ export function Relics({ game }: { game: Game }) {
   return (
     <div className="relics">
       <div className="row" role="group" aria-label={t`Relikt`}>
-        <span>{t`Relikt`}</span>
         {RELIC_IDS.map((id) => {
           const owned = relicTier(pilot, id) > 0;
           return (
@@ -29,6 +28,7 @@ export function Relics({ game }: { game: Game }) {
               }}
             >
               <Icon glyph={RELIC_GLYPH[id]} size={24} />
+              <span>{owned ? RELIC_TEXT[id][0] : t`od bossa: ${BOSS[id]!}`}</span>
             </button>
           );
         })}

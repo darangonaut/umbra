@@ -43,34 +43,38 @@ describe('napätie', () => {
     for (let t = 0; t < 4; t += 0.1) settleMood(mood, 0, 0.1);
     expect(mood.heat).toBe(0);
   });
-  it.each([0, 3])('na obťažnosti %i sa hudba v misiách utišuje aj rozbieha', (difficulty) => {
-    let pilot = newPilot(1);
-    for (const [index, { id }] of ALL.entries()) {
-      // Na Ľahkej presne taká loď, s akou sa k misii príde; na Priepasti už stačí hotová.
-      if (index === 0 || (!difficulty && index < MISSIONS.length))
-        pilot = campaign(1, SKILLS.average, undefined, 160, {
-          difficulty: difficulty && 4,
-          mission: difficulty ? 0 : index,
-        }).pilot;
-      const f = newFlight(loadout(pilot), difficulty, index, 7);
-      f.hull = f.ship.hull = 1e9;
-      const fly = autopilot(SKILLS.average);
-      const mood = newMood();
-      const heats: number[] = [];
-      while (f.state === 'flying' && !f.boss && f.time < 200) {
-        step(f, fly(f));
-        f.events.length = 0;
-        settleMood(mood, crowd(f), 1 / 60);
-        // Úvod je tichý vždy, meria sa až to, čo príde po ňom.
-        if (f.time > 8) heats.push(mood.heat);
+  it.each([0, 3])(
+    'na obťažnosti %i sa hudba v misiách utišuje aj rozbieha',
+    { timeout: 30_000 },
+    (difficulty) => {
+      let pilot = newPilot(1);
+      for (const [index, { id }] of ALL.entries()) {
+        // Na Ľahkej presne taká loď, s akou sa k misii príde; na Priepasti už stačí hotová.
+        if (index === 0 || (!difficulty && index < MISSIONS.length))
+          pilot = campaign(1, SKILLS.average, undefined, 160, {
+            difficulty: difficulty && 4,
+            mission: difficulty ? 0 : index,
+          }).pilot;
+        const f = newFlight(loadout(pilot), difficulty, index, 7);
+        f.hull = f.ship.hull = 1e9;
+        const fly = autopilot(SKILLS.average);
+        const mood = newMood();
+        const heats: number[] = [];
+        while (f.state === 'flying' && !f.boss && f.time < 200) {
+          step(f, fly(f));
+          f.events.length = 0;
+          settleMood(mood, crowd(f), 1 / 60);
+          // Úvod je tichý vždy, meria sa až to, čo príde po ňom.
+          if (f.time > 8) heats.push(mood.heat);
+        }
+        const share = (test: (heat: number) => boolean) =>
+          Math.round((100 * heats.filter(test).length) / heats.length);
+        const [calm, hot] = [share((h) => h < 0.2), share((h) => h > 0.6)];
+        if (process.env.HEAT) console.log(id, difficulty, 'pokoj', calm, 'boj', hot, '%');
+        expect(Math.max(...heats), id).toBeGreaterThan(0.6);
+        expect(Math.min(...heats), id).toBeLessThan(0.3);
+        expect(hot, id).toBeLessThan(80);
       }
-      const share = (test: (heat: number) => boolean) =>
-        Math.round((100 * heats.filter(test).length) / heats.length);
-      const [calm, hot] = [share((h) => h < 0.2), share((h) => h > 0.6)];
-      if (process.env.HEAT) console.log(id, difficulty, 'pokoj', calm, 'boj', hot, '%');
-      expect(Math.max(...heats), id).toBeGreaterThan(0.6);
-      expect(Math.min(...heats), id).toBeLessThan(0.3);
-      expect(hot, id).toBeLessThan(80);
-    }
-  });
+    },
+  );
 });

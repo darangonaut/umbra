@@ -16,7 +16,39 @@ await page.getByRole('button', { name: 'Začať hrať' }).click();
 await page.getByRole('navigation').getByRole('button', { name: 'Obchod' }).click();
 await page.getByRole('button', { name: /Kúpiť a namontovať/ }).click();
 assert.equal(await page.evaluate(() => window.umbra.pilot.gear.rear.base), 'flank', 'nákup');
+
+// Výbava: kus sa ukáže na lodi hneď, namontuje sa na zvolené miesto a ukážka po odchode zmizne.
+await page.evaluate(() => {
+  const { pilot } = window.umbra;
+  const drone = (level) => ({ ...pilot.gear.front, id: pilot.nextId++, base: 'drone', level });
+  pilot.bag.push(drone(3), drone(5));
+});
+await page
+  .getByRole('navigation')
+  .getByRole('button', { name: /^Výbava/ })
+  .click();
+await page.getByRole('button', { name: /Pravý modul/ }).click();
+const drones = page.locator('.stock .item');
+const tried = () => page.evaluate(() => window.umbra.tried?.right?.level ?? null);
+assert.equal(await tried(), 5, 'na prázdnom mieste sa ukáže najlepší kus');
+await drones.nth(1).click();
+assert.equal(await tried(), 3, 'vybraný kus je na lodi');
+await page.getByRole('button', { name: 'Namontovať' }).click();
+assert.deepEqual(
+  await page.evaluate(() => [
+    window.umbra.pilot.gear.right.level,
+    window.umbra.pilot.gear.left ?? null,
+  ]),
+  [3, null],
+  'montáž na zvolené miesto',
+);
+assert.equal(await tried(), null, 'po montáži je to už výbava, nie ukážka');
+await drones.nth(1).click();
+assert.equal(await tried(), 5);
+await page.getByRole('button', { name: /^Predať \S+$/ }).click();
+assert.equal(await page.evaluate(() => window.umbra.pilot.bag.length), 0, 'predaj');
 await page.getByRole('navigation').getByRole('button', { name: 'Misie' }).click();
+assert.equal(await tried(), null, 'ukážka po odchode zmizne');
 await page.getByRole('button', { name: 'Vzlietnuť' }).click();
 
 const start = await flight('x');
@@ -73,7 +105,8 @@ await page
   .getByRole('navigation')
   .getByRole('button', { name: /^Výbava/ })
   .click();
-await page.getByRole('button', { name: 'Kyvadlo' }).click();
+await page.getByRole('button', { name: /Relikt$/ }).click();
+await page.getByRole('button', { name: 'Kyvadlo', exact: true }).click();
 await page.evaluate(() => window.umbra.launch(0, 0));
 await page.waitForTimeout(300);
 await page.keyboard.press('Shift');

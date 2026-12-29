@@ -56,7 +56,7 @@ const PATH = {
   lock: 'M7 10V7a5 5 0 0 1 10 0v3h2v11H5V10zM9.500 10h5V7a2.500 2.500 0 0 0-5 0z',
   mirror: 'M11 2h2v20h-2zM9 6v12l-7-6zM15 6v12l7-6z',
 } as const;
-type Glyph = keyof typeof PATH;
+export type Glyph = keyof typeof PATH;
 
 const BASE: Record<BaseId, Glyph> = {
   pulse: 'twinShot',

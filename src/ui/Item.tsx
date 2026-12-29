@@ -81,6 +81,8 @@ export function Details({
       ? against
       : null;
   const others = compare && new Map(numbers(compare));
+  /** Vlastnosti, o ktoré hráč výmenou príde. */
+  const lost = compare?.affixes.filter((a) => !item.affixes.some((b) => b.stat === a.stat)) ?? [];
   return (
     <div className={`details r${item.rarity}`}>
       <h3>
@@ -92,6 +94,7 @@ export function Details({
         {t`úroveň ${item.level}`}
       </p>
       <p>{BASE[item.base][1]}</p>
+      {compare && <p className="quiet">{t`Porovnanie s: ${itemName(compare)}`}</p>}
       <table>
         <tbody>
           <tr>
@@ -120,6 +123,17 @@ export function Details({
             </li>
           ))}
         </ul>
+      )}
+      {compare && (lost.length > 0 || (compare.special && compare.special !== item.special)) && (
+        <p className="lost">
+          {t`Prídeš o:`}{' '}
+          {[
+            ...lost.map((a) => `${plus(a.value)} ${STAT[a.stat]}`),
+            ...(compare.special && compare.special !== item.special
+              ? [SPECIAL[compare.special][0]]
+              : []),
+          ].join(', ')}
+        </p>
       )}
       {item.set && <SetLines set={item.set} count={setCount(gear, item.set)} />}
       {item.special && <p className="special">{SPECIAL[item.special][1]}</p>}

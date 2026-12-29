@@ -74,5 +74,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   Počet nástrojov ide podľa hustoty nepriateľov (`crowd`, `settleMood`), tempo sa zrýchli len trochu a len pri bossovi (`BOSS_PACE`, želanie autora). Hustota sa meria vždy oproti tomu, čo je v danom lete bežné.
   Podiel pokoja a boja vypíše `HEAT=1 npx vitest run --silent=false tests/unit/songs.test.ts`. Vypočuť v konzole:
   `umbra.sound.play('lava-2')`, potom `umbra.sound.feel(Infinity)` pre boj a `feel(0)` pre pokoj.
+- Výbava a Obchod (`Gear.tsx`): miesta na lodi, kusy pre zvolené miesto a karta kusu vedľa seba, každý stĺpec sa posúva sám; na telefóne sa karta
+  otvára v zozname. Relikt a náter sú tiež „miesta“. Prezeraný kus hneď ukáže loď (`tryOn`) aj zmenu jej čísel (`Ship`).
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.
 - Poškodenie vidno: `wear` (dym a iskry), pahýľ po časti bossa (`stumpModel`), boss sa pred výbuchom rozpadá (`COLLAPSE`).

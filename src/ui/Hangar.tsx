@@ -1,25 +1,6 @@
 import { Fragment, useState } from 'react';
 import { ALL, DIFFICULTIES, MISSIONS, SECRETS, WORLDS, hostOf, threat } from '@/game/campaign';
 import {
-  SETTABLE,
-  maxPower,
-  reforgePrice,
-  resetPrice,
-  setCount,
-  setTier,
-  SLOTS,
-  advice,
-  mainValue,
-  kindOf,
-  price,
-  rating,
-  sellPrice,
-  spec,
-  upgradePrice,
-  type Item,
-  type Slot,
-} from '@/game/items';
-import {
   BRANCHES,
   MASTERIES,
   ROW_LEVEL,
@@ -28,53 +9,35 @@ import {
   pointsAt,
 } from '@/game/masteries';
 import {
-  BAG,
   REPLAY,
   MAX_LEVEL,
-  buy,
-  demand,
   difficultyOpen,
   enlightened,
-  equip,
   forget,
   frontier,
   help,
   learn,
-  lock,
-  loadout,
   missionDone,
   missionOpen,
-  reforge,
-  reset,
   reward,
-  sell,
   tier,
-  upgrade,
   xpNeeded,
-  type Pilot,
 } from '@/game/pilot';
-import { MYTHIC_FROM, PAINTS, PAINT_LEGS, endlessOpen } from '@/game/endless';
-import { PERK, SET_IDS } from '@/game/stats';
+import { MYTHIC_FROM, endlessOpen } from '@/game/endless';
 import { t } from './lang';
 import { Milestones } from './Endless';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
-import { Details, Tile } from './Item';
-import { Relics } from './Relics';
+import { mark } from './fit';
+import { Gear, Shop } from './Gear';
 import {
   BRANCH,
   DIFFICULTY,
   HAZARD,
   MORE,
   MISSION,
-  PAINT,
-  SET,
-  STAT,
   percent,
-  plus,
-  setTwo,
   PROBLEM,
-  SLOT,
   WORLD,
   boon,
   count,
@@ -89,26 +52,6 @@ const TABS: [Tab, string][] = [
   ['shop', t`Obchod`],
   ['masteries', t`Schopnosti`],
 ];
-
-const slotsFor = (item: Item) => SLOTS.filter((slot) => kindOf(slot) === spec(item.base).kind);
-/** Kam kus patrí: prázdne miesto, inak to so slabším kusom. */
-const slotFor = (pilot: Pilot, item: Item): Slot =>
-  slotsFor(item).sort(
-    (a, b) =>
-      (pilot.gear[a] ? rating(pilot.gear[a]) : 0) - (pilot.gear[b] ? rating(pilot.gear[b]) : 0),
-  )[0]!;
-const mark = (pilot: Pilot, item: Item) => {
-  const slot = slotFor(pilot, item);
-  const now = pilot.gear[slot];
-  const tip = advice(now, item);
-  // Výmena, ktorá rozbije bonus sady, nie je jasné zlepšenie.
-  const breaks =
-    now?.set &&
-    now.set !== item.set &&
-    setTier(setCount(pilot.gear, now.set)) >
-      setTier(setCount({ ...pilot.gear, [slot]: item }, now.set));
-  return tip && breaks ? 'other' : tip;
-};
 
 export function Hangar({ game }: { game: Game }) {
   const [tab, setTab] = useState<Tab>('missions');
@@ -339,285 +282,8 @@ export function Help({
   );
 }
 
-/** Zmena kusu za kredity: vlastnosť naslepo, sada podľa výberu. */
-function Reforge({ game, item }: { game: Game; item: Item }) {
-  if (!item.affixes.length) return null;
-  const { credits } = game.pilot;
-  return (
-    <details className="reforge">
-      <summary>{t`Prekovať`}</summary>
-      <p className="quiet">{t`Vybraná vlastnosť sa zmení na inú náhodnú. Späť sa vrátiť nedá.`}</p>
-      {item.affixes.map((one, i) => (
-        <button
-          key={i}
-          disabled={credits < reforgePrice(item)}
-          onClick={() => game.act((p) => reforge(p, item.id, i))}
-        >
-          {plus(one.value)} {STAT[one.stat]} <Price value={reforgePrice(item)} />
-        </button>
-      ))}
-      {item.rarity >= SETTABLE && (
-        <>
-          <p className="quiet">{t`Zaradiť do sady:`}</p>
-          {SET_IDS.filter((id) => id !== item.set).map((id) => (
-            <button
-              key={id}
-              disabled={credits < resetPrice(item)}
-              onClick={() => game.act((p) => reset(p, item.id, id))}
-            >
-              {SET[id][0]} <Price value={resetPrice(item)} />
-            </button>
-          ))}
-        </>
-      )}
-    </details>
-  );
-}
-
 /** Na telefóne by tlačidlo na vzlietnutie ostalo pod okrajom. */
 const reveal = (one: HTMLElement | null) => one?.scrollIntoView({ block: 'nearest' });
-
-function Upgrade({ game, item }: { game: Game; item: Item }) {
-  const cost = upgradePrice(item);
-  if (item.power >= maxPower(item))
-    return <p className="quiet">{t`Lepšie sa už vylepšiť nedá.`}</p>;
-  return (
-    <button
-      disabled={game.pilot.credits < cost}
-      onClick={() => game.act((p) => upgrade(p, item.id))}
-    >
-      {t`Vylepšiť na +${item.power + 1}`}{' '}
-      <small>
-        {short(mainValue(item))} → {short(mainValue({ ...item, power: item.power + 1 }))}
-      </small>{' '}
-      <Price value={cost} />
-    </button>
-  );
-}
-const Price = ({ value }: { value: number }) => (
-  <span className="price">
-    <Icon glyph="coin" size={14} /> {short(value)}
-  </span>
-);
-
-function Gear({ game }: { game: Game }) {
-  const { pilot } = game;
-  const [id, setId] = useState<number | null>(pilot.gear.front?.id ?? null);
-  const slot = SLOTS.find((s) => pilot.gear[s]?.id === id);
-  const item = slot ? pilot.gear[slot] : pilot.bag.find((one) => one.id === id);
-  const bag = [...pilot.bag].sort(
-    (a, b) =>
-      SLOTS.indexOf(slotsFor(a)[0]!) - SLOTS.indexOf(slotsFor(b)[0]!) || rating(b) - rating(a),
-  );
-  const junk = pilot.bag.filter((one) => one.rarity < 4 && !one.locked && !mark(pilot, one));
-  const ship = loadout(pilot);
-  const need = Math.round(
-    demand(pilot.gear, ship.stats.rate + (ship.perks.has('heated') ? PERK.heated : 0)),
-  );
-  const flow = Math.round(ship.energyRegen);
-  const hungry = need > flow;
-  const sets = SET_IDS.filter((id) => setTier(setCount(pilot.gear, id)) > 0);
-  const paints = PAINTS.filter(
-    (one) =>
-      one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
-  );
-  return (
-    <section className="panel page gear">
-      <div className="mounted">
-        {SLOTS.map((s) => (
-          <div key={s}>
-            <Tile
-              item={pilot.gear[s]}
-              label={t`${SLOT[s]}, prázdne`}
-              on={pilot.gear[s]?.id === id}
-              {...(pilot.gear[s] && { onClick: () => setId(pilot.gear[s]!.id) })}
-            />
-            <span>{SLOT[s]}</span>
-          </div>
-        ))}
-      </div>
-      <dl className="ship">
-        <dt>{t`Trup`}</dt>
-        <dd>{short(ship.hull)}</dd>
-        <dt>{t`Štít`}</dt>
-        <dd>{short(ship.shield)}</dd>
-        <dt>{t`Energia`}</dt>
-        <dd className={hungry ? 'dn' : 'up'}>{t`vyrobí ${flow}, zbrane minú ${need}`}</dd>
-      </dl>
-      {sets.length > 0 && (
-        <ul className="sets">
-          {sets.map((id) => {
-            const count = setCount(pilot.gear, id);
-            return (
-              <li key={id}>
-                <b>{t`Sada ${SET[id][0]}, namontované ${count}`}</b>{' '}
-                <span className="up">{setTwo(id)}</span>
-                {count >= 4 ? (
-                  <span className="up">{`, ${SET[id][1]}`}</span>
-                ) : (
-                  <span className="quiet">{`, ${t`4 kusy: ${SET[id][1]}`}`}</span>
-                )}
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {hungry && (
-        <p className="warn">{t`Zbrane chcú viac energie, než generátor vyrobí. Pri dlhej paľbe budú strieľať pomalšie.`}</p>
-      )}
-      <Relics game={game} />
-      {paints.length > 1 && (
-        <div className="paints" role="group" aria-label={t`Náter lode`}>
-          <span>{t`Náter lode`}</span>
-          {paints.map((one) => (
-            <button
-              key={one}
-              aria-pressed={pilot.paint === one}
-              onClick={() => game.act((p) => void (p.paint = one))}
-            >
-              {PAINT[one]}
-            </button>
-          ))}
-        </div>
-      )}
-      <div className="split">
-        <div>
-          <div className="row">
-            <h3>
-              {t`Sklad`} {pilot.bag.length}/{BAG}
-            </h3>
-            {junk.length > 0 && (
-              <button onClick={() => game.act((p) => junk.forEach((one) => sell(p, one.id)))}>
-                {t`Predať slabšie (${junk.length})`}{' '}
-                <Price value={junk.reduce((sum, one) => sum + sellPrice(one), 0)} />
-              </button>
-            )}
-          </div>
-          <div className="tiles">
-            {bag.map((one) => (
-              <Tile
-                key={one.id}
-                item={one}
-                on={one.id === id}
-                mark={mark(pilot, one)}
-                onClick={() => setId(one.id)}
-              />
-            ))}
-            {bag.length === 0 && (
-              <p className="quiet">{t`Sklad je prázdny. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.`}</p>
-            )}
-          </div>
-        </div>
-        {item && (
-          <div>
-            <Details
-              gear={pilot.gear}
-              item={item}
-              against={slot ? undefined : pilot.gear[slotFor(pilot, item)]}
-            />
-            <div className="actions">
-              {!slot &&
-                slotsFor(item).map((s) => (
-                  <button
-                    key={s}
-                    className="main"
-                    onClick={() => game.act((p) => equip(p, item.id, s))}
-                  >
-                    {slotsFor(item).length === 1
-                      ? t`Namontovať`
-                      : s === 'left'
-                        ? t`Namontovať vľavo`
-                        : t`Namontovať vpravo`}
-                  </button>
-                ))}
-              <Upgrade game={game} item={item} />
-              <Reforge key={item.id} game={game} item={item} />
-              {!slot && (
-                <button disabled={item.locked} onClick={() => game.act((p) => sell(p, item.id))}>
-                  {t`Predať`} <Price value={sellPrice(item)} />
-                </button>
-              )}
-              <button
-                className="lock"
-                aria-pressed={Boolean(item.locked)}
-                onClick={() => game.act((p) => lock(p, item.id))}
-              >
-                <Icon glyph="lock" size={15} /> {item.locked ? t`Odomknúť` : t`Zamknúť`}
-              </button>
-            </div>
-            {item.locked && (
-              <p className="quiet">{t`Zamknutý kus sa nepredá, ani keď je sklad plný.`}</p>
-            )}
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
-
-function Shop({ game }: { game: Game }) {
-  const { pilot } = game;
-  const [id, setId] = useState<number | null>(pilot.stock[0]?.id ?? null);
-  const mounted = SLOTS.some((s) => pilot.gear[s]?.id === id);
-  const bought =
-    SLOTS.map((s) => pilot.gear[s]).find((one) => one?.id === id) ??
-    pilot.bag.find((one) => one.id === id);
-  const item = pilot.stock.find((one) => one.id === id);
-  const slot = item && slotFor(pilot, item);
-  const full = pilot.bag.length >= BAG;
-  return (
-    <section className="panel page shop">
-      <div className="split">
-        <div>
-          <h3>{t`Tovar`}</h3>
-          <ul className="stock">
-            {pilot.stock.map((one) => (
-              <li key={one.id}>
-                <Tile
-                  item={one}
-                  on={one.id === id}
-                  mark={mark(pilot, one)}
-                  onClick={() => setId(one.id)}
-                />
-                <Price value={price(one)} />
-              </li>
-            ))}
-          </ul>
-          {pilot.stock.length === 0 && <p>{t`Všetko si vykúpil.`}</p>}
-          <p className="quiet">{t`Po každom lete príde nový tovar. Legendárne kusy sa kúpiť nedajú, padajú len z nepriateľov.`}</p>
-        </div>
-        {!item && bought && (
-          <div>
-            <Details gear={pilot.gear} item={bought} />
-            <p className="done">{mounted ? t`Kúpené a namontované` : t`Kúpené, je v sklade`}</p>
-          </div>
-        )}
-        {item && slot && (
-          <div>
-            <Details gear={pilot.gear} item={item} against={pilot.gear[slot]} />
-            <div className="actions">
-              <button
-                className="main"
-                disabled={pilot.credits < price(item) || full}
-                onClick={() => game.act((p) => buy(p, item.id) && equip(p, item.id, slot))}
-              >
-                {t`Kúpiť a namontovať`} <Price value={price(item)} />
-              </button>
-              <button
-                disabled={pilot.credits < price(item) || full}
-                onClick={() => game.act((p) => buy(p, item.id))}
-              >{t`Kúpiť do skladu`}</button>
-              {pilot.credits < price(item) && (
-                <p className="quiet">{t`Chýba ti ${short(price(item) - pilot.credits)} kreditov.`}</p>
-              )}
-              {full && <p className="quiet">{t`Sklad je plný.`}</p>}
-            </div>
-          </div>
-        )}
-      </div>
-    </section>
-  );
-}
 
 function Masteries({ game }: { game: Game }) {
   const { pilot } = game;
