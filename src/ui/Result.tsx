@@ -52,6 +52,9 @@ export function ResultScreen({ game }: { game: Game }) {
         {finale && r.difficulty === 3 && (
           <p>{t`Signál stíchol nadobro. V Tise sa prvý raz po rokoch rozsvietili okná, za ktorými sú ľudia.`}</p>
         )}
+        {finale && r.difficulty === 3 && r.first && !pilot.endless && (
+          <p className="warn">{t`Otvoril sa nekonečný let, nájdeš ho v hangári.`}</p>
+        )}
         {relic && (
           <p className="warn">
             {relicTier(pilot, relic) === 1

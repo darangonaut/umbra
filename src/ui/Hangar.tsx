@@ -303,7 +303,10 @@ function Missions({ game }: { game: Game }) {
         </footer>
       )}
       {difficulty === 0 && !difficultyOpen(pilot, 1) && (
-        <p className="quiet">{t`Po porazení Matky sa otvorí Ťažká obťažnosť a nekonečný let.`}</p>
+        <p className="quiet">{t`Po porazení Matky sa otvorí Ťažká obťažnosť.`}</p>
+      )}
+      {!endlessOpen(pilot) && (
+        <p className="quiet">{t`Nekonečný let sa otvorí po dohraní kampane na všetkých obťažnostiach.`}</p>
       )}
     </section>
   );

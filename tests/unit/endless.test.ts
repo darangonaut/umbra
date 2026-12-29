@@ -25,11 +25,14 @@ const veteran = () => {
 const won = (f: Flight) => Object.assign(f, { state: 'won' as const });
 
 describe('nekonečný let', () => {
-  it('otvorí sa až po porazení Matky', () => {
-    const pilot = newPilot(1);
-    pilot.done[0] = MISSIONS.length - 1;
-    expect(endlessOpen(pilot)).toBe(false);
-    expect(endlessOpen(veteran())).toBe(true);
+  it('otvorí sa až po kampani na všetkých obťažnostiach', () => {
+    const all = MISSIONS.length;
+    expect(endlessOpen(veteran())).toBe(false);
+    expect(endlessOpen({ done: [all, all, all, all - 1], endless: 0 })).toBe(false);
+    expect(endlessOpen({ done: [all, all, all, all], endless: 0 })).toBe(true);
+  });
+  it('komu sa otvoril ešte po Normálnej a má rekord, tomu ostane', () => {
+    expect(endlessOpen({ ...veteran(), endless: 1 })).toBe(true);
   });
   it('každý úsek má bossa, je ťažší a bossovia ani krajina sa hneď neopakujú', () => {
     const pilot = veteran();

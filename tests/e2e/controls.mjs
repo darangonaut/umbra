@@ -82,9 +82,19 @@ await page.evaluate(() => window.umbra.go('hangar'));
 
 // Nekonečný let: po bossovi výber úpravy, korisť a rekord prežijú zatvorenie stránky.
 await page.evaluate(() => {
-  window.umbra.pilot.done = [9, 0, 0, 0];
+  window.umbra.pilot.done = [9, 9, 9, 8];
   window.umbra.go('hangar');
 });
+await page.getByText('Nekonečný let sa otvorí po dohraní kampane').waitFor();
+assert.equal(await page.getByRole('button', { name: /^Nekonečný let/ }).count(), 0, 'zamknutý');
+await page.evaluate(() => {
+  window.umbra.launch(3, 8);
+  Object.assign(window.umbra.flight, { state: 'won', after: 9 });
+  window.umbra.advance(0.1);
+});
+await page.getByText('Otvoril sa nekonečný let').waitFor();
+if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+await page.evaluate(() => window.umbra.go('hangar'));
 await page.getByRole('button', { name: /^Nekonečný let/ }).click();
 await page.getByRole('button', { name: 'Vzlietnuť' }).click();
 await page.evaluate(() => {

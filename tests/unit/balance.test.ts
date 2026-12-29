@@ -50,11 +50,11 @@ it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 },
   expect(true).toBe(true);
 });
 
-// Nekonečný let po Matke na Normálnej a po celej kampani: npm run balance:endless
+// Nekonečný let po celej kampani: npm run balance:endless. FROM=1 zmeria skorší začiatok zo starších uložení.
 it.runIf(process.env.ENDLESS)('vypíše nekonečné lety', { timeout: 600_000 }, () => {
   for (const [name, skill] of Object.entries(SKILLS)) {
     if (process.env.BOT && process.env.BOT !== name) continue;
-    for (const difficulty of process.env.FROM ? [+process.env.FROM] : [1, 4])
+    for (const difficulty of [Number(process.env.FROM ?? 4)])
       for (const seed of [1, 2]) {
         const { pilot } = campaign(seed, skill, undefined, 160, { difficulty, mission: 0 });
         const runs = [1, 2, 3, 4].map((n) => {

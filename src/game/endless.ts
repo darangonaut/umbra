@@ -1,7 +1,7 @@
 import { ALL, MISSIONS, threat, type Mission, type Wave } from './campaign';
 import { PLAIN, enemyDamage, takeOff, type Flight, type Rules } from './flight';
 import { MYTHIC, growth, makeItem, type Item } from './items';
-import { bank, difficultyOpen, frontier, loadout, type Loadout, type Pilot } from './pilot';
+import { bank, frontier, loadout, type Loadout, type Pilot } from './pilot';
 import { next, pick, type Rng } from './random';
 import { TROPHY_FROM, type RelicId } from './relics';
 
@@ -107,8 +107,9 @@ export interface Run {
   before: number;
 }
 
-/** Otvorí sa po porazení Matky. */
-export const endlessOpen = (pilot: Pilot) => difficultyOpen(pilot, 1);
+/** Otvorí sa po celej kampani na všetkých obťažnostiach. Kto má rekord z čias, keď stačila Normálna, lieta ďalej. */
+export const endlessOpen = (pilot: Pick<Pilot, 'done' | 'endless'>) =>
+  pilot.endless > 0 || pilot.done.every((missions) => missions >= MISSIONS.length);
 /** Začína kúsok pod tým, čo má pilot v kampani pred sebou, potom každý úsek pritvrdí. */
 const EASE = 8;
 /**

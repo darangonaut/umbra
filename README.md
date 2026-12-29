@@ -27,7 +27,7 @@ TypeScript · React · Vite · Three.js · Vitest · Playwright
   the nova. Beating the boss on a higher difficulty makes it stronger.
 - **Skills.** Pilot levels go up to 100. There are 21 points for three branches and you can use two of them.
 
-- **Endless flight.** Opens after the last boss on Normal. After each leg you pick a modification that helps and hurts.
+- **Endless flight.** Opens once the campaign is finished on every difficulty. After each leg you pick a modification that helps and hurts.
   It is the only source of mythic gear, and it unlocks ship paints.
 
 If a mission keeps beating you, your weapons get stronger and hits weaker until you win. You can turn that off.
