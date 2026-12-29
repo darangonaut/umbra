@@ -1,16 +1,16 @@
-import type { WorldId } from '@/game/campaign';
 import type { FlightEvent } from '@/game/flight';
+import {
+  PACE,
+  SONGS,
+  phrase,
+  pitch,
+  newMood,
+  settleMood,
+  type Mood,
+  type Song,
+  type SongId,
+} from './songs';
 
-/** Molové postupy: základné tóny taktov v poltónoch od A1. */
-const SONGS: Record<
-  WorldId | 'hangar',
-  { tempo: number; roots: number[]; arp: number[]; drums: boolean }
-> = {
-  hangar: { tempo: 76, roots: [0, -4, -7, -5], arp: [0, 7, 12, 15, 19, 15, 12, 7], drums: false },
-  ice: { tempo: 122, roots: [0, 0, -4, -2], arp: [0, 12, 7, 15, 12, 19, 15, 7], drums: true },
-  lava: { tempo: 132, roots: [-2, -2, 1, -4], arp: [0, 0, 12, 0, 7, 0, 13, 12], drums: true },
-  colony: { tempo: 126, roots: [-5, -5, -1, -7], arp: [0, 7, 3, 12, 7, 15, 10, 3], drums: true },
-};
 const note = (semitones: number) => 55 * 2 ** (semitones / 12);
 
 export class Sound {
@@ -18,7 +18,11 @@ export class Sound {
   private effects!: GainNode;
   private music!: GainNode;
   private noise!: AudioBuffer;
-  private song: WorldId | 'hangar' = 'hangar';
+  private song: SongId = 'hangar';
+  private mood: Mood = newMood();
+  private load = 0;
+  /** Nástroje pribúdajú len na dobu, nie uprostred nej. */
+  private heat = 0;
   private boss = false;
   private beat = 0;
   private nextAt = 0;
@@ -53,10 +57,17 @@ export class Sound {
     this.music.gain.value = volume.music ? 0.32 : 0;
   }
 
-  play(song: WorldId | 'hangar') {
-    if (song !== this.song) this.beat = 0;
-    this.song = song;
+  play(song: string) {
+    const next = song in SONGS ? (song as SongId) : 'hangar';
+    if (next !== this.song) this.beat = 0;
+    this.song = next;
     this.boss = false;
+    this.load = this.heat = 0;
+    this.mood = newMood();
+  }
+  /** Koľko je toho na obrazovke, pozri `crowd`. */
+  feel(load: number) {
+    this.load = load;
   }
 
   private schedule() {
@@ -64,44 +75,94 @@ export class Sound {
     if (!context || context.state !== 'running') return;
     // Po uspaní karty sa zmeškané doby nedobiehajú.
     if (this.nextAt < context.currentTime) this.nextAt = context.currentTime + 0.05;
-    const { tempo, roots, arp, drums } = SONGS[this.song];
-    const sixteenth = 60 / (this.boss ? tempo * 1.12 : tempo) / 4;
+    const song: Song = SONGS[this.song];
     while (this.nextAt < context.currentTime + 0.2) {
-      const at = this.nextAt;
-      const step = this.beat % 16;
-      const root = roots[Math.floor(this.beat / 32) % roots.length]! + (this.boss ? 1 : 0);
-      const section = Math.floor(this.beat / 128) % 4;
-      if (drums || this.beat % 2 === 0)
-        this.tone(
-          this.music,
-          'square',
-          note(root + 24 + arp[(drums ? this.beat : this.beat / 2) % 8]!),
-          at,
-          sixteenth * 1.6,
-          0.05 + (section === 2 ? 0.03 : 0),
-          1500,
-        );
-      if (drums ? step % 4 !== 0 && step % 2 === 0 : step === 0)
-        this.tone(
-          this.music,
-          'sawtooth',
-          note(root),
-          at,
-          drums ? sixteenth * 1.8 : sixteenth * 14,
-          0.24,
-          drums ? 420 : 240,
-        );
-      if (drums) {
-        if (step % 4 === 0) this.drop(this.music, 130, 42, at, 0.16, 0.6);
-        if (step === 4 || step === 12) this.hiss(this.music, at, 0.12, 0.22, 1800);
-        if (step % 2 === 0 && section > 0) this.hiss(this.music, at, 0.03, 0.09, 7000);
-      }
-      if (step === 0 && this.beat % 32 === 0)
-        for (const up of [24, 27, 31])
-          this.tone(this.music, 'sawtooth', note(root + up), at, sixteenth * 30, 0.035, 900);
+      const pace =
+        this.song === 'hangar'
+          ? 1
+          : this.boss
+            ? PACE.boss
+            : PACE.calm + (PACE.hot - PACE.calm) * this.mood.heat;
+      const sixteenth = 60 / (song.tempo * pace) / 4;
+      if (this.beat % 4 === 0) this.heat = this.boss ? 1 : this.mood.heat;
+      this.sixteenth(song, this.nextAt, sixteenth);
+      settleMood(this.mood, this.load, sixteenth);
       this.nextAt += sixteenth;
       this.beat++;
     }
+  }
+
+  private sixteenth(song: Song, at: number, length: number) {
+    const { beat, heat, music } = this;
+    const bar = song.kick.length;
+    const step = beat % bar;
+    const turn = Math.floor(beat / (bar * 2));
+    const chord = song.chords[turn % song.chords.length]!;
+    /** Boss hrá to isté o poltón vyššie. */
+    const tone = (degree: number, octaves = 0) =>
+      note(pitch(song, chord + degree) + octaves * 12 + (this.boss ? 1 : 0));
+    const hangar = this.song === 'hangar';
+
+    const { arpVoice, leadVoice } = song;
+    if (hangar ? beat % 2 === 0 : heat > 0.2 || beat % 2 === 0)
+      this.tone(
+        music,
+        arpVoice.wave,
+        tone(song.arp[beat % song.arp.length]!, 2),
+        at,
+        length * arpVoice.length,
+        arpVoice.volume * (hangar ? 1 : 0.7 + 0.3 * heat),
+        arpVoice.cut * (0.7 + 0.5 * heat),
+      );
+
+    // V pokoji znie melódia len občas, v boji skoro stále.
+    const round = Math.floor(turn / song.chords.length);
+    const place = beat % (bar * 2);
+    const sung =
+      place % 2 === 0 && (heat > 0.55 ? round % 4 !== 3 : round % 2 === 1)
+        ? phrase(song.lead[turn % 2]!)[place / 2]
+        : null;
+    if (sung != null) {
+      const volume = leadVoice.volume * (0.7 + 0.5 * heat);
+      const [pitched, long] = [tone(sung, 2), length * leadVoice.length];
+      this.tone(music, leadVoice.wave, pitched, at, long, volume, leadVoice.cut);
+      this.tone(music, leadVoice.wave, pitched, at + length * 3, long, volume * 0.3, leadVoice.cut);
+    }
+
+    const low = song.bass[step]!;
+    if (hangar || heat <= 0.2) {
+      if (step === 0) this.tone(music, 'sawtooth', tone(0), at, length * 14, 0.24, 240);
+    } else if (low !== '.')
+      this.tone(
+        music,
+        'sawtooth',
+        tone(0, low === 'o' ? 1 : 0),
+        at,
+        length * 1.8,
+        low === 'X' ? 0.3 : 0.23,
+        300 + 260 * heat,
+      );
+
+    const kick = song.kick[step]!;
+    if (kick === 'X' || (kick === 'x' && heat > 0.2))
+      this.drop(music, 130, 42, at, 0.16, heat > 0.2 ? 0.6 : 0.35);
+    // Boss má bubon na každú dobu.
+    else if (this.boss && step % 4 === 0) this.drop(music, 130, 42, at, 0.14, 0.5);
+    if (song.snare[step] !== '.' && heat > 0.45)
+      this.hiss(music, at, 0.12, song.snare[step] === 'X' ? 0.3 : 0.2, 1800);
+    if (song.hat[step] !== '.' && heat > 0.3) this.hiss(music, at, 0.03, 0.05 + 0.05 * heat, 7000);
+
+    if (place === 0)
+      for (const up of [0, 2, 4])
+        this.tone(
+          music,
+          'sawtooth',
+          tone(up, 2),
+          at,
+          length * (bar * 2 - 2),
+          0.045 - 0.015 * heat,
+          900,
+        );
   }
 
   private tone(

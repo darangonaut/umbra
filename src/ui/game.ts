@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { crowd } from '@/audio/songs';
 import { Sound } from '@/audio/sound';
 import { ALL, type Mission } from '@/game/campaign';
 import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
@@ -240,7 +241,7 @@ export class Game {
     this.sound.start();
     this.dress(flight.ship.perks.has('twin'));
     this.world.clear();
-    this.sound.play(flight.mission.world);
+    this.sound.play(flight.mission.id);
     this.flight = flight;
     this.scene(flight.mission, flight);
     this.screen = 'flight';
@@ -411,6 +412,7 @@ export class Game {
     }
     this.world.frame(flight, this.paused ? 0 : dt, this.paused, draw);
     if (flight) {
+      this.sound.feel(this.paused ? 0 : crowd(flight));
       flight.events.length = 0;
       if (flight.state !== 'flying' && flight.after > (flight.state === 'won' ? 3 : 2.2))
         this.finish(flight);

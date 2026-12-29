@@ -69,5 +69,9 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   Úpravy nekonečného letu tiež: jedna vynútená od začiatku dala za 20 letov 158 až 174 úsekov, bez úpravy 169.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
+- Hudba (`src/audio/songs.ts`) je zápis v stupňoch stupnice, hrá ho `sound.ts`. Každá misia má vlastnú skladbu, svet spoločné nástroje (želanie autora).
+  Tempo a počet nástrojov idú podľa hustoty nepriateľov ako v Raptorovi (`crowd`, `settleMood`), vždy oproti tomu, čo je v danom lete bežné.
+  Podiel pokoja a boja vypíše `HEAT=1 npx vitest run --silent=false tests/unit/songs.test.ts`. Vypočuť v konzole:
+  `umbra.sound.play('lava-2')`, potom `umbra.sound.feel(Infinity)` pre boj a `feel(0)` pre pokoj.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.
 - Poškodenie vidno: `wear` (dym a iskry), pahýľ po časti bossa (`stumpModel`), boss sa pred výbuchom rozpadá (`COLLAPSE`).
