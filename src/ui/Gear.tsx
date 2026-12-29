@@ -8,7 +8,6 @@ import {
   rating,
   reforgePrice,
   resetPrice,
-  sellPrice,
   setCount,
   setTier,
   spec,
@@ -20,57 +19,38 @@ import {
   BAG,
   buy,
   demand,
-  enlightened,
   equip,
   loadout,
-  lock,
   reforge,
   reset,
-  sell,
   upgrade,
   type Pilot,
 } from '@/game/pilot';
-import { PAINTS, PAINT_LEGS } from '@/game/endless';
 import { PERK, SET_IDS } from '@/game/stats';
-import { fits, mark, slotFor, useNarrow } from './fit';
+import { mark, slotFor, useNarrow } from './fit';
 import type { Game } from './game';
 import { Icon } from './icons';
-import { Picture, RelicPicture } from './Picture';
+import { Picture } from './Picture';
 import { Details } from './Item';
 import { t } from './lang';
-import { Relics } from './Relics';
-import {
-  KIND,
-  PAINT,
-  RARITY,
-  RELIC_TEXT,
-  SET,
-  SLOT,
-  STAT,
-  itemName,
-  percent,
-  plus,
-  short,
-} from './texts';
+import { KIND, RARITY, SET, STAT, itemName, percent, plus, short } from './texts';
 
-const Price = ({ value, short: missing }: { value: number; short?: boolean }) => (
+export const Price = ({ value, short: missing }: { value: number; short?: boolean }) => (
   <span className={`price ${missing ? 'dn' : ''}`}>
     <Icon glyph="coin" size={14} /> {short(value)}
   </span>
 );
 
-/** Riadok s ikonou, menom a údajom na konci; miesto na lodi aj kus v zozname. */
+/** Riadok obchodu s obrázkom, menom a údajom na konci. */
 function Line({
   item,
-  picture,
   name,
   note,
   on,
   onClick,
   children,
 }: {
-  item?: Item | undefined;
-  picture?: ReactNode;
+  item: Item;
   name: string;
   note: string;
   on: boolean;
@@ -79,7 +59,7 @@ function Line({
 }) {
   return (
     <button
-      className={`item ${item ? `r${item.rarity}` : ''} ${item?.set ? 'set' : ''}`}
+      className={`item r${item.rarity} ${item.set ? 'set' : ''}`}
       aria-pressed={on}
       onClick={(event) => {
         const row = event.currentTarget.parentElement;
@@ -87,15 +67,17 @@ function Line({
         requestAnimationFrame(() => row?.scrollIntoView({ block: 'nearest' }));
       }}
     >
-      <i>{item ? <Picture item={item} size={40} /> : (picture ?? '+')}</i>
+      <i>
+        <Picture item={item} size={40} />
+      </i>
       <span>
         <b>
           {name}
-          {item && item.power > 0 && ` +${item.power}`}
+          {item.power > 0 && ` +${item.power}`}
         </b>
         <small>
           {note}
-          {item?.locked && (
+          {item.locked && (
             <>
               {' '}
               <Icon glyph="lock" size={12} />
@@ -122,7 +104,7 @@ function Worth({ pilot, item, slot }: { pilot: Pilot; item: Item; slot: Slot }) 
 }
 
 /** Zmena kusu za kredity: vlastnosť naslepo, sada podľa výberu. */
-function Reforge({ game, item }: { game: Game; item: Item }) {
+export function Reforge({ game, item }: { game: Game; item: Item }) {
   if (!item.affixes.length) return null;
   const { credits } = game.pilot;
   return (
@@ -156,7 +138,7 @@ function Reforge({ game, item }: { game: Game; item: Item }) {
   );
 }
 
-function Upgrade({ game, item }: { game: Game; item: Item }) {
+export function Upgrade({ game, item }: { game: Game; item: Item }) {
   const cost = upgradePrice(item);
   if (item.power >= maxPower(item))
     return <p className="quiet">{t`Lepšie sa už vylepšiť nedá.`}</p>;
@@ -175,7 +157,15 @@ function Upgrade({ game, item }: { game: Game; item: Item }) {
 }
 
 /** Celá loď; s vybraným kusom ukáže, čo by sa po namontovaní zmenilo. */
-function Ship({ pilot, slot, item }: { pilot: Pilot; slot?: Slot; item?: Item | undefined }) {
+export function Ship({
+  pilot,
+  slot,
+  item,
+}: {
+  pilot: Pilot;
+  slot?: Slot;
+  item?: Item | undefined;
+}) {
   const measure = (gear: Pilot['gear']) => {
     const ship = loadout({ ...pilot, gear });
     const rate = ship.stats.rate + (ship.perks.has('heated') ? PERK.heated : 0);
@@ -218,173 +208,6 @@ function Ship({ pilot, slot, item }: { pilot: Pilot; slot?: Slot; item?: Item | 
         <p className="warn">{t`Málo energie: pri dlhej paľbe budú zbrane strieľať pomalšie.`}</p>
       )}
     </div>
-  );
-}
-
-export function Gear({ game }: { game: Game }) {
-  const { pilot } = game;
-  const narrow = useNarrow();
-  const [view, setView] = useState<Slot | 'relic' | 'paint'>('front');
-  const [id, setId] = useState<number | null>(null);
-  const slot = view === 'relic' || view === 'paint' ? undefined : view;
-  const now = slot && pilot.gear[slot];
-  const spare = slot
-    ? pilot.bag.filter((one) => fits(one, slot)).sort((a, b) => rating(b) - rating(a))
-    : [];
-  const list = now ? [now, ...spare] : spare;
-  const item = list.find((one) => one.id === id) ?? (narrow ? undefined : list[0]);
-  const other = item !== now ? item : undefined;
-  useEffect(() => game.tryOn(slot, other), [game, slot, other]);
-  useEffect(() => () => game.tryOn(), [game]);
-
-  const junk = pilot.bag.filter((one) => one.rarity < 4 && !one.locked && !mark(pilot, one));
-  const paints = PAINTS.filter(
-    (one) =>
-      one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
-  );
-  const open = (next: typeof view) => {
-    setView(next);
-    setId(null);
-    game.sound.click();
-  };
-
-  const card = item && slot && (
-    <div className="card">
-      <Details gear={pilot.gear} item={item} against={other && now} />
-      <div className="actions">
-        {other && (
-          <button className="main" onClick={() => game.act((p) => equip(p, item.id, slot))}>
-            {t`Namontovať`}
-          </button>
-        )}
-        <Upgrade game={game} item={item} />
-        <Reforge key={item.id} game={game} item={item} />
-        <div className="pair">
-          {other && (
-            <button disabled={item.locked} onClick={() => game.act((p) => sell(p, item.id))}>
-              {t`Predať`} <Price value={sellPrice(item)} />
-            </button>
-          )}
-          <button
-            className="lock"
-            aria-pressed={Boolean(item.locked)}
-            onClick={() => game.act((p) => lock(p, item.id))}
-          >
-            <Icon glyph="lock" size={15} /> {item.locked ? t`Odomknúť` : t`Zamknúť`}
-          </button>
-        </div>
-        {item.locked && (
-          <p className="quiet">{t`Zamknutý kus sa nepredá, ani keď je sklad plný.`}</p>
-        )}
-      </div>
-    </div>
-  );
-  return (
-    <section className="panel page gear">
-      <div className="slots">
-        <ul>
-          {SLOTS.map((s) => {
-            const one = pilot.gear[s];
-            const better = pilot.bag.filter(
-              (it) => fits(it, s) && slotFor(pilot, it) === s && mark(pilot, it) === 'better',
-            ).length;
-            return (
-              <li key={s}>
-                <Line
-                  item={one}
-                  name={one ? itemName(one) : t`prázdne`}
-                  note={SLOT[s]}
-                  on={view === s}
-                  onClick={() => open(s)}
-                >
-                  {better > 0 && <sup aria-label={t`lepšie v sklade: ${better}`}>{better}</sup>}
-                </Line>
-              </li>
-            );
-          })}
-          <li>
-            <Line
-              picture={pilot.relic && <RelicPicture id={pilot.relic} size={40} />}
-              name={pilot.relic ? RELIC_TEXT[pilot.relic][0] : t`žiadny`}
-              note={t`Relikt`}
-              on={view === 'relic'}
-              onClick={() => open('relic')}
-            />
-          </li>
-          {paints.length > 1 && (
-            <li>
-              <Line
-                picture={<Icon glyph="ship" size={24} />}
-                name={PAINT[pilot.paint]}
-                note={t`Náter lode`}
-                on={view === 'paint'}
-                onClick={() => open('paint')}
-              />
-            </li>
-          )}
-        </ul>
-        <Ship pilot={pilot} {...(slot && { slot })} item={other} />
-      </div>
-      {slot ? (
-        <>
-          <div className="stock">
-            <h3>{SLOT[slot]}</h3>
-            <ul>
-              {list.map((one) => (
-                <li key={one.id}>
-                  <Line
-                    item={one}
-                    name={itemName(one)}
-                    note={`${RARITY[one.rarity]} · ${t`úroveň ${one.level}`}`}
-                    on={one === item}
-                    onClick={() => setId(narrow && one === item ? null : one.id)}
-                  >
-                    {one === now ? (
-                      <em>{t`na lodi`}</em>
-                    ) : (
-                      <Worth pilot={pilot} item={one} slot={slot} />
-                    )}
-                  </Line>
-                  {narrow && one === item && card}
-                </li>
-              ))}
-            </ul>
-            {spare.length === 0 && (
-              <p className="quiet">{t`V sklade na toto miesto nič nemáš. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.`}</p>
-            )}
-            <div className="bag">
-              <span className="quiet">{t`Sklad ${pilot.bag.length}/${BAG}`}</span>
-              {junk.length > 0 && (
-                <button onClick={() => game.act((p) => junk.forEach((one) => sell(p, one.id)))}>
-                  {t`Predať slabšie (${junk.length})`}{' '}
-                  <Price value={junk.reduce((sum, one) => sum + sellPrice(one), 0)} />
-                </button>
-              )}
-            </div>
-          </div>
-          {!narrow && card}
-        </>
-      ) : (
-        <div className="wide">
-          <h3>{view === 'relic' ? t`Relikt` : t`Náter lode`}</h3>
-          {view === 'relic' ? (
-            <Relics game={game} />
-          ) : (
-            <div className="paints" role="group" aria-label={t`Náter lode`}>
-              {paints.map((one) => (
-                <button
-                  key={one}
-                  aria-pressed={pilot.paint === one}
-                  onClick={() => game.act((p) => void (p.paint = one))}
-                >
-                  {PAINT[one]}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
-    </section>
   );
 }
 

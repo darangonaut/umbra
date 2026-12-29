@@ -29,7 +29,8 @@ import { Milestones } from './Endless';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
 import { mark } from './fit';
-import { Gear, Shop } from './Gear';
+import { Shop } from './Gear';
+import { Gear } from './Loadout';
 import {
   BRANCH,
   DIFFICULTY,

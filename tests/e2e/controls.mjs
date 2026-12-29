@@ -17,7 +17,7 @@ await page.getByRole('navigation').getByRole('button', { name: 'Obchod' }).click
 await page.getByRole('button', { name: /Kúpiť a namontovať/ }).click();
 assert.equal(await page.evaluate(() => window.umbra.pilot.gear.rear.base), 'flank', 'nákup');
 
-// Výbava: kus sa ukáže na lodi hneď, namontuje sa na zvolené miesto a ukážka po odchode zmizne.
+// Výbava: vybraný kus sa ukáže na obrázku lode a namontuje sa na zvolené miesto.
 await page.evaluate(() => {
   const { pilot } = window.umbra;
   const drone = (level) => ({ ...pilot.gear.front, id: pilot.nextId++, base: 'drone', level });
@@ -28,11 +28,15 @@ await page
   .getByRole('button', { name: /^Výbava/ })
   .click();
 await page.getByRole('button', { name: /Pravý modul/ }).click();
-const drones = page.locator('.stock .item');
-const tried = () => page.evaluate(() => window.umbra.tried?.right?.level ?? null);
-assert.equal(await tried(), 5, 'na prázdnom mieste sa ukáže najlepší kus');
+const drones = page.locator('.stock .tile[aria-label*="Dron"]');
+const card = (text) => page.locator('.card .kind', { hasText: text }).waitFor({ timeout: 2000 });
+const ship = () => page.locator('.doll .hull').getAttribute('src');
+assert.equal(await page.locator('.stock li').count(), 40, 'celý sklad je na obrazovke');
+await card('úroveň 5');
+const better = await ship();
+assert.ok(better?.startsWith('data:image/png'), 'loď je nakreslená');
 await drones.nth(1).click();
-assert.equal(await tried(), 3, 'vybraný kus je na lodi');
+await card('úroveň 3');
 await page.getByRole('button', { name: 'Namontovať' }).click();
 assert.deepEqual(
   await page.evaluate(() => [
@@ -42,13 +46,21 @@ assert.deepEqual(
   [3, null],
   'montáž na zvolené miesto',
 );
-assert.equal(await tried(), null, 'po montáži je to už výbava, nie ukážka');
-await drones.nth(1).click();
-assert.equal(await tried(), 5);
+await drones.first().click();
+await card('úroveň 5');
+await page.locator('.sides').getByRole('button', { name: 'Ľavý modul' }).click();
+assert.notEqual(await ship(), better, 'ukážka je na druhej strane lode');
+await drones.first().dblclick();
+assert.equal(await page.evaluate(() => window.umbra.pilot.gear.left.level), 5, 'dvojklik montuje');
+await page.evaluate(() => {
+  const { pilot } = window.umbra;
+  pilot.bag.push({ ...pilot.gear.left, id: pilot.nextId++, level: 2 });
+});
+await page.getByRole('button', { name: /Ľavý modul$/ }).click();
+await drones.first().click();
 await page.getByRole('button', { name: /^Predať \S+$/ }).click();
 assert.equal(await page.evaluate(() => window.umbra.pilot.bag.length), 0, 'predaj');
 await page.getByRole('navigation').getByRole('button', { name: 'Misie' }).click();
-assert.equal(await tried(), null, 'ukážka po odchode zmizne');
 await page.getByRole('button', { name: 'Vzlietnuť' }).click();
 
 const start = await flight('x');

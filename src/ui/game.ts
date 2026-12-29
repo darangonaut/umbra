@@ -174,6 +174,10 @@ export class Game {
     this.tried = slot && item ? { [slot]: item } : null;
     this.dress();
   }
+  /** Schová loď v hangári, kým ju obrazovka ukazuje sama. */
+  park(on: boolean) {
+    this.world.parked = on;
+  }
   private tried: Partial<Record<Slot, Item>> | null = null;
   private dress(double = false) {
     const { gear, perks } = loadout(this.pilot);

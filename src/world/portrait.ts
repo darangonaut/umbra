@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import type { BaseId, Rarity } from '@/game/items';
+import type { Paint } from '@/game/pilot';
+import type { BaseId, Item, Rarity, Slot } from '@/game/items';
 import type { RelicId } from '@/game/relics';
 import { gearModel } from './gear';
 import { discard } from './kit';
+import { moduleModel, playerShip } from './models';
 import { relicModel } from './relic';
 
 /** Dvojnásobok najväčšieho použitia, aby bol obrázok ostrý aj na jemnom displeji. */
@@ -34,6 +36,44 @@ function studio() {
   return { renderer, scene, camera: new THREE.PerspectiveCamera(24, 1, 0.1, 100) };
 }
 let room: ReturnType<typeof studio> | null = null;
+/** Loď vo Výbave je väčšia než kusy; záber je pevný, aby moduly sedeli oproti svojim miestam. */
+const SHIP = 720;
+const above = new THREE.OrthographicCamera(-3.3, 3.3, 3.3, -3.3, 1, 40);
+above.position.set(0, 18, 6);
+above.lookAt(0, 0, 0);
+let last: { id: string; url: string | null } | null = null;
+
+/** Celá loď zhora, nosom hore, s namontovanými modulmi po stranách. */
+export function shipPortrait(gear: Partial<Record<Slot, Item>>, paint: Paint): string | null {
+  const id = [
+    paint,
+    ...(['hull', 'front', 'rear', 'left', 'right'] as const).map(
+      (slot) => gear[slot] && gear[slot].base + gear[slot].rarity,
+    ),
+  ].join();
+  if (last?.id === id) return last.url;
+  let url: string | null = null;
+  try {
+    const { renderer, scene } = (room ??= studio());
+    const model = playerShip(gear, paint);
+    for (const slot of ['left', 'right'] as const) {
+      if (!gear[slot]) continue;
+      const side = moduleModel(gear[slot].base);
+      side.position.x = slot === 'left' ? -2.65 : 2.65;
+      model.add(side);
+    }
+    scene.add(model);
+    renderer.setSize(SHIP, SHIP, false);
+    renderer.render(scene, above);
+    url = renderer.domElement.toDataURL();
+    renderer.setSize(SIZE, SIZE, false);
+    discard(model);
+  } catch {
+    // Bez obrázka ostanú miesta na výbavu čitateľné.
+  }
+  last = { id, url };
+  return url;
+}
 const done = new Map<string, string | null>();
 
 /** Obrázok kusu výbavy; vykreslí sa raz, keď ho treba. Bez 3D vráti null a stačí plochá značka. */

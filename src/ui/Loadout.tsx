@@ -1,0 +1,259 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { SLOTS, kindOf, rating, sellPrice, type Item, type Slot } from '@/game/items';
+import { BAG, enlightened, equip, lock, sell } from '@/game/pilot';
+import { PAINTS, PAINT_LEGS } from '@/game/endless';
+import { shipPortrait } from '@/world/portrait';
+import { fits, mark, slotFor, useSheet } from './fit';
+import type { Game } from './game';
+import { Price, Reforge, Ship, Upgrade } from './Gear';
+import { Icon } from './icons';
+import { Details, Tile } from './Item';
+import { t } from './lang';
+import { Picture, RelicPicture } from './Picture';
+import { Relics } from './Relics';
+import { PAINT, RELIC_TEXT, SLOT, itemName } from './texts';
+
+type View = Slot | 'relic';
+
+/** Miesto na lodi. `area` je poloha v mriežke okolo nej. */
+function Socket({
+  area,
+  item,
+  picture,
+  name,
+  note,
+  on,
+  better = 0,
+  onClick,
+}: {
+  area: View;
+  item?: Item | undefined;
+  picture?: ReactNode;
+  name: string;
+  note: string;
+  on: boolean;
+  better?: number;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      className={`socket ${item ? `r${item.rarity}` : ''} ${item?.set ? 'set' : ''}`}
+      style={{ gridArea: area }}
+      data-slot={area}
+      aria-pressed={on}
+      aria-label={`${name}${better ? `, ${t`lepšie v sklade: ${better}`}` : ''}, ${note}`}
+      onClick={onClick}
+    >
+      <i>{item ? <Picture item={item} size={60} /> : (picture ?? '+')}</i>
+      <small>{note}</small>
+      <b>{name}</b>
+      {better > 0 && <sup>{better}</sup>}
+    </button>
+  );
+}
+
+/** Výbava: loď s miestami okolo, celý sklad a karta vybraného kusu. */
+export function Gear({ game }: { game: Game }) {
+  const { pilot } = game;
+  const sheet = useSheet();
+  const [view, setView] = useState<View>('front');
+  const [id, setId] = useState<number | null>(null);
+  /** Po kliknutí na miesto stlmí v sklade kusy, ktoré doň nepatria. */
+  const [only, setOnly] = useState(false);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    game.park(true);
+    return () => game.park(false);
+  }, [game]);
+
+  const order = (one: Item) => SLOTS.findIndex((slot) => fits(one, slot));
+  const bag = [...pilot.bag].sort((a, b) => order(a) - order(b) || rating(b) - rating(a));
+  const slot = view === 'relic' ? undefined : view;
+  const now = slot && pilot.gear[slot];
+  const spare = slot ? bag.filter((one) => fits(one, slot)) : [];
+  const item = spare.find((one) => one.id === id) ?? now ?? spare[0];
+  const other = item !== now ? item : undefined;
+  const shown = slot && other ? { ...pilot.gear, [slot]: other } : pilot.gear;
+  const ship = shipPortrait(shown, pilot.paint);
+
+  const junk = pilot.bag.filter((one) => one.rarity < 4 && !one.locked && !mark(pilot, one));
+  const paints = PAINTS.filter(
+    (one) =>
+      one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
+  );
+  const choose = (next: View) => {
+    setView(next);
+    setId(null);
+    setOnly(true);
+    setOpen(true);
+    game.sound.click();
+  };
+  const pick = (one: Item) => {
+    // Pri module ostáva strana, ktorú si hráč vybral.
+    if (!slot || !fits(one, slot)) {
+      setView(slotFor(pilot, one));
+      setOnly(false);
+    }
+    setId(one.id);
+    setOpen(true);
+    game.sound.click();
+  };
+  const socket = (s: Slot) => {
+    const one = pilot.gear[s];
+    return (
+      <Socket
+        key={s}
+        area={s}
+        item={one}
+        name={one ? `${itemName(one)}${one.power > 0 ? ` +${one.power}` : ''}` : t`prázdne`}
+        note={SLOT[s]}
+        on={view === s}
+        better={
+          pilot.bag.filter(
+            (it) => fits(it, s) && slotFor(pilot, it) === s && mark(pilot, it) === 'better',
+          ).length
+        }
+        onClick={() => choose(s)}
+      />
+    );
+  };
+
+  const card = (
+    <div className="card">
+      {sheet && (
+        <button className="close" aria-label={t`Zavrieť`} onClick={() => setOpen(false)}>
+          ×
+        </button>
+      )}
+      {slot && item && (
+        <>
+          <Details gear={pilot.gear} item={item} against={other && now} />
+          <div className="actions">
+            {other && kindOf(slot) === 'module' && (
+              <div className="pair sides" role="group" aria-label={t`Kam namontovať`}>
+                {(['left', 'right'] as const).map((side) => (
+                  <button
+                    key={side}
+                    aria-pressed={slot === side}
+                    onClick={() => {
+                      setView(side);
+                      setId(item.id);
+                    }}
+                  >
+                    {SLOT[side]}
+                  </button>
+                ))}
+              </div>
+            )}
+            {other && (
+              <button className="main" onClick={() => game.act((p) => equip(p, item.id, slot))}>
+                {t`Namontovať`}
+              </button>
+            )}
+            <Upgrade game={game} item={item} />
+            <Reforge key={item.id} game={game} item={item} />
+            <div className="pair">
+              {other && (
+                <button disabled={item.locked} onClick={() => game.act((p) => sell(p, item.id))}>
+                  {t`Predať`} <Price value={sellPrice(item)} />
+                </button>
+              )}
+              <button
+                className="lock"
+                aria-pressed={Boolean(item.locked)}
+                onClick={() => game.act((p) => lock(p, item.id))}
+              >
+                <Icon glyph="lock" size={15} /> {item.locked ? t`Odomknúť` : t`Zamknúť`}
+              </button>
+            </div>
+            {item.locked && (
+              <p className="quiet">{t`Zamknutý kus sa nepredá, ani keď je sklad plný.`}</p>
+            )}
+          </div>
+        </>
+      )}
+      {slot && !item && (
+        <>
+          <h3>{SLOT[slot]}</h3>
+          <p className="quiet">{t`V sklade na toto miesto nič nemáš. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.`}</p>
+        </>
+      )}
+      {view === 'relic' && (
+        <>
+          <h3>{t`Relikt`}</h3>
+          <Relics game={game} />
+        </>
+      )}
+      {view === 'hull' && paints.length > 1 && (
+        <>
+          <h3>{t`Náter lode`}</h3>
+          <div className="paints" role="group" aria-label={t`Náter lode`}>
+            {paints.map((one) => (
+              <button
+                key={one}
+                aria-pressed={pilot.paint === one}
+                onClick={() => game.act((p) => void (p.paint = one))}
+              >
+                {PAINT[one]}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {sheet && <Ship pilot={pilot} {...(slot && { slot })} item={other} />}
+    </div>
+  );
+  return (
+    <section className="panel page gear">
+      <div className="doll">
+        <div className="mount">
+          {ship && <img className="hull" src={ship} alt="" draggable={false} />}
+          {SLOTS.map(socket)}
+          <Socket
+            area="relic"
+            picture={pilot.relic && <RelicPicture id={pilot.relic} size={60} />}
+            name={pilot.relic ? RELIC_TEXT[pilot.relic][0] : t`žiadny`}
+            note={t`Relikt`}
+            on={view === 'relic'}
+            onClick={() => choose('relic')}
+          />
+        </div>
+        <Ship pilot={pilot} {...(slot && { slot })} item={other} />
+      </div>
+      <div className="stock">
+        <div className="bag">
+          <h3>{t`Sklad ${pilot.bag.length}/${BAG}`}</h3>
+          {junk.length > 0 && (
+            <button onClick={() => game.act((p) => junk.forEach((one) => sell(p, one.id)))}>
+              {t`Predať slabšie (${junk.length})`}{' '}
+              <Price value={junk.reduce((sum, one) => sum + sellPrice(one), 0)} />
+            </button>
+          )}
+        </div>
+        <ul>
+          {bag.map((one) => (
+            <li
+              key={one.id}
+              className={only && slot && !fits(one, slot) ? 'dim' : ''}
+              onDoubleClick={() => {
+                const to = slot && fits(one, slot) ? slot : slotFor(pilot, one);
+                game.act((p) => equip(p, one.id, to));
+              }}
+            >
+              <Tile
+                item={one}
+                on={one === item}
+                mark={mark(pilot, one)}
+                onClick={() => pick(one)}
+              />
+            </li>
+          ))}
+          {Array.from({ length: Math.max(0, BAG - bag.length) }, (_, i) => (
+            <li key={`e${i}`} className="free" />
+          ))}
+        </ul>
+      </div>
+      {(!sheet || open) && card}
+    </section>
+  );
+}

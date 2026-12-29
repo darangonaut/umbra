@@ -483,10 +483,11 @@
   "prázdne": "empty",
   "lepšie v sklade: {0}": "better in storage: {0}",
   "žiadny": "none",
-  "na lodi": "mounted",
   "V sklade na toto miesto nič nemáš. Výbava padá z veliteľov a bossov, alebo sa dá kúpiť.": "Nothing in storage fits here. Gear drops from commanders and bosses, or you can buy it.",
   "Sklad {0}/{1}": "Storage {0}/{1}",
   "Porovnanie s: {0}": "Compared with: {0}",
   "Prídeš o:": "You lose:",
-  "od bossa: {0}": "from boss: {0}"
+  "od bossa: {0}": "from boss: {0}",
+  "Zavrieť": "Close",
+  "Kam namontovať": "Where to mount"
 }

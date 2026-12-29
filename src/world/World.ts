@@ -201,6 +201,8 @@ export class World {
   private clock = 0;
   /** 0 = hangár zblízka, 1 = let. */
   private zoom = 0;
+  /** Obrazovka s vlastným obrázkom lode; tá v hangári by bola druhá. */
+  parked = false;
   private distance = 60;
   private readonly ray = new THREE.Raycaster();
   private readonly deck = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -572,7 +574,7 @@ export class World {
     } else {
       ship.position.set(0, idle * 0.14, 0);
       ship.rotation.set(0, 0.55, Math.sin(this.clock * 0.7) * 0.1);
-      ship.visible = true;
+      ship.visible = !this.parked;
     }
     for (const name of ['flame0', 'flame1', 'flame2']) {
       const flame = ship.getObjectByName(name);
@@ -593,7 +595,7 @@ export class World {
       this.twin.position.x += (x - this.twin.position.x) * 0.12;
       this.twin.position.y = ship.position.y - 0.3;
       this.twin.position.z = ship.position.z + 1.5;
-      this.twin.visible = flight?.state !== 'lost';
+      this.twin.visible = flight ? flight.state !== 'lost' : !this.parked;
     }
     this.shield.position.copy(ship.position);
     this.shield.rotation.y = this.clock;
