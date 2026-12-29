@@ -210,6 +210,8 @@ export type FlightEvent =
   | { type: 'level'; level: number }
   | { type: 'boss' }
   | { type: 'phase' }
+  /** Boss sa po dlhom boji začal prehrievať. */
+  | { type: 'worn' }
   | { type: 'saved' }
   | { type: 'beam' }
   | { type: 'vent'; x: number; y: number }
@@ -1107,11 +1109,19 @@ function damageEnemy(f: Flight, e: Enemy, base: number, source: Source) {
   wound(f, e, amount, crit);
 }
 
+/**
+ * Boss sa po čase prehreje a zásahy do neho aj do jeho častí sú stále silnejšie. Pomoc po prehrách sa viaže na zánik lode,
+ * preto by slabo vyzbrojený pilot, ktorý vie uhýbať, inak bojoval donekonečna.
+ */
+export const WORN = { after: 120, double: 20 } as const;
+
 function wound(f: Flight, e: Enemy, amount: number, crit: boolean) {
   if (e.dead) return;
   if (e.guarded) {
     return;
   }
+  if (ENEMIES[e.kind].phases || e.parent)
+    amount *= 2 ** (Math.max(0, e.age - WORN.after) / WORN.double);
   e.hp -= amount;
   // Pod súvislou paľbou bliká, nesvieti nepretržite.
   if (e.flash <= -0.08) e.flash = 0.05;
@@ -1342,6 +1352,8 @@ function moveEnemies(f: Flight, dt: number) {
       (e.slow > 0 ? 1 - PERK.frost : 1) *
       (e.traits.includes('fast') ? 1.4 : 1) *
       f.rules.foeSpeed;
+    if (info.phases && e.age < WORN.after && e.age + own >= WORN.after)
+      f.events.push({ type: 'worn' });
     e.age += own;
     travel(f, e, info.speed, own);
     if (e.dead) continue;

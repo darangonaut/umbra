@@ -58,6 +58,8 @@ export const SKILLS = {
   novice: { react: 0.4, dodge: 0.6 },
   average: { react: 0.22, dodge: 1 },
   good: { react: 0.1, dodge: 1.3 },
+  /** Radšej uhýba, než mieri: neumiera, ale na bossa skoro nestrieľa. */
+  cautious: { react: 0.22, dodge: 6 },
 } satisfies Record<string, Skill>;
 
 const MOVES: [number, number][] = [

@@ -62,8 +62,11 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Prekovanie (`reforge`, `reset`) je hlavné využitie kreditov popri vylepšovaní. Odmeny za prehry ani za nekonečný let zámerne neklesajú.
 - Pomoc po prehrách (`HELP`) rastie od tretej prehry v tej istej misii (`Pilot.losses`) a dá sa vypnúť. Meraj ju botom `beginner`,
   ktorý sa nevyhýba: bez nej mal na jednu misiu až 64 pokusov, s ňou najviac 8. `HELP=0`, `STYLE=` a `SEEDS=` sú pri `npm run balance`.
+- Boss po dvoch minútach slabne (`WORN`), aby slabo vyzbrojený pilot, ktorý neumiera, nebojoval donekonečna; pomoc po prehrách sa mu nezapne.
+  Meraj botom `cautious` so `STYLE=thrifty`; podobný bot s reakciou 0,3 s mal bez toho najdlhší boj 194 s.
 - Silu zbraní, trupov a úprav (`MOD`) neposudzuj podľa toho, čo si bot namontuje, ani podľa poškodenia na papieri. Vymeň jeden kus na tej istej lodi
   a zmeraj výhry: 29. 12. 2026 boli všetky typy medzi 63 a 79 %, hoci sa plazma a oblúk zdali mŕtve.
+  Úpravy nekonečného letu tiež: jedna vynútená od začiatku dala za 20 letov 158 až 174 úsekov, bez úpravy 169.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

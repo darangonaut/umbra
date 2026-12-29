@@ -5,6 +5,7 @@ import {
   BLAST,
   landing,
   newFlight,
+  WORN,
   STEP,
   step,
   type Bullet,
@@ -38,6 +39,37 @@ const bulletAt = (f: Flight, damage: number): Bullet => ({
   damage,
   grazed: false,
   dead: false,
+});
+
+describe('dlhý boj s bossom', () => {
+  /** Nezničiteľná loď so zbraňou, ktorá bossa za bežný boj nezdolá; Matka na Priepasti je najodolnejšia. */
+  const duel = () => {
+    const f = newFlight(loadout(newPilot(1)), 3, MISSIONS.length - 1, 7);
+    f.spawns = [];
+    f.time = f.bossAt;
+    f.hull = f.ship.hull = 1e12;
+    return f;
+  };
+  it('raz skončí výhrou, aj keď loď strieľa slabo a nikdy nezanikne', () => {
+    const f = duel();
+    const start = f.time;
+    let warned = 0;
+    while (f.state === 'flying' && f.time - start < 600) {
+      const goal = f.enemies.find((e) => !e.guarded);
+      step(f, { ...idle, fire: true, x: Math.sign((goal?.x ?? 0) - f.x) });
+      if (f.events.some((e) => e.type === 'worn')) warned ||= f.time - start;
+      f.events.length = 0;
+    }
+    expect(f.state).toBe('won');
+    expect(warned).toBeGreaterThan(WORN.after - 5);
+    expect(f.time - start).toBeGreaterThan(WORN.after);
+  });
+  it('bežne dlhý boj nemení', () => {
+    const f = duel();
+    run(f, WORN.after - 10, { fire: true });
+    expect(f.state).toBe('flying');
+    expect(f.events.some((e) => e.type === 'worn')).toBe(false);
+  });
 });
 
 describe('ciele na zemi', () => {
