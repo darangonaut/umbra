@@ -27,22 +27,56 @@ export function migrate(saved: unknown): Pilot | null {
   if (pilot?.version === 4) pilot = { ...pilot, version: 5, losses: {} } as { version: number };
   return pilot?.version === 5 ? (pilot as Pilot) : null;
 }
-export function loadPilot(): Pilot | null {
+/** Uložený text, ktorý táto karta naposledy čítala alebo zapísala. Iný text v úložisku zapísala iná karta. */
+let seen: string | null = null;
+/** Postup uložila novšia verzia hry, než beží v tejto karte; prepísať ho nesmie. */
+let outdated = false;
+
+function read(raw: string | null): Pilot | null {
+  seen = raw;
+  outdated = false;
   try {
-    return migrate(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+    const saved = JSON.parse(raw ?? 'null') as { version?: number } | null;
+    const pilot = migrate(saved);
+    outdated = !pilot && (saved?.version ?? 0) > 5;
+    return pilot;
   } catch {
     return null;
   }
 }
-/** Plné alebo zakázané úložisko nesmie hru zastaviť. */
-function store(key: string, value: unknown) {
+function stored(): string | null {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    return localStorage.getItem(KEY);
   } catch {
-    // Hrá sa ďalej bez uloženia.
+    return null;
   }
 }
-export const savePilot = (pilot: Pilot) => store(KEY, pilot);
+export const loadPilot = () => read(stored());
+
+/** Postup, ktorý medzitým uložila iná karta; `null`, ak je ten v pamäti stále posledný. */
+export function newerPilot(): Pilot | 'outdated' | null {
+  if (outdated) return 'outdated';
+  const raw = stored();
+  if (raw === null || raw === seen) return null;
+  const pilot = read(raw);
+  return outdated ? 'outdated' : pilot;
+}
+
+/** Plné alebo zakázané úložisko nesmie hru zastaviť. */
+function store(key: string, text: string): boolean {
+  try {
+    localStorage.setItem(key, text);
+    return true;
+  } catch {
+    // Hrá sa ďalej bez uloženia.
+    return false;
+  }
+}
+/** Zapíše celý postup, preto treba tesne pred zmenou prevziať `newerPilot`. */
+export function savePilot(pilot: Pilot) {
+  const text = JSON.stringify(pilot);
+  if (!outdated && store(KEY, text)) seen = text;
+}
 
 export function loadSettings(): Settings {
   try {
@@ -56,4 +90,4 @@ export function loadSettings(): Settings {
     return { sound: true, music: true, help: true };
   }
 }
-export const saveSettings = (settings: Settings) => store(SETTINGS, settings);
+export const saveSettings = (settings: Settings) => void store(SETTINGS, JSON.stringify(settings));

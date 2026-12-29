@@ -18,7 +18,14 @@ import { land, newRun, nextLeg, offers, type ModId, type Run } from '@/game/endl
 import { World } from '@/world/World';
 import { t } from './lang';
 import { BOSS_HINT } from './texts';
-import { loadPilot, loadSettings, savePilot, saveSettings, type Settings } from './save';
+import {
+  loadPilot,
+  loadSettings,
+  newerPilot,
+  savePilot,
+  saveSettings,
+  type Settings,
+} from './save';
 
 export type Screen = 'title' | 'hangar' | 'flight' | 'result' | 'choice' | 'run';
 export interface Result {
@@ -119,8 +126,38 @@ export class Game {
     for (const listener of this.listeners) listener();
   }
 
+  /**
+   * Prevezme postup, ktorý medzitým uložila iná karta. Volá sa pred každou zmenou pilota, inak by ho táto karta
+   * prepísala svojím starším. Vráti, či sa niečo zmenilo.
+   */
+  private sync(): boolean {
+    const latest = newerPilot();
+    if (!latest) return false;
+    if (latest === 'outdated') {
+      // Rozohraný let sa neruší; novú verziu hry načíta až ďalšie kliknutie.
+      if (!this.flight) location.reload();
+      return true;
+    }
+    // Čísla kusov v jednej hre len rastú, menšie znamená, že iná karta začala novú hru. Starý let do nej nepatrí.
+    const restarted = latest.nextId < this.pilot.nextId;
+    this.pilot = latest;
+    this.fresh = false;
+    if (restarted) {
+      this.flight = null;
+      this.run = null;
+      this.paused = false;
+      this.world.clear();
+      this.screen = 'title';
+    }
+    if (!this.flight) this.dress();
+    this.changed();
+    return true;
+  }
+
   /** Zmena pilota v hangári: uloží sa a premietne na loď. */
   act(change: (pilot: Pilot) => boolean | void): boolean {
+    // Kliknutie patrilo zastaranej obrazovke: ten istý kus už môže byť predaný alebo stáť inak.
+    if (this.sync()) return false;
     const done = change(this.pilot) !== false;
     if (done) {
       savePilot(this.pilot);
@@ -136,6 +173,7 @@ export class Game {
   }
 
   go(screen: Screen) {
+    this.sync();
     this.sound.start();
     this.sound.click();
     this.screen = screen;
@@ -152,6 +190,8 @@ export class Game {
     this.changed();
   }
   restart() {
+    // Hráč potvrdil zmazanie iného postupu, než aký je teraz uložený.
+    if (this.sync()) return;
     this.pilot = newPilot(Date.now() | 0);
     this.dress();
     this.go('hangar');
@@ -246,6 +286,8 @@ export class Game {
   }
 
   private finish(flight: Flight) {
+    this.sync();
+    if (this.flight !== flight) return;
     if (this.run) {
       this.finishLeg(this.run, flight);
       return;
@@ -415,6 +457,11 @@ export class Game {
     window.addEventListener('blur', () => {
       this.release();
       this.pause(true);
+    });
+    window.addEventListener('storage', () => this.sync());
+    // Uspaná karta sa o zápise inej karty nemusela dozvedieť.
+    window.addEventListener('pageshow', (e) => {
+      if (e.persisted) this.sync();
     });
     // Zatvorená karta: čo pilot nazbieral, to sa ešte stihne uložiť.
     window.addEventListener('pagehide', () => this.leave());
