@@ -104,7 +104,7 @@ export function Details({
       <table>
         <tbody>
           <tr>
-            <th>{t`Celková sila`}</th>
+            <th>{t`Skóre kusu`}</th>
             <td>{short(rating(item))}</td>
             <Change now={rating(item)} old={compare && rating(compare)} />
           </tr>

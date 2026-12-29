@@ -416,7 +416,8 @@ export class Game {
     }
     this.world.frame(flight, this.paused ? 0 : dt, this.paused, draw);
     if (flight) {
-      this.sound.feel(this.paused ? 0 : crowd(flight));
+      this.sound.pause(this.paused);
+      this.sound.feel(crowd(flight));
       flight.events.length = 0;
       if (flight.state !== 'flying' && flight.after > (flight.state === 'won' ? 3 : 2.2))
         this.finish(flight);

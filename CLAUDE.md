@@ -33,6 +33,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Hranie na skúšku: `node tests/e2e/play.mjs serve` a potom `node tests/e2e/play.mjs help`. Hra stojí medzi príkazmi, takže ju môže
   hrať aj agent; let sa odohrá zrýchlene. Rýchlosť sa dá meniť aj v prehliadači: `umbra.tempo = 4` v konzole.
 - Každá obťažnosť musí byť iná, nie len silnejšia: `harder` v misii pridáva vlny, `harder` pri bossovi útoky (testeri si pýtali).
+- `rating()` (na karte „Skóre kusu“) zámerne neráta základné číslo typu, preto sa nesmie volať sila; tú ukazuje poškodenie pod ním.
 - Zelená šípka (`advice`) smie radiť len rovnaký druh zbrane s vyšším hlavným číslom. Iný druh dostane značku ◆.
 - Opakovaná misia dáva menej kreditov (`REPLAY`), privolané stroje (`bred`) nič a slabí nepriatelia málo skúseností.
 - Farby majú význam: červená je nebezpečenstvo (strely, kruhy, brány), žltá kredity, modrá a zelená vlastné strely.
@@ -72,6 +73,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Hudba (`src/audio/songs.ts`) je zápis v stupňoch stupnice, hrá ho `sound.ts`. Každá misia má vlastnú skladbu, svet spoločné nástroje (želanie autora).
   Počet nástrojov ide podľa hustoty nepriateľov (`crowd`, `settleMood`), tempo sa zrýchli len trochu a len pri bossovi (`BOSS_PACE`, želanie autora). Hustota sa meria vždy oproti tomu, čo je v danom lete bežné.
+  V pauze hrá len tichý podklad (`Sound.pause`) a koniec letu vypne aj hudbu bossa.
   Podiel pokoja a boja vypíše `HEAT=1 npx vitest run --silent=false tests/unit/songs.test.ts`. Vypočuť v konzole:
   `umbra.sound.play('lava-2')`, potom `umbra.sound.feel(Infinity)` pre boj a `feel(0)` pre pokoj.
 - Výbava a Obchod (`Gear.tsx`): miesta na lodi, kusy pre zvolené miesto a karta kusu vedľa seba, každý stĺpec sa posúva sám; na telefóne sa karta

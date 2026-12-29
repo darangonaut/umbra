@@ -24,6 +24,7 @@ export class Sound {
   /** Nástroje pribúdajú len na dobu, nie uprostred nej. */
   private heat = 0;
   private boss = false;
+  private paused = false;
   private beat = 0;
   private nextAt = 0;
   private last: Record<string, number> = {};
@@ -41,6 +42,7 @@ export class Sound {
     out.connect(context.destination);
     this.effects = context.createGain();
     this.music = context.createGain();
+    this.music.gain.value = 0;
     this.effects.connect(out);
     this.music.connect(out);
     this.noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
@@ -54,7 +56,18 @@ export class Sound {
     this.volume = { ...volume };
     if (!this.context) return;
     this.effects.gain.value = volume.sound ? 0.5 : 0;
-    this.music.gain.value = volume.music ? 0.32 : 0;
+    this.blend();
+  }
+  private blend() {
+    if (!this.context) return;
+    const level = this.volume.music ? (this.paused ? 0.14 : 0.32) : 0;
+    this.music.gain.setTargetAtTime(level, this.context.currentTime, 0.08);
+  }
+  /** Počas pauzy hrá len tichý pokojný podklad, aj pri bossovi; potom hudba pokračuje tam, kde bola. */
+  pause(on: boolean) {
+    if (on === this.paused) return;
+    this.paused = on;
+    this.blend();
   }
 
   play(song: string) {
@@ -62,6 +75,7 @@ export class Sound {
     if (next !== this.song) this.beat = 0;
     this.song = next;
     this.boss = false;
+    this.pause(false);
     this.load = this.heat = 0;
     this.mood = newMood();
   }
@@ -77,16 +91,18 @@ export class Sound {
     if (this.nextAt < context.currentTime) this.nextAt = context.currentTime + 0.05;
     const song: Song = SONGS[this.song];
     while (this.nextAt < context.currentTime + 0.2) {
-      const sixteenth = 60 / (song.tempo * (this.boss ? BOSS_PACE : 1)) / 4;
-      if (this.beat % 4 === 0) this.heat = this.boss ? 1 : this.mood.heat;
-      this.sixteenth(song, this.nextAt, sixteenth);
-      settleMood(this.mood, this.load, sixteenth);
+      const boss = this.boss && !this.paused;
+      const sixteenth = 60 / (song.tempo * (boss ? BOSS_PACE : 1)) / 4;
+      if (this.paused) this.heat = 0;
+      else if (this.beat % 4 === 0) this.heat = boss ? 1 : this.mood.heat;
+      this.sixteenth(song, this.nextAt, sixteenth, boss);
+      if (!this.paused) settleMood(this.mood, this.load, sixteenth);
       this.nextAt += sixteenth;
       this.beat++;
     }
   }
 
-  private sixteenth(song: Song, at: number, length: number) {
+  private sixteenth(song: Song, at: number, length: number, boss: boolean) {
     const { beat, heat, music } = this;
     const bar = song.kick.length;
     const step = beat % bar;
@@ -94,7 +110,7 @@ export class Sound {
     const chord = song.chords[turn % song.chords.length]!;
     /** Boss hrá to isté o poltón vyššie. */
     const tone = (degree: number, octaves = 0) =>
-      note(pitch(song, chord + degree) + octaves * 12 + (this.boss ? 1 : 0));
+      note(pitch(song, chord + degree) + octaves * 12 + (boss ? 1 : 0));
     const hangar = this.song === 'hangar';
 
     const { arpVoice, leadVoice } = song;
@@ -141,7 +157,7 @@ export class Sound {
     if (kick === 'X' || (kick === 'x' && heat > 0.2))
       this.drop(music, 130, 42, at, 0.16, heat > 0.2 ? 0.6 : 0.35);
     // Boss má bubon na každú dobu.
-    else if (this.boss && step % 4 === 0) this.drop(music, 130, 42, at, 0.14, 0.5);
+    else if (boss && step % 4 === 0) this.drop(music, 130, 42, at, 0.14, 0.5);
     if (song.snare[step] !== '.' && heat > 0.45)
       this.hiss(music, at, 0.12, song.snare[step] === 'X' ? 0.3 : 0.2, 1800);
     if (song.hat[step] !== '.' && heat > 0.3) this.hiss(music, at, 0.03, 0.05 + 0.05 * heat, 7000);
@@ -350,6 +366,7 @@ export class Sound {
         if (this.often('beam', 0.2)) this.tone(effects, 'sine', 220, at, 1.1, 0.12);
         break;
       case 'end':
+        this.boss = false;
         if (event.won) this.reward();
         break;
     }

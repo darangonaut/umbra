@@ -89,14 +89,32 @@ await page.keyboard.down('Space');
 await page.waitForTimeout(150);
 await page.keyboard.up('Space');
 assert.equal(await flight('bombs'), bombs - 1, 'medzerník odpáli novu');
+// Hudba: boss ju rozbúri, pauza utíši a po pokračovaní sa vráti.
+const music = () =>
+  page.evaluate(() => {
+    const { heat, music } = window.umbra.sound;
+    return { heat, level: music.gain.value };
+  });
+await page.evaluate(() => window.umbra.sound.hear({ type: 'boss' }));
+await page.waitForTimeout(900);
+const loud = await music();
+assert.equal(loud.heat, 1, 'boss má plnú hudbu');
 await page.keyboard.down('KeyD');
 await page.keyboard.press('Escape');
+await page.waitForTimeout(900);
+const calm = await music();
+assert.equal(calm.heat, 0, 'v pauze nehrá bossova hudba');
+assert.ok(calm.level < loud.level / 2, 'pauza stíši hudbu');
 const time = await flight('time');
 await page.waitForTimeout(300);
 assert.equal(await flight('time'), time, 'pauza zastaví čas');
 await page.getByRole('button', { name: 'Pokračovať' }).click();
 await touch(400);
-await page.waitForTimeout(700);
+await page.waitForTimeout(900);
+assert.equal((await music()).heat, 1, 'po pauze sa hudba bossa vráti');
+await page.evaluate(() => window.umbra.sound.hear({ type: 'end', won: false }));
+await page.waitForTimeout(900);
+assert.ok((await music()).heat < 1, 'po boji bossova hudba skončí');
 assert.ok((await flight('x')) < -3, 'po pauze neostal stlačený kláves');
 
 await page.evaluate(() => {
