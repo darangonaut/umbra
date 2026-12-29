@@ -7,7 +7,8 @@ import { t } from './lang';
 import { BOSS, DIFFICULTY, HAZARD, MISSION, RELIC_TEXT, TRAIT, short } from './texts';
 import { Mods } from './Endless';
 import type { Game } from './game';
-import { Icon, RELIC_GLYPH } from './icons';
+import { Icon } from './icons';
+import { RelicPicture } from './Picture';
 import { Switches } from './Title';
 
 function Bar({
@@ -85,7 +86,7 @@ export function FlightScreen({ game }: { game: Game }) {
           onPointerDown={() => game.relic(true)}
           aria-label={RELIC_TEXT[relic.id][0]}
         >
-          <Icon glyph={RELIC_GLYPH[relic.id]} size={28} />
+          <RelicPicture id={relic.id} size={44} />
           <i>
             <em style={{ transform: `scaleX(${f.relic})` }} />
           </i>

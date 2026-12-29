@@ -18,6 +18,7 @@ import {
   itemName,
   short,
 } from './texts';
+import { RelicPicture } from './Picture';
 
 export function ResultScreen({ game }: { game: Game }) {
   const r = game.result!;
@@ -56,7 +57,8 @@ export function ResultScreen({ game }: { game: Game }) {
           <p className="warn">{t`Otvoril sa nekonečný let, nájdeš ho v hangári.`}</p>
         )}
         {relic && (
-          <p className="warn">
+          <p className="warn newrelic">
+            <RelicPicture id={relic} size={56} />
             {relicTier(pilot, relic) === 1
               ? t`Nový relikt: ${RELIC_TEXT[relic][0]}. Vyberieš si ho vo Výbave.`
               : t`Relikt ${RELIC_TEXT[relic][0]} zosilnel na stupeň ${relicTier(pilot, relic)}.`}

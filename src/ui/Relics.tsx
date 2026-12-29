@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { MAX_TIER, RELIC_IDS, TROPHY_FROM, relicTier } from '@/game/relics';
 import type { Game } from './game';
-import { Icon, RELIC_GLYPH } from './icons';
 import { t } from './lang';
+import { RelicPicture } from './Picture';
 import { BOSS, RELIC_TEXT } from './texts';
 
 /** Výber reliktu vo Výbave; nasadený je vždy len jeden. */
@@ -27,18 +27,23 @@ export function Relics({ game }: { game: Game }) {
                 if (owned) game.act((p) => void (p.relic = id));
               }}
             >
-              <Icon glyph={RELIC_GLYPH[id]} size={24} />
+              <RelicPicture id={id} size={44} />
               <span>{owned ? RELIC_TEXT[id][0] : t`od bossa: ${BOSS[id]!}`}</span>
             </button>
           );
         })}
       </div>
-      <p>
-        <b>{name}</b>,{' '}
-        {tier > 0 ? t`stupeň ${tier} z ${MAX_TIER}` : t`získaš za porazenie bossa ${BOSS[shown]!}`}
-        <br />
-        {text(Math.max(1, tier))}
-      </p>
+      <div className="about">
+        <RelicPicture id={shown} size={92} />
+        <p>
+          <b>{name}</b>,{' '}
+          {tier > 0
+            ? t`stupeň ${tier} z ${MAX_TIER}`
+            : t`získaš za porazenie bossa ${BOSS[shown]!}`}
+          <br />
+          {text(Math.max(1, tier))}
+        </p>
+      </div>
       {tier > 0 && tier < MAX_TIER && (
         <p className="quiet">
           {pilot.trophies.includes(shown)

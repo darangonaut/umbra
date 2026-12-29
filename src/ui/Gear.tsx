@@ -34,8 +34,8 @@ import { PAINTS, PAINT_LEGS } from '@/game/endless';
 import { PERK, SET_IDS } from '@/game/stats';
 import { fits, mark, slotFor, useNarrow } from './fit';
 import type { Game } from './game';
-import { Icon, RELIC_GLYPH, type Glyph } from './icons';
-import { Picture } from './Picture';
+import { Icon } from './icons';
+import { Picture, RelicPicture } from './Picture';
 import { Details } from './Item';
 import { t } from './lang';
 import { Relics } from './Relics';
@@ -62,7 +62,7 @@ const Price = ({ value, short: missing }: { value: number; short?: boolean }) =>
 /** Riadok s ikonou, menom a údajom na konci; miesto na lodi aj kus v zozname. */
 function Line({
   item,
-  glyph,
+  picture,
   name,
   note,
   on,
@@ -70,7 +70,7 @@ function Line({
   children,
 }: {
   item?: Item | undefined;
-  glyph?: Glyph | undefined;
+  picture?: ReactNode;
   name: string;
   note: string;
   on: boolean;
@@ -87,9 +87,7 @@ function Line({
         requestAnimationFrame(() => row?.scrollIntoView({ block: 'nearest' }));
       }}
     >
-      <i>
-        {item ? <Picture item={item} size={40} /> : glyph ? <Icon glyph={glyph} size={24} /> : '+'}
-      </i>
+      <i>{item ? <Picture item={item} size={40} /> : (picture ?? '+')}</i>
       <span>
         <b>
           {name}
@@ -306,7 +304,7 @@ export function Gear({ game }: { game: Game }) {
           })}
           <li>
             <Line
-              glyph={pilot.relic ? RELIC_GLYPH[pilot.relic] : undefined}
+              picture={pilot.relic && <RelicPicture id={pilot.relic} size={40} />}
               name={pilot.relic ? RELIC_TEXT[pilot.relic][0] : t`žiadny`}
               note={t`Relikt`}
               on={view === 'relic'}
@@ -316,7 +314,7 @@ export function Gear({ game }: { game: Game }) {
           {paints.length > 1 && (
             <li>
               <Line
-                glyph="ship"
+                picture={<Icon glyph="ship" size={24} />}
                 name={PAINT[pilot.paint]}
                 note={t`Náter lode`}
                 on={view === 'paint'}

@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 import type { BaseId, Rarity } from '@/game/items';
+import type { RelicId } from '@/game/relics';
 import { gearModel } from './gear';
 import { discard } from './kit';
+import { relicModel } from './relic';
 
 /** Dvojnásobok najväčšieho použitia, aby bol obrázok ostrý aj na jemnom displeji. */
 const SIZE = 192;
@@ -35,11 +37,14 @@ let room: ReturnType<typeof studio> | null = null;
 const done = new Map<string, string | null>();
 
 /** Obrázok kusu výbavy; vykreslí sa raz, keď ho treba. Bez 3D vráti null a stačí plochá značka. */
-export function portrait(base: BaseId, rarity: Rarity): string | null {
-  const id = `${base}${rarity}`;
+export const portrait = (base: BaseId, rarity: Rarity) =>
+  once(`${base}${rarity}`, () => gearModel(base, rarity), VIEW[base] ?? SIDE);
+export const relicPortrait = (id: RelicId) => once(id, () => relicModel(id), FRONT);
+
+function once(id: string, build: () => THREE.Group, from: THREE.Vector3): string | null {
   if (!done.has(id)) {
     try {
-      done.set(id, shoot(base, rarity));
+      done.set(id, shoot(build(), from));
     } catch {
       done.set(id, null);
     }
@@ -71,16 +76,13 @@ function fill(camera: THREE.PerspectiveCamera, model: THREE.Object3D) {
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
 }
 
-function shoot(base: BaseId, rarity: Rarity): string {
+function shoot(model: THREE.Group, from: THREE.Vector3): string {
   const { renderer, scene, camera } = (room ??= studio());
-  const model = gearModel(base, rarity);
   scene.add(model);
   const { center, radius } = new THREE.Box3()
     .setFromObject(model)
     .getBoundingSphere(new THREE.Sphere());
-  camera.position
-    .copy(center)
-    .addScaledVector((VIEW[base] ?? SIDE).clone().normalize(), radius * 5);
+  camera.position.copy(center).addScaledVector(from.clone().normalize(), radius * 5);
   camera.lookAt(center);
   fill(camera, model);
   renderer.render(scene, camera);

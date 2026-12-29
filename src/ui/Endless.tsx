@@ -5,6 +5,7 @@ import type { Game } from './game';
 import { Tile } from './Item';
 import { relicTier } from '@/game/relics';
 import { MOD_TEXT, PAINT, RELIC_TEXT, count, itemName, percent, short } from './texts';
+import { RelicPicture } from './Picture';
 
 const legs = (n: number) => count(n, t`úsek`, t`úseky`, t`úsekov`);
 
@@ -52,7 +53,8 @@ export function ChoiceScreen({ game }: { game: Game }) {
           {t`Trup ${percent(Math.round(run.hull * 100))}, novy ${run.bombs ?? 0}. Úprava platí do konca letu.`}
         </p>
         {run.trophy && (
-          <p className="warn">
+          <p className="warn newrelic">
+            <RelicPicture id={run.trophy} size={56} />
             {t`Relikt ${RELIC_TEXT[run.trophy][0]} zosilnel na stupeň ${relicTier(game.pilot, run.trophy)}.`}
           </p>
         )}

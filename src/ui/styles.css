@@ -1036,12 +1036,16 @@ button.main .price {
   gap: 5px;
   justify-items: center;
   width: 66px;
-  padding: 9px 10px;
-  color: var(--quiet);
+  padding: 5px 10px 9px;
   background: var(--panel);
 }
+.relic .picture {
+  filter: grayscale(0.85) brightness(0.65);
+}
+.relic.ready .picture {
+  filter: none;
+}
 .relic.ready {
-  color: #fff;
   border-color: #6fe0ff;
   box-shadow: 0 0 14px rgb(111 224 255 / 0.45);
 }
@@ -1061,7 +1065,7 @@ button.main .price {
 }
 .relics .row {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
   gap: 6px;
   margin-bottom: 12px;
 }
@@ -1070,11 +1074,22 @@ button.main .price {
   align-items: center;
   gap: 10px;
   margin: 0;
-  padding: 9px 11px;
+  padding: 3px 11px 3px 6px;
   text-align: left;
 }
-.relics .row svg {
+.relics .row .picture,
+.about .picture,
+.newrelic .picture {
   flex: none;
+}
+.about,
+.newrelic {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.about p {
+  margin: 0;
 }
 .relics .unknown {
   opacity: 0.4;
