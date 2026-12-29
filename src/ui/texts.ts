@@ -306,8 +306,11 @@ export const BASE: Record<BaseId, [name: string, text: string]> = {
   lance: [t`Rezač`, t`Prestrelí všetko, čo stojí v rade.`],
   plasma: [t`Plazma`, t`Pomalé gule, ktoré vybuchnú a zasiahnu aj okolie.`],
   arc: [t`Oblúk`, t`Blesk si cieľ nájde sám a preskočí na ďalších.`],
-  flank: [t`Bočné delá`, t`Kryjú boky, kam predná zbraň nedočiahne.`],
-  tail: [t`Chvostovka`, t`Strieľa dozadu po tom, čo ťa obletelo.`],
+  flank: [t`Bočné delá`, t`Jeden pár striel ide dopredu, druhý šikmo do strán.`],
+  tail: [
+    t`Chvostovka`,
+    t`Strieľa po tom, čo ťa obletelo. Keď za tebou nikto nie je, páli slabšie dopredu.`,
+  ],
   seeker: [t`Navádzané rakety`, t`Samy hľadajú najbližší cieľ.`],
   wave: [t`Vlnomet`, t`Dve strely sa vlnia pred loďou a preletia jedným cieľom.`],
   drone: [t`Dron`, t`Letí vedľa teba a strieľa dopredu.`],

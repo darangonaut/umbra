@@ -72,6 +72,39 @@ describe('dlhý boj s bossom', () => {
   });
 });
 
+describe('zadné zbrane', () => {
+  /** Loď v strede len so skúšanou zadnou zbraňou a jedným strojom o `dy` od nej. */
+  const salvo = (base: 'tail' | 'flank', dy: number) => {
+    const pilot = newPilot(1);
+    pilot.gear = { rear: { ...makeItem({ seed: 1 }, 1, 0, base), id: 900 } };
+    const f = newFlight(loadout(pilot), 0, 0, 7);
+    while (!f.enemies.length) step(f, idle);
+    f.spawns = [];
+    f.ground = [];
+    f.safe = 9;
+    Object.assign(f, { x: 0, y: 0, shots: [] });
+    Object.assign(f.enemies[0]!, { x: 0, y: dy, hp: 1e9, max: 1e9 });
+    f.enemies.length = 1;
+    step(f, { ...idle, fire: true });
+    return f.shots;
+  };
+  it('Chvostovka páli dozadu na toho, kto je za loďou, inak slabšie dopredu', () => {
+    const back = salvo('tail', -8);
+    const ahead = salvo('tail', 8);
+    expect(back.length).toBeGreaterThan(0);
+    expect(back.every((s) => s.vy < 0)).toBe(true);
+    expect(ahead.length).toBeGreaterThan(0);
+    expect(ahead.every((s) => s.vy > 0)).toBe(true);
+    const sum = (shots: typeof back) => shots.reduce((all, s) => all + s.damage, 0);
+    expect(sum(ahead)).toBeLessThan(sum(back));
+  });
+  it('Bočné delá mieria jedným párom na cieľ pred loďou, druhým do strán', () => {
+    const tilts = salvo('flank', 8).map((s) => Math.abs(Math.atan2(s.vx, s.vy)));
+    expect(tilts.filter((t) => t < 0.2)).toHaveLength(2);
+    expect(tilts.filter((t) => t > 0.5)).toHaveLength(2);
+  });
+});
+
 describe('blesk', () => {
   /** Loď dole v strede s bleskom, bez ďalších zbraní; `mission` 2 má bossa. */
   const armed = (mission: number) => {

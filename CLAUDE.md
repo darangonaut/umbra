@@ -72,6 +72,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   a zmeraj výhry: 29. 12. 2026 boli všetky typy medzi 63 a 79 %, hoci sa plazma a oblúk zdali mŕtve.
   Rozhodujú celé kampane s jedinou prednou zbraňou (`FRONT=arc BOT=beginner SEEDS=… npm run balance`, aspoň 24 semienok, menej je šum): po vyrovnaní
   mal `beginner` so všetkými 42 až 49 prehier. Jedna výmena kusu neukázala, že blesk pálil naprázdno mimo dosahu; samonavádzané zbrane preto majú `REACH`.
+  Zadné zbrane a moduly sa merajú rovnako a vždy aj proti prázdnemu miestu (`FRONT=flank`, `FRONT=pod`, `FRONT=norear`): Chvostovka strieľajúca len dozadu dala 0,5 % poškodenia,
+  teda to isté ako nič. Preto bez cieľa za loďou páli dopredu (`TAIL_AHEAD`).
   Úpravy nekonečného letu tiež: jedna vynútená od začiatku dala za 20 letov 158 až 174 úsekov, bez úpravy 169.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.

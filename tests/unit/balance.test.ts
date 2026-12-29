@@ -5,7 +5,7 @@ import { SKILLS, campaign, endless, type Style } from '../bot';
 
 const short = (value: number) => `${Math.round(value / 1000)} tis.`;
 // Celý výpis kampaní: npm run balance. SEEDS=1,2,3 vyberie kariéry, STYLE=thrifty|story|collector zmení správanie, HELP=0 vypne pomoc po prehrách,
-// FRONT=lance dá pilotovi len jeden druh prednej zbrane.
+// FRONT=lance dá pilotovi len jeden druh prednej zbrane, FRONT=tail zadnej, FRONT=pod modulov, FRONT=norear žiadnu zadnú.
 it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 }, () => {
   for (const [name, skill] of Object.entries(SKILLS)) {
     if (process.env.BOT && process.env.BOT !== name) continue;
@@ -19,7 +19,7 @@ it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 },
         {
           style: (process.env.STYLE ?? 'normal') as Style,
           aided: process.env.HELP !== '0',
-          ...(process.env.FRONT && { front: process.env.FRONT as BaseId }),
+          ...(process.env.FRONT && { front: process.env.FRONT as BaseId | 'norear' }),
         },
       );
       console.log(

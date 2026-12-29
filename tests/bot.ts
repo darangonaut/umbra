@@ -279,10 +279,17 @@ export function manage(
   return spent;
 }
 
-/** Každú prednú zbraň zmení na skúšaný druh; nálezy, ceny aj vlastnosti ostanú pre všetky druhy rovnaké. */
-export function only(pilot: Pilot, front: BaseId) {
+/** Všetky kusy na rovnaké miesto zmení na skúšaný druh; nálezy, ceny aj vlastnosti ostanú rovnaké. `norear` nechá zadnú zbraň prázdnu. */
+export function only(pilot: Pilot, front: BaseId | 'norear') {
+  if (front === 'norear') {
+    const other = (item: Item) => spec(item.base).kind !== 'rear';
+    delete pilot.gear.rear;
+    pilot.bag = pilot.bag.filter(other);
+    pilot.stock = pilot.stock.filter(other);
+    return;
+  }
   for (const item of [...Object.values(pilot.gear), ...pilot.bag, ...pilot.stock])
-    if (spec(item.base).kind === 'front') item.base = front;
+    if (spec(item.base).kind === spec(front).kind) item.base = front;
 }
 
 export interface Log {
@@ -306,7 +313,7 @@ export function campaign(
     style = 'normal',
     aided = true,
     front,
-  }: { style?: Style; aided?: boolean; front?: BaseId } = {},
+  }: { style?: Style; aided?: boolean; front?: BaseId | 'norear' } = {},
 ) {
   const pilot = newPilot(seed);
   const log: Log[] = [];

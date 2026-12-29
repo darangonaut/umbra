@@ -939,11 +939,15 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       break;
     case 'flank':
       for (const side of [-1, 1])
-        for (const tilt of [0.6, 1.1]) shoot(f, source, x + side, y, side * tilt, 26, damage / 4);
+        for (const tilt of [0.1, 0.8]) shoot(f, source, x + side, y, side * tilt, 26, damage / 4);
       break;
     case 'tail':
-      for (const tilt of [-0.25, 0, 0.25])
-        shoot(f, source, x, y - 1, Math.PI + tilt, 26, damage / 3);
+      if (chased(f))
+        for (const tilt of [-0.25, 0, 0.25])
+          shoot(f, source, x, y - 1, Math.PI + tilt, 26, damage / 3);
+      else
+        for (const side of [-1, 1])
+          shoot(f, source, x + side * 0.9, y + 0.5, 0, 26, (damage * TAIL_AHEAD) / 2);
       break;
     case 'seeker':
       for (let i = 0; i < 2 + more; i++) {
@@ -993,6 +997,19 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
     }
   }
 }
+
+/** Diel poškodenia Chvostovky, keď za loďou nikto nie je a strieľa dopredu; inak by na bossa nedala nič. */
+const TAIL_AHEAD = 0.8;
+/** Je za loďou niekto, koho Chvostovka trafí? */
+const chased = (f: Flight) =>
+  f.enemies.some(
+    (e) =>
+      !e.dead &&
+      !e.guarded &&
+      e.y < f.y - 1 &&
+      inside(e.x, e.y, 0.5) &&
+      Math.abs(e.x - f.x) < e.radius + 1 + (f.y - e.y) * 0.3,
+  );
 
 /** Najbližší cieľ na zemi pred loďou v dosahu blesku. */
 function below(f: Flight): Target | null {

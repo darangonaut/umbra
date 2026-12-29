@@ -275,7 +275,7 @@ export const MOOD = { rise: 0.7, hold: 1.2, fall: 0.35 } as const;
  * Pokoj a boj sa merajú oproti tomu, čo je v tomto lete bežné (`memory` sekúnd dozadu). Pevná hranica nestačila:
  * slabej lodi sa stroje hromadia a hudba išla stále naplno, silná loď ju zas nikdy nerozbehla.
  */
-const USUAL = { start: 9, least: 7, most: 24, memory: 20, calm: 0.45, full: 1.5 } as const;
+const USUAL = { start: 9, least: 7, most: 32, memory: 20, calm: 0.45, full: 1.5 } as const;
 
 export interface Mood {
   /** 0 je pokoj, 1 plný boj. Podľa toho hudba pridá nástroje. */
