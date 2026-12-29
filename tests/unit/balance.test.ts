@@ -1,10 +1,11 @@
 import { expect, it } from 'vitest';
-import { price, setCount, SLOTS } from '@/game/items';
+import { price, setCount, SLOTS, type BaseId } from '@/game/items';
 import { SET_IDS } from '@/game/stats';
 import { SKILLS, campaign, endless, type Style } from '../bot';
 
 const short = (value: number) => `${Math.round(value / 1000)} tis.`;
-// Celý výpis kampaní: npm run balance. SEEDS=1,2,3 vyberie kariéry, STYLE=thrifty|story|collector zmení správanie, HELP=0 vypne pomoc po prehrách.
+// Celý výpis kampaní: npm run balance. SEEDS=1,2,3 vyberie kariéry, STYLE=thrifty|story|collector zmení správanie, HELP=0 vypne pomoc po prehrách,
+// FRONT=lance dá pilotovi len jeden druh prednej zbrane.
 it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 }, () => {
   for (const [name, skill] of Object.entries(SKILLS)) {
     if (process.env.BOT && process.env.BOT !== name) continue;
@@ -18,6 +19,7 @@ it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 },
         {
           style: (process.env.STYLE ?? 'normal') as Style,
           aided: process.env.HELP !== '0',
+          ...(process.env.FRONT && { front: process.env.FRONT as BaseId }),
         },
       );
       console.log(
@@ -33,6 +35,11 @@ it.runIf(process.env.BALANCE)('vypíše priebeh kampaní', { timeout: 600_000 },
       );
       console.log(
         `  kredity ${short(pilot.credits)}, obchod ${short(sum.shop)}, vylepšenia ${short(sum.upgrades)}, prekovanie ${short(sum.forge)}, sada ${sets} (najviac ${sum.sets}), ${gear.join(' ')}, výbava za ${short(Object.values(pilot.gear).reduce((all, it) => all + price(it), 0))}`,
+      );
+      const bosses = log.filter((l) => l.boss).map((l) => l.boss);
+      const average = (all: number[]) => Math.round(all.reduce((a, b) => a + b, 0) / all.length);
+      console.log(
+        `  boss priemer ${average(bosses)}s najdlhší ${Math.max(...bosses)}s, najnižší trup priemer ${average(log.map((l) => l.hull))}%, zostrely ${average(log.map((l) => l.kills))}%`,
       );
       console.log(secrets.join(' | '));
       for (let d = 0; d < 4; d++)

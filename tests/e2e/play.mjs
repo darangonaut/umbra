@@ -14,6 +14,7 @@ const HELP = `node tests/e2e/play.mjs <hráč> <príkaz> …   (server: node tes
   auto <sekundy> [clumsy|novice|average|good]   letí autopilot danej šikovnosti; zastane na konci letu,
                           pri príchode bossa a keď trup prvý raz klesne pod 35 %
   film <sekundy> [šikovnosť]   to isté, ale vráti šesť snímok z priebehu v jednom obrázku
+  front <druh>            odteraz bude každá predná zbraň tohto druhu (pulse fan lance plasma arc)
   key <kláves>            stlačí kláves (Escape, Tab, Enter)
   jump <obťažnosť 0-3> <misia 1-9> [zbrane: weapons|defense|tech dvakrát]   bot dohrá kampaň až sem (do minúty)
 Pole: x od -22 do 22, y od -15.5 (dole) do 15.5 (hore). Loď strieľa sama smerom hore.`;
@@ -84,6 +85,11 @@ function installTools() {
           ((f.boss && !before.boss) || (!low && f.hull > 0 && f.hull < f.ship.hull * 0.35)),
       );
     },
+    async only(front = this.front) {
+      if (!front) return;
+      this.front = front;
+      (await import('/tests/bot.ts')).only(window.umbra.pilot, front);
+    },
     async jump(difficulty, mission, branches) {
       const bot = await import('/tests/bot.ts');
       const { pilot, flights } = bot.campaign(
@@ -92,6 +98,7 @@ function installTools() {
         branches.length === 2 ? branches : undefined,
         160,
         { difficulty, mission: mission - 1 },
+        { front: this.front },
       );
       const g = window.umbra;
       g.pilot = pilot;
@@ -211,6 +218,7 @@ async function serve() {
       );
     else if (command === 'jump')
       said = await page.evaluate(([d, m, ...b]) => window.tools.jump(+d, +m, b), rest);
+    else if (command === 'front') await page.evaluate((b) => window.tools.only(b), rest[0]);
     else if (command === 'film') {
       const frames = [];
       for (let i = 0; i < 6; i++) {
@@ -231,6 +239,7 @@ async function serve() {
       await sheet.screenshot({ path: picture, type: 'jpeg', quality: 80 });
     } else if (!['new', 'look'].includes(command))
       throw new Error(`Neznámy príkaz ${command}.\n${HELP}`);
+    await page.evaluate(() => window.tools.only());
     // V hangári sa obraz posunie sám, let len príkazom.
     await page.evaluate(() => !window.umbra.flight && window.umbra.advance(0.6));
     await page.waitForTimeout(60);

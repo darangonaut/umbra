@@ -24,6 +24,7 @@ import {
   setCount,
   spec,
   upgradePrice,
+  type BaseId,
   type Item,
 } from '@/game/items';
 import { SET_IDS } from '@/game/stats';
@@ -278,6 +279,12 @@ export function manage(
   return spent;
 }
 
+/** Každú prednú zbraň zmení na skúšaný druh; nálezy, ceny aj vlastnosti ostanú pre všetky druhy rovnaké. */
+export function only(pilot: Pilot, front: BaseId) {
+  for (const item of [...Object.values(pilot.gear), ...pilot.bag, ...pilot.stock])
+    if (spec(item.base).kind === 'front') item.base = front;
+}
+
 export interface Log {
   difficulty: number;
   mission: number;
@@ -295,7 +302,11 @@ export function campaign(
   branches?: [Branch, Branch],
   limit = 160,
   until = { difficulty: 4, mission: 0 },
-  { style = 'normal', aided = true }: { style?: Style; aided?: boolean } = {},
+  {
+    style = 'normal',
+    aided = true,
+    front,
+  }: { style?: Style; aided?: boolean; front?: BaseId } = {},
 ) {
   const pilot = newPilot(seed);
   const log: Log[] = [];
@@ -303,6 +314,7 @@ export function campaign(
   let flights = 0;
   const sum = { deaths: 0, minutes: 0, relic: 0, bomb: 0, shop: 0, upgrades: 0, forge: 0, sets: 0 };
   const prepare = () => {
+    if (front) only(pilot, front);
     const spent = manage(pilot, branches, style);
     for (const kind of ['shop', 'upgrades', 'forge'] as const) sum[kind] += spent[kind];
     sum.sets = Math.max(sum.sets, ...SET_IDS.map((id) => setCount(pilot.gear, id)));
