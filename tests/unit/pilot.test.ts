@@ -3,6 +3,7 @@ import { migrate } from '@/ui/save';
 import { describe, expect, it } from 'vitest';
 import { ALL, MISSIONS, SECRETS, hostOf, threat } from '@/game/campaign';
 import {
+  reforgePrice,
   BASE_IDS,
   LEGENDARY,
   MYTHIC,
@@ -18,6 +19,10 @@ import {
 } from '@/game/items';
 import { MASTERIES, masteryProblem, pointsAt } from '@/game/masteries';
 import {
+  HELP,
+  help,
+  reforge,
+  reset,
   BAG,
   MAX_LEVEL,
   buy,
@@ -143,6 +148,46 @@ describe('výbava a obchod', () => {
     ];
     for (let i = 0; i < 30; i++) for (const id of [900, 901]) upgrade(pilot, id);
     expect(pilot.bag.map((one) => one.power)).toEqual([15, 10]);
+  });
+  it('prekovanie zmení len vybranú vlastnosť a stojí kredity', () => {
+    const pilot = newPilot(1);
+    const item = { ...makeItem(pilot.rng, 30, 3, 'pulse'), id: 900 };
+    pilot.bag = [item];
+    const before = structuredClone(item.affixes);
+    pilot.credits = reforgePrice(item) - 1;
+    expect(reforge(pilot, 900, 1)).toBe(false);
+    expect(item.affixes).toEqual(before);
+    pilot.credits++;
+    expect(reforge(pilot, 900, 1)).toBe(true);
+    expect(pilot.credits).toBe(0);
+    expect([item.affixes[0], item.affixes[2]]).toEqual([before[0], before[2]]);
+    expect(before.map((one) => one.stat)).not.toContain(item.affixes[1]!.stat);
+    pilot.credits = 1e9;
+    expect(reforge(pilot, 900, 3)).toBe(false);
+  });
+  it('kus so všetkými vlastnosťami si prekovaním druhy nechá', () => {
+    const pilot = newPilot(1);
+    const item = { ...makeItem(pilot.rng, 100, 5, 'veil'), id: 900 };
+    pilot.bag = [item];
+    pilot.credits = 1e9;
+    for (let i = 0; i < 20; i++) reforge(pilot, 900, i % 5);
+    expect(new Set(item.affixes.map((one) => one.stat)).size).toBe(5);
+  });
+  it('legendárny kus vždy patrí do sady, epický sa do nej dá zaradiť', () => {
+    const pilot = newPilot(1);
+    const item = { ...makeItem(pilot.rng, 30, 4), id: 900 };
+    const epic = { ...makeItem(pilot.rng, 30, 3), id: 901 };
+    const rare = { ...makeItem(pilot.rng, 30, 2), id: 902 };
+    pilot.bag = [item, epic, rare];
+    pilot.credits = 1e9;
+    expect(item.set).toBeDefined();
+    const other = SET_IDS.find((id) => id !== item.set)!;
+    expect(reset(pilot, 900, other)).toBe(true);
+    expect(item.set).toBe(other);
+    expect(reset(pilot, 900, other)).toBe(false);
+    expect(epic.set).toBeUndefined();
+    expect(reset(pilot, 901, other)).toBe(true);
+    expect(reset(pilot, 902, other)).toBe(false);
   });
   it('sada dá bonus pri dvoch a správanie pri štyroch kusoch', () => {
     for (const set of SET_IDS) {
@@ -332,10 +377,38 @@ describe('kampaň', () => {
     expect(missionDone(pilot, 1, secret)).toBe(false);
     expect(pilot.done).toEqual([host + 1, 0, 0, 0]);
   });
+  it('pomoc príde po tretej prehre v tej istej misii a výhra ju zruší', () => {
+    const pilot = newPilot(1);
+    const end = (won: boolean, mission: number, lost = !won) =>
+      settle(pilot, {
+        won,
+        lost,
+        difficulty: 0,
+        mission,
+        xp: 0,
+        credits: 0,
+        loot: [],
+        kills: 0,
+        total: 0,
+        found: null,
+      });
+    end(false, 0);
+    end(false, 0);
+    // Predčasný návrat nie je prehra.
+    end(false, 0, false);
+    expect(help(pilot, 0, 0)).toBe(0);
+    end(false, 0);
+    expect(help(pilot, 0, 0)).toBe(HELP.first);
+    expect(help(pilot, 1, 0)).toBe(0);
+    for (let i = 0; i < 40; i++) end(false, 0);
+    expect(help(pilot, 0, 0)).toBe(HELP.most);
+    end(true, 0);
+    expect(help(pilot, 0, 0)).toBe(0);
+  });
   it('starší uložený postup sa prevedie a nič nestratí', () => {
     const old = { ...newPilot(1), version: 1, level: 42, done: [9, 3, 0, 0], secrets: undefined };
     const saved = JSON.parse(JSON.stringify(old));
-    const now = { ...saved, version: 4, endless: 0, relic: 'talon', trophies: [] };
+    const now = { ...saved, version: 5, endless: 0, relic: 'talon', trophies: [], losses: {} };
     expect(migrate(saved)).toEqual({ ...now, secrets: {}, paint: 'plain' });
     const secrets = Object.fromEntries(SECRETS.map((one) => [one.id, [0]]));
     expect(migrate({ ...saved, version: 2, secrets })).toEqual({

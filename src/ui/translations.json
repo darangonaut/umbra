@@ -471,5 +471,13 @@
   "Na {0} sekúnd za tebou letia tri vagóny a strieľajú silou {1} prednej zbrane.": "For {0} seconds, three wagons follow you and fire with {1} of the front weapon's power.",
   "Kým držíš tlačidlo, páli široký lúč silou {0} prednej zbrane, najviac {1} sekundy.": "While you hold the button, a wide beam fires with {0} of the front weapon's power, for up to {1} seconds.",
   "Najviac {0} slabších strojov prejde na {1} sekúnd k tebe. Ak žiadne nie sú, dva priletia.": "Up to {0} weaker machines join you for {1} seconds. If there are none, two fly in.",
-  "Spomalí nepriateľov aj ich strely, trvá {0} s.": "Slows enemies and their shots, lasts {0} s."
+  "Spomalí nepriateľov aj ich strely, trvá {0} s.": "Slows enemies and their shots, lasts {0} s.",
+  "Pomoc po prehrách: tvoje zbrane sú o {0} silnejšie a údery slabšie. Výhrou sa skončí.": "Help after defeats: your weapons are {0} stronger and hits are weaker. It ends when you win.",
+  "Pomoc po prehrách je vypnutá.": "Help after defeats is off.",
+  "Vypnúť pomoc": "Turn help off",
+  "Zapnúť pomoc": "Turn help on",
+  "Prekovať": "Reforge",
+  "Vybraná vlastnosť sa zmení na inú náhodnú. Späť sa vrátiť nedá.": "The chosen property changes to another random one. It cannot be undone.",
+  "{0} z {1}": "{0} of {1}",
+  "Zaradiť do sady:": "Add to a set:"
 }

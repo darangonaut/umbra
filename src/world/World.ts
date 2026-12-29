@@ -242,6 +242,8 @@ export class World {
       far: 110,
     });
     this.moon.shadow.normalBias = 0.05;
+    // Celkom čierny tieň vyzeral ako ďalší stroj.
+    this.moon.shadow.intensity = 0.5;
     this.lamp.target.position.set(0, -11, -14);
     this.scene.add(
       this.sky,

@@ -1,6 +1,10 @@
 import { ALL, DIFFICULTIES, MISSIONS, SECRETS, hostOf, threat, type Rule } from './campaign';
 import {
+  SETTABLE,
   maxPower,
+  reforgePrice,
+  reroll,
+  resetPrice,
   setCount,
   setTier,
   SLOTS,
@@ -22,14 +26,14 @@ import {
 import { mastery, masteryProblem } from './masteries';
 import type { Rng } from './random';
 import { relicTier, type RelicId } from './relics';
-import { PERK, STATS, type Perk, type Stat, SETS, SET_IDS } from './stats';
+import { PERK, STATS, type Perk, type Stat, SETS, SET_IDS, type SetId } from './stats';
 
 export const MAX_LEVEL = 100;
 export const BAG = 40;
 const STOCK = 8;
 
 export interface Pilot {
-  version: 4;
+  version: 5;
   rng: Rng;
   level: number;
   /** Skúsenosti od začiatku terajšej úrovne. */
@@ -50,6 +54,8 @@ export interface Pilot {
   /** Nasadený relikt a relikty zosilnené v nekonečnom lete. */
   relic: RelicId | null;
   trophies: RelicId[];
+  /** Koľkokrát po sebe loď zanikla v misii; kľúč je `lossKey`, výhra ho zmaže. */
+  losses: Record<string, number>;
 }
 /** Fialový je za tajné misie, ostatné za úseky nekonečného letu. */
 export type Paint = 'plain' | 'violet' | 'frost' | 'moss' | 'gold';
@@ -61,7 +67,8 @@ export const xpNeeded = (level: number) =>
 
 export function newPilot(seed: number): Pilot {
   const pilot: Pilot = {
-    version: 4,
+    version: 5,
+    losses: {},
     rng: { seed },
     level: 1,
     xp: 0,
@@ -152,9 +159,13 @@ export function sell(pilot: Pilot, id: number): boolean {
   return true;
 }
 
+/** Kus v sklade alebo namontovaný. */
+const find = (pilot: Pilot, id: number) =>
+  [...Object.values(pilot.gear), ...pilot.bag].find((one) => one.id === id);
+
 /** Zamkne alebo odomkne kus v sklade aj namontovaný. */
 export function lock(pilot: Pilot, id: number): boolean {
-  const item = [...Object.values(pilot.gear), ...pilot.bag].find((one) => one.id === id);
+  const item = find(pilot, id);
   if (!item) return false;
   item.locked = !item.locked;
   return true;
@@ -171,11 +182,40 @@ export function equip(pilot: Pilot, id: number, slot: Slot): boolean {
 }
 
 export function upgrade(pilot: Pilot, id: number): boolean {
-  const item = [...Object.values(pilot.gear), ...pilot.bag].find((one) => one.id === id);
+  const item = find(pilot, id);
   if (!item || item.power >= maxPower(item) || pilot.credits < upgradePrice(item)) return false;
   pilot.credits -= upgradePrice(item);
   item.power++;
   return true;
+}
+
+export function reforge(pilot: Pilot, id: number, index: number): boolean {
+  const item = find(pilot, id);
+  if (!item?.affixes[index] || pilot.credits < reforgePrice(item)) return false;
+  pilot.credits -= reforgePrice(item);
+  reroll(pilot.rng, item, index);
+  return true;
+}
+/** Zaradí kus do vybranej sady. Od epického, lebo legendárnych padne za kampaň na sadu primálo. */
+export function reset(pilot: Pilot, id: number, set: SetId): boolean {
+  const item = find(pilot, id);
+  if (!item || item.rarity < SETTABLE || item.set === set) return false;
+  if (pilot.credits < resetPrice(item)) return false;
+  pilot.credits -= resetPrice(item);
+  item.set = set;
+  return true;
+}
+
+/**
+ * Pomoc po prehrách: od tretej prehry v tej istej misii sú zbrane silnejšie a údery slabšie, aby misia nebola stena.
+ * Číslo je podiel, o ktorý sa zlepší jedno aj druhé.
+ */
+export const HELP = { from: 3, first: 0.2, more: 0.2, most: 2 } as const;
+export const lossKey = (difficulty: number, mission: number) => `${difficulty}/${ALL[mission]!.id}`;
+export function help(pilot: Pick<Pilot, 'losses'>, difficulty: number, mission: number): number {
+  const lost = pilot.losses[lossKey(difficulty, mission)] ?? 0;
+  if (lost < HELP.from) return 0;
+  return Math.min(HELP.most, HELP.first + (lost - HELP.from) * HELP.more);
 }
 
 export function learn(pilot: Pilot, id: string): boolean {
@@ -298,6 +338,8 @@ export function demand(gear: Loadout['gear'], rate = 0): number {
 
 export interface Report {
   won: boolean;
+  /** Loď zanikla; predčasný návrat sa za prehru nepočíta. */
+  lost?: boolean;
   difficulty: number;
   mission: number;
   xp: number;
@@ -326,8 +368,11 @@ export function settle(
   let bonus = 0;
   if (report.found) pilot.secrets[report.found] ??= [];
   const known = enlightened(pilot);
+  const { difficulty, mission } = report;
+  const key = lossKey(difficulty, mission);
+  if (report.lost) pilot.losses[key] = (pilot.losses[key] ?? 0) + 1;
   if (report.won) {
-    const { difficulty, mission } = report;
+    delete pilot.losses[key];
     const first = !missionDone(pilot, difficulty, mission);
     if (first && hostOf(mission) >= 0) (pilot.secrets[ALL[mission]!.id] ??= []).push(difficulty);
     else if (first) pilot.done[difficulty] = mission + 1;

@@ -345,6 +345,8 @@ export const newFlight = (
   mission: number,
   seed: number,
   replay = false,
+  /** Pomoc po prehrách, pozri `help`. */
+  aid = 0,
 ): Flight =>
   takeOff({
     ship,
@@ -354,7 +356,7 @@ export const newFlight = (
     threat: threat(difficulty, mission),
     seed,
     replay,
-    rules: PLAIN,
+    rules: { ...PLAIN, power: 1 + aid, foeDamage: 1 / (1 + aid) },
   });
 
 export function takeOff({

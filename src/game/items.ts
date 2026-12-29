@@ -1,4 +1,4 @@
-import { between, next, pick, weighted, type Rng } from './random';
+import { between, pick, weighted, type Rng } from './random';
 import { SET_IDS, SPECIALS, type SetId, type Special, type Stat } from './stats';
 
 export const SLOTS = ['front', 'rear', 'left', 'right', 'shield', 'generator', 'hull'] as const;
@@ -51,9 +51,11 @@ export type Rarity = 0 | 1 | 2 | 3 | 4 | 5;
 export const LEGENDARY: Rarity = 4;
 /** Padá len v nekonečnom lete, vždy patrí do sady a dá sa vylepšiť ďalej než ostatné. */
 export const MYTHIC: Rarity = 5;
-/** Koľko legendárnych kusov patrí do sady. */
-const SET_SHARE = 0.5;
 
+export interface Affix {
+  stat: Stat;
+  value: number;
+}
 export interface Item {
   id: number;
   base: BaseId;
@@ -61,7 +63,7 @@ export interface Item {
   rarity: Rarity;
   /** Koľkokrát bol vylepšený v obchode. */
   power: number;
-  affixes: { stat: Stat; value: number }[];
+  affixes: Affix[];
   special?: Special;
   set?: SetId;
   /** Zamknutý kus sa nedá predať, ani keď je sklad plný. */
@@ -122,6 +124,20 @@ export function rollRarity(rng: Rng, luck: number, least: Rarity = 0): Rarity {
   return Math.max(rolled, least) as Rarity;
 }
 
+/** Náhodná vlastnosť, ktorú kus ešte nemá; ak má všetky, vráti jednu z nich s novou hodnotou. */
+function rollAffix(rng: Rng, base: BaseId, level: number, taken: Affix[], instead?: Affix): Affix {
+  const pool = AFFIXES[BASES[base].kind];
+  const free = pool.filter((stat) => !taken.some((one) => one.stat === stat));
+  const stat = free.length || !instead ? pick(rng, free) : instead.stat;
+  const top = TOP[stat] * (0.45 + 0.55 * Math.min(1, level / 100));
+  return { stat, value: Math.round(between(rng, 0.55, 1) * top * 1000) / 1000 };
+}
+/** Prekuje jednu vlastnosť na inú náhodnú. */
+export function reroll(rng: Rng, item: Item, index: number) {
+  const old = item.affixes[index]!;
+  item.affixes[index] = rollAffix(rng, item.base, item.level, item.affixes, old);
+}
+
 export function makeItem(rng: Rng, level: number, rarity: Rarity, base?: BaseId): Item {
   // Najprv druh, potom typ: inak by padali samé zbrane, lebo ich je najviac.
   const kind = pick<Kind>(rng, [
@@ -139,17 +155,11 @@ export function makeItem(rng: Rng, level: number, rarity: Rarity, base?: BaseId)
       rng,
       BASE_IDS.filter((one) => BASES[one].kind === kind),
     );
-  const pool = [...AFFIXES[BASES[id].kind]];
-  const affixes: Item['affixes'] = [];
-  for (let i = 0; i < rarity; i++) {
-    const stat = pool.splice(Math.floor(next(rng) * pool.length), 1)[0]!;
-    const top = TOP[stat] * (0.45 + 0.55 * Math.min(1, level / 100));
-    affixes.push({ stat, value: Math.round(between(rng, 0.55, 1) * top * 1000) / 1000 });
-  }
+  const affixes: Affix[] = [];
+  for (let i = 0; i < rarity; i++) affixes.push(rollAffix(rng, id, level, affixes));
   const item: Item = { id: 0, base: id, level, rarity, power: 0, affixes };
   if (rarity >= LEGENDARY) item.special = pick(rng, SPECIALS);
-  if (rarity === MYTHIC || (rarity === LEGENDARY && next(rng) < SET_SHARE))
-    item.set = pick(rng, SET_IDS);
+  if (rarity >= LEGENDARY) item.set = pick(rng, SET_IDS);
   return item;
 }
 
@@ -158,6 +168,13 @@ export const price = (item: Item) =>
 export const sellPrice = (item: Item) => Math.round(price(item) * 0.25);
 export const upgradePrice = (item: Item) =>
   Math.round(45 * growth(item.level) * (item.power + 1) * (1 + item.rarity * 0.15));
+
+/** Prekovanie: vlastnosť sa mení naslepo, sadu si hráč vyberá, preto je drahšia. */
+export const reforgePrice = (item: Item) =>
+  Math.round(110 * growth(item.level) * (1 + item.rarity * 0.5));
+/** Od akej vzácnosti sa dá kus zaradiť do sady. */
+export const SETTABLE: Rarity = 3;
+export const resetPrice = (item: Item) => reforgePrice(item) * 6;
 
 /** Hlavné číslo kusu: poškodenie, veľkosť štítu, prúd alebo trup. */
 export function mainValue(item: Item): number {

@@ -7,9 +7,11 @@ const SETTINGS = 'umbra-settings';
 export interface Settings {
   sound: boolean;
   music: boolean;
+  /** Pomoc po opakovaných prehrách v tej istej misii. */
+  help: boolean;
 }
 
-/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie, verzia 2 nekonečný let a nátery, verzia 3 relikty. */
+/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie, verzia 2 nekonečný let a nátery, verzia 3 relikty, verzia 4 prehry po sebe. */
 export function migrate(saved: unknown): Pilot | null {
   let pilot = saved as { version?: number } | null;
   if (pilot?.version === 1) pilot = { ...pilot, version: 2, secrets: {} } as { version: number };
@@ -20,9 +22,10 @@ export function migrate(saved: unknown): Pilot | null {
   if (pilot?.version === 3) {
     const old = { ...pilot, version: 4, relic: null, trophies: [] } as unknown as Pilot;
     old.relic = relicTier(old, 'talon') ? 'talon' : null;
-    return old;
+    pilot = old as { version: number };
   }
-  return pilot?.version === 4 ? (pilot as Pilot) : null;
+  if (pilot?.version === 4) pilot = { ...pilot, version: 5, losses: {} } as { version: number };
+  return pilot?.version === 5 ? (pilot as Pilot) : null;
 }
 export function loadPilot(): Pilot | null {
   try {
@@ -46,10 +49,11 @@ export function loadSettings(): Settings {
     return {
       sound: true,
       music: true,
+      help: true,
       ...(JSON.parse(localStorage.getItem(SETTINGS) ?? '{}') as object),
     };
   } catch {
-    return { sound: true, music: true };
+    return { sound: true, music: true, help: true };
   }
 }
 export const saveSettings = (settings: Settings) => store(SETTINGS, settings);

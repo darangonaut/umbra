@@ -14,14 +14,28 @@ import {
   GATE,
   VENT,
 } from '@/game/flight';
-import { SLOTS, kindOf, maxPower, price, rating, spec, upgradePrice } from '@/game/items';
+import {
+  SETTABLE,
+  SLOTS,
+  kindOf,
+  maxPower,
+  price,
+  rating,
+  setCount,
+  spec,
+  upgradePrice,
+  type Item,
+} from '@/game/items';
+import { SET_IDS } from '@/game/stats';
 import { MASTERIES, masteryProblem, type Branch } from '@/game/masteries';
 import {
   buy,
   demand,
   equip,
   frontier,
+  help,
   learn,
+  reset,
   loadout,
   newPilot,
   sell,
@@ -38,6 +52,8 @@ export interface Skill {
   dodge: number;
 }
 export const SKILLS = {
+  /** Strelám sa nevyhýba vôbec; na ňom sa meria pomoc po prehrách. */
+  beginner: { react: 1.5, dodge: 0 },
   clumsy: { react: 0.6, dodge: 0.25 },
   novice: { react: 0.4, dodge: 0.6 },
   average: { react: 0.22, dodge: 1 },
@@ -134,6 +150,8 @@ export function autopilot(skill: Skill): (f: Flight) => Input {
 
 /** Najnižší stav trupu počas posledného letu. */
 let lowest = 1;
+/** Koľkokrát v ňom použil relikt a novu. */
+let used = { relic: 0, bomb: 0 };
 
 export function fly(
   pilot: Pilot,
@@ -141,15 +159,19 @@ export function fly(
   mission: number,
   seed: number,
   skill: Skill,
+  aided = true,
 ): Flight {
-  return finish(newFlight(loadout(pilot), difficulty, mission, seed), skill);
+  const aid = aided ? help(pilot, difficulty, mission) : 0;
+  return finish(newFlight(loadout(pilot), difficulty, mission, seed, false, aid), skill);
 }
 
-function finish(f: Flight, skill: Skill): Flight {
+export function finish(f: Flight, skill: Skill): Flight {
   const pilotage = autopilot(skill);
   lowest = 1;
+  used = { relic: 0, bomb: 0 };
   while (f.after < 4 && f.time < 400) {
     step(f, pilotage(f));
+    for (const { type } of f.events) if (type === 'relic' || type === 'bomb') used[type]++;
     f.events.length = 0;
     lowest = Math.min(lowest, f.hull / f.ship.hull);
   }
@@ -178,6 +200,7 @@ export function endless(pilot: Pilot, seed: number, skill: Skill, limit = 30) {
 
 export const report = (f: Flight): Report => ({
   won: f.state === 'won',
+  lost: f.state === 'lost',
   difficulty: f.difficulty,
   mission: f.missionIndex,
   xp: f.xp,
@@ -188,37 +211,59 @@ export const report = (f: Flight): Report => ({
   found: f.found,
 });
 
+/** `thrifty` nič nekupuje ani nevylepšuje, `story` vynechá tajné misie, `collector` skladá sadu. */
+export type Style = 'normal' | 'thrifty' | 'story' | 'collector';
+
 /** Nákupy a montáž ako rozumný, nie dokonalý hráč. */
-export function manage(pilot: Pilot, branches: [Branch, Branch] = ['weapons', 'defense']) {
+export function manage(
+  pilot: Pilot,
+  branches: [Branch, Branch] = ['weapons', 'defense'],
+  style: Style = 'normal',
+) {
+  const spent = { shop: 0, upgrades: 0, forge: 0 };
+  const pay = (kind: keyof typeof spent, act: () => boolean) => {
+    const before = pilot.credits;
+    const done = act();
+    spent[kind] += before - pilot.credits;
+    return done;
+  };
+  /** Zberateľ dá prednosť kusom, ktoré patria do sady. */
+  const worth = (item: Item) => rating(item) * (style === 'collector' && item.set ? 1.5 : 1);
   const fits = () => demand(pilot.gear) <= loadout(pilot).energyRegen * 1.15;
   const wear = () => {
     for (const slot of SLOTS) {
       const options = pilot.bag
         .filter((i) => spec(i.base).kind === kindOf(slot))
-        .sort((a, b) => rating(b) - rating(a));
+        .sort((a, b) => worth(b) - worth(a));
       const best = options[0];
       const now = pilot.gear[slot];
-      if (!best || (now && rating(best) <= rating(now))) continue;
+      if (!best || (now && worth(best) <= worth(now))) continue;
       equip(pilot, best.id, slot);
       if (now && !fits() && spec(best.base).gun) equip(pilot, now.id, slot);
     }
   };
   wear();
-  for (const item of [...pilot.stock]) {
+  for (const item of style === 'thrifty' ? [] : [...pilot.stock]) {
     const slot = SLOTS.find(
       (s) =>
         kindOf(s) === spec(item.base).kind &&
         (!pilot.gear[s] || rating(item) > rating(pilot.gear[s]) * 1.25),
     );
-    if (slot && price(item) < pilot.credits * 0.7) buy(pilot, item.id);
+    if (slot && price(item) < pilot.credits * 0.7) pay('shop', () => buy(pilot, item.id));
   }
   wear();
   for (const item of [...pilot.bag]) sell(pilot, item.id);
-  for (let i = 0; i < 60; i++) {
+  if (style === 'collector') {
+    const goal = [...SET_IDS].sort((a, b) => setCount(pilot.gear, b) - setCount(pilot.gear, a))[0]!;
+    for (const one of Object.values(pilot.gear))
+      if (one.rarity >= SETTABLE && one.set !== goal)
+        pay('forge', () => reset(pilot, one.id, goal));
+  }
+  for (let i = 0; i < 60 && style !== 'thrifty'; i++) {
     const cheapest = Object.values(pilot.gear)
       .filter((it) => it.power < maxPower(it))
       .sort((a, b) => upgradePrice(a) - upgradePrice(b))[0];
-    if (!cheapest || !upgrade(pilot, cheapest.id)) break;
+    if (!cheapest || !pay('upgrades', () => upgrade(pilot, cheapest.id))) break;
   }
   const order = [...MASTERIES]
     .filter((m) => branches.includes(m.branch))
@@ -228,6 +273,7 @@ export function manage(pilot: Pilot, branches: [Branch, Branch] = ['weapons', 'd
     if (!one) break;
     learn(pilot, one.id);
   }
+  return spent;
 }
 
 export interface Log {
@@ -247,22 +293,38 @@ export function campaign(
   branches?: [Branch, Branch],
   limit = 160,
   until = { difficulty: 4, mission: 0 },
+  { style = 'normal', aided = true }: { style?: Style; aided?: boolean } = {},
 ) {
   const pilot = newPilot(seed);
   const log: Log[] = [];
   let tries = 0;
   let flights = 0;
+  const sum = { deaths: 0, minutes: 0, relic: 0, bomb: 0, shop: 0, upgrades: 0, forge: 0, sets: 0 };
+  const prepare = () => {
+    const spent = manage(pilot, branches, style);
+    for (const kind of ['shop', 'upgrades', 'forge'] as const) sum[kind] += spent[kind];
+    sum.sets = Math.max(sum.sets, ...SET_IDS.map((id) => setCount(pilot.gear, id)));
+  };
+  /** Každý let sa počíta a zapíše, aj neúspešný, presne ako hráčovi. */
+  const go = (difficulty: number, mission: number, seed: number) => {
+    prepare();
+    const f = fly(pilot, difficulty, mission, seed, skill, aided);
+    flights++;
+    sum.minutes += f.time / 60;
+    sum.relic += used.relic;
+    sum.bomb += used.bomb;
+    if (f.state === 'lost') sum.deaths++;
+    settle(pilot, report(f));
+    return f;
+  };
   /** Na koľký pokus vyšla tajná misia; 0, ak ani na piaty. */
   const secrets: string[] = [];
   while (flights < limit) {
     const { difficulty, mission } = frontier(pilot);
     if (pilot.done[difficulty]! >= MISSIONS.length) break;
     if (difficulty === until.difficulty && mission === until.mission) break;
-    manage(pilot, branches);
-    const f = fly(pilot, difficulty, mission, seed * 1000 + flights, skill);
-    flights++;
+    const f = go(difficulty, mission, seed * 1000 + flights);
     tries++;
-    settle(pilot, report(f));
     if (f.state === 'won') {
       log.push({
         difficulty,
@@ -277,17 +339,13 @@ export function campaign(
       tries = 0;
       SECRETS.forEach((one, i) => {
         const index = MISSIONS.length + i;
-        if (hostOf(index) !== mission) return;
-        manage(pilot, branches);
+        if (hostOf(index) !== mission || style === 'story') return;
         const at = [1, 2, 3, 4, 5].find((n) => {
-          const f = fly(pilot, difficulty, index, seed * 100 + n, skill);
-          // Odmeny z tajných misií patria k postupu, neúspešné pokusy sa len spočítajú.
-          if (f.state === 'won') settle(pilot, report(f));
-          return f.state === 'won';
+          return go(difficulty, index, seed * 100 + n).state === 'won';
         });
         secrets.push(`${one.id}/${difficulty}:×${at ?? 0} ${Math.round(100 * lowest)}%`);
       });
     }
   }
-  return { pilot, log, flights, secrets };
+  return { pilot, log, flights, secrets, sum };
 }

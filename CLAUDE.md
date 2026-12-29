@@ -52,11 +52,16 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   (v kampani `PLAIN`), čísla úprav sú v `MOD`. Odmeny a výdrž rastú pomaly (`STEEP`), poškodenie rýchlo (`DANGER`); keď rástlo všetko rovnako,
   jeden let preskočil 50 úrovní a boss trval deväť minút. Po zmene spusti `npm run balance:endless` (`BOT=`, `FROM=1` po Normálnej, `FROM=4` po Priepasti).
 - Mýtické kusy (`MYTHIC`) padajú len v nekonečnom lete (`mythicChance`, želanie autora), nikdy v kampani ani v obchode. Vždy patria do sady,
-  legendárne v polovici prípadov. Sady sú v `SETS` (`stats.ts`): dva kusy dajú číslo, štyri správanie. Sady majú byť podobne silné,
+  legendárne tiež a epický sa do nej dá zaradiť v Prekovaní (`reset`), inak sa sada za kampaň nedala zložiť. Sady sú v `SETS` (`stats.ts`): dva kusy dajú číslo, štyri správanie. Sady majú byť podobne silné,
   zmeraj ich na rovnakej výbave; obranná bez oddychu (`crustEvery`) kedysi doletela dvakrát ďalej než ostatné.
 - Relikty (`relics.ts`) sú schopnosť na tlačidlo (Shift alebo E, na telefóne nad novou), každý od jedného bossa a nasadený vždy len jeden. Stupeň sa počíta
   z `pilot.done` a `pilot.trophies` (nekonečný let od `TROPHY_FROM`). Spojenci sú vždy modrí (`friendly`). Botovi pridajú asi pol až jeden úsek
   nekonečného letu; ak niektorý vyčnieva, uprav `RELIC`. Tlačidlá v lete idú cez `tapped`, inak sa krátke ťuknutie stratí.
+- Prekovanie (`reforge`, `reset`) je hlavné využitie kreditov popri vylepšovaní. Odmeny za prehry ani za nekonečný let zámerne neklesajú.
+- Pomoc po prehrách (`HELP`) rastie od tretej prehry v tej istej misii (`Pilot.losses`) a dá sa vypnúť. Meraj ju botom `beginner`,
+  ktorý sa nevyhýba: bez nej mal na jednu misiu až 64 pokusov, s ňou najviac 8. `HELP=0`, `STYLE=` a `SEEDS=` sú pri `npm run balance`.
+- Silu zbraní, trupov a úprav (`MOD`) neposudzuj podľa toho, čo si bot namontuje, ani podľa poškodenia na papieri. Vymeň jeden kus na tej istej lodi
+  a zmeraj výhry: 29. 12. 2026 boli všetky typy medzi 63 a 79 %, hoci sa plazma a oblúk zdali mŕtve.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.

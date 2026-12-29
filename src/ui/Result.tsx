@@ -4,9 +4,11 @@ import { enlightened, tier } from '@/game/pilot';
 import { relicTier, type RelicId } from '@/game/relics';
 import { t } from './lang';
 import type { Game } from './game';
+import { Help } from './Hangar';
 import { Tile } from './Item';
 import {
   AFTER,
+  percent,
   DIFFICULTY,
   MISSION,
   RELIC_TEXT,
@@ -41,6 +43,7 @@ export function ResultScreen({ game }: { game: Game }) {
         {!r.won && (
           <p className="quiet">{t`Skúsenosti, kredity aj nálezy ti ostávajú. Skús vylepšiť výbavu alebo zopakovať staršiu misiu.`}</p>
         )}
+        {!r.won && <Help game={game} difficulty={r.difficulty} mission={r.mission} />}
         {finale && r.difficulty < 3 && (
           <p>
             {t`Matka je zničená, no signál sa ozval znova a silnejšie. Otvorila sa obťažnosť ${DIFFICULTY[r.difficulty + 1]!}.`}
@@ -90,7 +93,7 @@ export function ResultScreen({ game }: { game: Game }) {
         <dl>
           <dt>{t`Zničené stroje`}</dt>
           <dd>
-            {r.kills} / {r.total}
+            {t`${r.kills} z ${r.total}`} ({percent(Math.round((100 * r.kills) / (r.total || 1)))})
           </dd>
           {r.targets > 0 && (
             <>

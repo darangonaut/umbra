@@ -30,7 +30,7 @@ export const RARITY_GLOW = Object.values(RARITY_COLOR).map((color) => glow(color
 export const M = {
   hull: paint('#a9b3c2'),
   blue: paint('#4a6289'),
-  navy: paint('#3d4c6c'),
+  navy: paint('#3d4c6c', { emissiveIntensity: 0.4 }),
   red: paint('#b8402f'),
   steel: paint('#7b879c'),
   /** Temný náter hráča: svieti viac než ostatné, inak loď nad nočnou krajinou zmizne. */
@@ -41,7 +41,7 @@ export const M = {
   moss: paint('#3f7a55', { emissiveIntensity: 0.45 }),
   brass: paint('#b58a34', { emissiveIntensity: 0.4 }),
   dusk: paint('#6b4fb0', { emissiveIntensity: 0.6 }),
-  dark: paint('#3f4757'),
+  dark: paint('#3f4757', { emissiveIntensity: 0.5 }),
   gold: paint('#a98c48'),
   olive: paint('#77774a'),
   rust: paint('#8a5241'),

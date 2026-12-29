@@ -434,6 +434,33 @@ button.main .price {
   padding: 5px 10px;
   font-size: 14px;
 }
+.aid button {
+  padding: 3px 10px;
+  font-size: 14px;
+}
+.reforge {
+  background: var(--cell);
+  padding: 9px 12px;
+}
+.reforge summary {
+  cursor: pointer;
+  text-align: center;
+  font-weight: 600;
+}
+.reforge p {
+  margin: 8px 0 6px;
+  font-size: 14px;
+}
+.reforge button {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 5px;
+  padding: 7px 10px;
+  font-size: 14px;
+  text-align: left;
+  background: var(--panel);
+}
 .missions .hint {
   flex: 1;
   margin: 0;

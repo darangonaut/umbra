@@ -1,7 +1,10 @@
 import { Fragment, useState } from 'react';
 import { ALL, DIFFICULTIES, MISSIONS, SECRETS, WORLDS, hostOf, threat } from '@/game/campaign';
 import {
+  SETTABLE,
   maxPower,
+  reforgePrice,
+  resetPrice,
   setCount,
   setTier,
   SLOTS,
@@ -35,11 +38,14 @@ import {
   equip,
   forget,
   frontier,
+  help,
   learn,
   lock,
   loadout,
   missionDone,
   missionOpen,
+  reforge,
+  reset,
   reward,
   sell,
   tier,
@@ -63,6 +69,9 @@ import {
   MISSION,
   PAINT,
   SET,
+  STAT,
+  percent,
+  plus,
   setTwo,
   PROBLEM,
   SLOT,
@@ -276,6 +285,7 @@ function Missions({ game }: { game: Game }) {
                 )}
               </p>
             )}
+            <Help game={game} difficulty={difficulty} mission={chosen} />
             <p className="quiet">
               {t`Nepriatelia úrovne ${level}. Odmena ${short(reward(difficulty, chosen) * (missionDone(pilot, difficulty, chosen) ? REPLAY : 1))} kreditov.`}
               {ALL[chosen]!.secret?.rule !== 'silent' && ` ${t`Za zostrely pribudnú ďalšie.`}`}
@@ -296,6 +306,68 @@ function Missions({ game }: { game: Game }) {
         <p className="quiet">{t`Po porazení Matky sa otvorí Ťažká obťažnosť a nekonečný let.`}</p>
       )}
     </section>
+  );
+}
+
+/** Pomoc po prehrách sa dá vypnúť, nech si ju nikto nemusí nechať vnútiť. */
+export function Help({
+  game,
+  difficulty,
+  mission,
+}: {
+  game: Game;
+  difficulty: number;
+  mission: number;
+}) {
+  const aid = help(game.pilot, difficulty, mission);
+  if (!aid) return null;
+  const { settings } = game;
+  return (
+    <p className="aid">
+      <span>
+        {settings.help
+          ? t`Pomoc po prehrách: tvoje zbrane sú o ${percent(Math.round(aid * 100))} silnejšie a údery slabšie. Výhrou sa skončí.`
+          : t`Pomoc po prehrách je vypnutá.`}
+      </span>{' '}
+      <button onClick={() => game.configure({ ...settings, help: !settings.help })}>
+        {settings.help ? t`Vypnúť pomoc` : t`Zapnúť pomoc`}
+      </button>
+    </p>
+  );
+}
+
+/** Zmena kusu za kredity: vlastnosť naslepo, sada podľa výberu. */
+function Reforge({ game, item }: { game: Game; item: Item }) {
+  if (!item.affixes.length) return null;
+  const { credits } = game.pilot;
+  return (
+    <details className="reforge">
+      <summary>{t`Prekovať`}</summary>
+      <p className="quiet">{t`Vybraná vlastnosť sa zmení na inú náhodnú. Späť sa vrátiť nedá.`}</p>
+      {item.affixes.map((one, i) => (
+        <button
+          key={i}
+          disabled={credits < reforgePrice(item)}
+          onClick={() => game.act((p) => reforge(p, item.id, i))}
+        >
+          {plus(one.value)} {STAT[one.stat]} <Price value={reforgePrice(item)} />
+        </button>
+      ))}
+      {item.rarity >= SETTABLE && (
+        <>
+          <p className="quiet">{t`Zaradiť do sady:`}</p>
+          {SET_IDS.filter((id) => id !== item.set).map((id) => (
+            <button
+              key={id}
+              disabled={credits < resetPrice(item)}
+              onClick={() => game.act((p) => reset(p, item.id, id))}
+            >
+              {SET[id][0]} <Price value={resetPrice(item)} />
+            </button>
+          ))}
+        </>
+      )}
+    </details>
   );
 }
 
@@ -456,6 +528,7 @@ function Gear({ game }: { game: Game }) {
                   </button>
                 ))}
               <Upgrade game={game} item={item} />
+              <Reforge key={item.id} game={game} item={item} />
               {!slot && (
                 <button disabled={item.locked} onClick={() => game.act((p) => sell(p, item.id))}>
                   {t`Predať`} <Price value={sellPrice(item)} />

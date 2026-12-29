@@ -69,7 +69,7 @@ export function FlightScreen({ game }: { game: Game }) {
         <p className="money">
           <Icon glyph="coin" size={16} /> +{short(f.credits)}
           <span>
-            <Icon glyph="skull" size={16} /> {f.kills}/{f.total}
+            <Icon glyph="skull" size={16} /> {f.kills}
           </span>
         </p>
         <i className="route">

@@ -4,6 +4,7 @@ import { ALL, type Mission } from '@/game/campaign';
 import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
 import type { Item } from '@/game/items';
 import {
+  help,
   REPLAY,
   reward,
   frontier,
@@ -176,6 +177,7 @@ export class Game {
         mission,
         Date.now() | 0,
         missionDone(this.pilot, difficulty, mission),
+        this.settings.help ? help(this.pilot, difficulty, mission) : 0,
       ),
     );
   }
@@ -255,6 +257,7 @@ export class Game {
     const prize = won ? Math.round(reward(difficulty, mission) * (first ? 1 : REPLAY)) : 0;
     const { levels, sold, bonus } = settle(this.pilot, {
       won,
+      lost: flight.state === 'lost',
       difficulty,
       mission,
       xp,
