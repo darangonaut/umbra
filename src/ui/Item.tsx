@@ -1,7 +1,8 @@
 import { rating, setCount, type Item, type Slot } from '@/game/items';
 import type { SetId } from '@/game/stats';
 import { t } from './lang';
-import { Icon, baseGlyph } from './icons';
+import { Icon } from './icons';
+import { Picture } from './Picture';
 import {
   BASE,
   KIND,
@@ -44,7 +45,7 @@ export function Tile({
     >
       {item ? (
         <>
-          <Icon glyph={baseGlyph(item.base)} size={28} />
+          <Picture item={item} size={50} />
           <small>{item.level}</small>
           {item.power > 0 && <sup>+{item.power}</sup>}
           {item.locked && (
@@ -85,14 +86,19 @@ export function Details({
   const lost = compare?.affixes.filter((a) => !item.affixes.some((b) => b.stat === a.stat)) ?? [];
   return (
     <div className={`details r${item.rarity}`}>
-      <h3>
-        {itemName(item)}
-        {item.power > 0 && ` +${item.power}`}
-      </h3>
-      <p className="kind">
-        {RARITY[item.rarity]} · {KIND[spec(item.base).kind].toLowerCase()} ·{' '}
-        {t`úroveň ${item.level}`}
-      </p>
+      <header>
+        <Picture item={item} size={76} />
+        <div>
+          <h3>
+            {itemName(item)}
+            {item.power > 0 && ` +${item.power}`}
+          </h3>
+          <p className="kind">
+            {RARITY[item.rarity]} · {KIND[spec(item.base).kind].toLowerCase()} ·{' '}
+            {t`úroveň ${item.level}`}
+          </p>
+        </div>
+      </header>
       <p>{BASE[item.base][1]}</p>
       {compare && <p className="quiet">{t`Porovnanie s: ${itemName(compare)}`}</p>}
       <table>

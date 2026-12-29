@@ -34,7 +34,8 @@ import { PAINTS, PAINT_LEGS } from '@/game/endless';
 import { PERK, SET_IDS } from '@/game/stats';
 import { fits, mark, slotFor, useNarrow } from './fit';
 import type { Game } from './game';
-import { Icon, RELIC_GLYPH, baseGlyph, type Glyph } from './icons';
+import { Icon, RELIC_GLYPH, type Glyph } from './icons';
+import { Picture } from './Picture';
 import { Details } from './Item';
 import { t } from './lang';
 import { Relics } from './Relics';
@@ -76,7 +77,6 @@ function Line({
   onClick: () => void;
   children?: ReactNode;
 }) {
-  const icon = item ? baseGlyph(item.base) : glyph;
   return (
     <button
       className={`item ${item ? `r${item.rarity}` : ''} ${item?.set ? 'set' : ''}`}
@@ -87,7 +87,9 @@ function Line({
         requestAnimationFrame(() => row?.scrollIntoView({ block: 'nearest' }));
       }}
     >
-      <i>{icon ? <Icon glyph={icon} size={24} /> : '+'}</i>
+      <i>
+        {item ? <Picture item={item} size={40} /> : glyph ? <Icon glyph={glyph} size={24} /> : '+'}
+      </i>
       <span>
         <b>
           {name}

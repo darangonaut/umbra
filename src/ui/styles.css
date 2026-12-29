@@ -537,7 +537,11 @@ button.main .price {
   place-items: center;
   color: var(--rare);
   border-color: color-mix(in srgb, var(--rare) 55%, transparent);
-  background: color-mix(in srgb, var(--rare) 14%, var(--deep));
+  background: radial-gradient(
+    circle at 50% 60%,
+    color-mix(in srgb, var(--rare) 36%, var(--deep)),
+    var(--deep) 85%
+  );
 }
 .tile:hover:not(:disabled) {
   background: color-mix(in srgb, var(--rare) 28%, var(--deep));
@@ -644,10 +648,10 @@ button.main .price {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 8px;
   width: 100%;
-  min-height: 43px;
-  padding: 1px 9px 1px 3px;
+  min-height: 45px;
+  padding: 0 9px 0 1px;
   text-align: left;
   line-height: 1.15;
 }
@@ -655,11 +659,15 @@ button.main .price {
   flex: none;
   display: grid;
   place-items: center;
-  width: 36px;
-  height: 36px;
+  width: 43px;
+  height: 41px;
   border-radius: 2px;
   color: var(--rare, var(--quiet));
-  background: color-mix(in srgb, var(--rare, var(--quiet)) 16%, var(--deep));
+  background: radial-gradient(
+    circle at 50% 60%,
+    color-mix(in srgb, var(--rare, var(--quiet)) 38%, var(--deep)),
+    var(--deep) 85%
+  );
 }
 /* Kus zo sady má dvojitý rám. */
 .item.set i {
@@ -793,6 +801,22 @@ button.main .price {
   font-size: 19px;
   line-height: 1.2;
   color: var(--rare);
+}
+.picture {
+  display: block;
+  pointer-events: none;
+}
+.details header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: -12px -12px 0;
+  padding: 7px 10px;
+  background: radial-gradient(
+    ellipse at 48px 60%,
+    color-mix(in srgb, var(--rare) 36%, var(--deep)),
+    var(--deep) 60%
+  );
 }
 .details .kind {
   font-size: 14px;
@@ -1270,7 +1294,10 @@ button.main .price {
   }
   .slots .item {
     padding-right: 5px;
-    gap: 7px;
+    gap: 6px;
+  }
+  .slots .item b {
+    font-size: 14px;
   }
   .card > .details {
     min-height: 0;

@@ -76,5 +76,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   `umbra.sound.play('lava-2')`, potom `umbra.sound.feel(Infinity)` pre boj a `feel(0)` pre pokoj.
 - Výbava a Obchod (`Gear.tsx`): miesta na lodi, kusy pre zvolené miesto a karta kusu vedľa seba, každý stĺpec sa posúva sám; na telefóne sa karta
   otvára v zozname. Relikt a náter sú tiež „miesta“. Prezeraný kus hneď ukáže loď (`tryOn`) aj zmenu jej čísel (`Ship`).
+- Obrázky výbavy sú modely z `src/world/gear.ts`, vykreslí ich raz `portrait.ts` (vlastný malý renderer), žiadne súbory. Nový druh výbavy potrebuje
+  model spoznateľný podľa obrysu aj pri 40 bodoch. Legendárne majú zlatý kov, mýtické fialový. Plochá značka (`baseGlyph`) je len záloha.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.
 - Poškodenie vidno: `wear` (dym a iskry), pahýľ po časti bossa (`stumpModel`), boss sa pred výbuchom rozpadá (`COLLAPSE`).
