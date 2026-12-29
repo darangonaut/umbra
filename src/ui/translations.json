@@ -475,7 +475,6 @@
   "Vybraná vlastnosť sa zmení na inú náhodnú. Späť sa vrátiť nedá.": "The chosen property changes to another random one. It cannot be undone.",
   "{0} z {1}": "{0} of {1}",
   "Zaradiť do sady:": "Add to a set:",
-  "voľné miesto": "empty slot",
   "Výroba energie": "Energy output",
   "Spotreba zbraní": "Weapon drain",
   "Sada {0}": "{0} set",
@@ -489,5 +488,6 @@
   "Prídeš o:": "You lose:",
   "od bossa: {0}": "from boss: {0}",
   "Zavrieť": "Close",
-  "Kam namontovať": "Where to mount"
+  "Kam namontovať": "Where to mount",
+  "Tovar": "Goods"
 }

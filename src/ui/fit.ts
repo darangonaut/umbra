@@ -32,15 +32,10 @@ export const mark = (pilot: Pilot, item: Item, slot = slotFor(pilot, item)) => {
   return tip && breaks ? 'other' : tip;
 };
 
-const below = (width: number) => {
-  const query = matchMedia(`(max-width: ${width}px)`);
-  const watch = (changed: () => void) => {
-    query.addEventListener('change', changed);
-    return () => query.removeEventListener('change', changed);
-  };
-  return () => useSyncExternalStore(watch, () => query.matches);
+const query = matchMedia('(max-width: 1099px)');
+const watch = (changed: () => void) => {
+  query.addEventListener('change', changed);
+  return () => query.removeEventListener('change', changed);
 };
-/** Na telefóne sa karta kusu v obchode otvára priamo v zozname, na počítači stojí vedľa neho. */
-export const useNarrow = below(760);
 /** Vedľa lode a skladu už nie je miesto na kartu, vysunie sa cez ne. Hranica je aj v `styles.css`. */
-export const useSheet = below(1099);
+export const useSheet = () => useSyncExternalStore(watch, () => query.matches);

@@ -16,6 +16,8 @@ await page.getByRole('button', { name: 'Začať hrať' }).click();
 await page.getByRole('navigation').getByRole('button', { name: 'Obchod' }).click();
 await page.getByRole('button', { name: /Kúpiť a namontovať/ }).click();
 assert.equal(await page.evaluate(() => window.umbra.pilot.gear.rear.base), 'flank', 'nákup');
+await page.getByText('Kúpené a namontované').waitFor();
+assert.equal(await page.locator('.hold li').count(), 40, 'sklad je aj v obchode');
 
 // Výbava: vybraný kus sa ukáže na obrázku lode a namontuje sa na zvolené miesto.
 await page.evaluate(() => {

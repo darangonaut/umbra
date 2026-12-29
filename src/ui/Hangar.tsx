@@ -29,8 +29,7 @@ import { Milestones } from './Endless';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
 import { mark } from './fit';
-import { Shop } from './Gear';
-import { Gear } from './Loadout';
+import { Loadout } from './Loadout';
 import {
   BRANCH,
   DIFFICULTY,
@@ -101,8 +100,8 @@ export function Hangar({ game }: { game: Game }) {
         <button className="quiet" onClick={() => game.go('title')}>{t`Úvod`}</button>
       </header>
       {tab === 'missions' && <Missions game={game} />}
-      {tab === 'gear' && <Gear game={game} />}
-      {tab === 'shop' && <Shop game={game} />}
+      {tab === 'gear' && <Loadout key="gear" game={game} />}
+      {tab === 'shop' && <Loadout key="shop" game={game} shop />}
       {tab === 'masteries' && <Masteries game={game} />}
     </div>
   );

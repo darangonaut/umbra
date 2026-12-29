@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { SLOTS, kindOf, rating, sellPrice, type Item, type Slot } from '@/game/items';
-import { BAG, enlightened, equip, lock, sell } from '@/game/pilot';
+import { SLOTS, kindOf, price, rating, sellPrice, type Item, type Slot } from '@/game/items';
+import { BAG, buy, enlightened, equip, lock, sell } from '@/game/pilot';
 import { PAINTS, PAINT_LEGS } from '@/game/endless';
 import { shipPortrait } from '@/world/portrait';
 import { fits, mark, slotFor, useSheet } from './fit';
@@ -11,7 +11,7 @@ import { Details, Tile } from './Item';
 import { t } from './lang';
 import { Picture, RelicPicture } from './Picture';
 import { Relics } from './Relics';
-import { PAINT, RELIC_TEXT, SLOT, itemName } from './texts';
+import { PAINT, RELIC_TEXT, SLOT, itemName, short } from './texts';
 
 type View = Slot | 'relic';
 
@@ -52,12 +52,16 @@ function Socket({
   );
 }
 
-/** Výbava: loď s miestami okolo, celý sklad a karta vybraného kusu. */
-export function Gear({ game }: { game: Game }) {
+/** Loď s miestami okolo, celý sklad a karta vybraného kusu; v obchode je nad skladom tovar. */
+export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) {
   const { pilot } = game;
   const sheet = useSheet();
-  const [view, setView] = useState<View>('front');
-  const [id, setId] = useState<number | null>(null);
+  const [view, setView] = useState<View>(() =>
+    shop && pilot.stock[0] ? slotFor(pilot, pilot.stock[0]) : 'front',
+  );
+  const [id, setId] = useState<number | null>(shop ? (pilot.stock[0]?.id ?? null) : null);
+  /** Kus kúpený naposledy, kým ho má hráč vybraný. */
+  const [bought, setBought] = useState<number | null>(null);
   /** Po kliknutí na miesto stlmí v sklade kusy, ktoré doň nepatria. */
   const [only, setOnly] = useState(false);
   const [open, setOpen] = useState(false);
@@ -70,9 +74,12 @@ export function Gear({ game }: { game: Game }) {
   const bag = [...pilot.bag].sort((a, b) => order(a) - order(b) || rating(b) - rating(a));
   const slot = view === 'relic' ? undefined : view;
   const now = slot && pilot.gear[slot];
-  const spare = slot ? bag.filter((one) => fits(one, slot)) : [];
+  const goods = shop ? pilot.stock : [];
+  const spare = slot ? [...goods, ...bag].filter((one) => fits(one, slot)) : [];
   const item = spare.find((one) => one.id === id) ?? now ?? spare[0];
   const other = item !== now ? item : undefined;
+  const offer = item && goods.includes(item) ? item : undefined;
+  const full = pilot.bag.length >= BAG;
   const shown = slot && other ? { ...pilot.gear, [slot]: other } : pilot.gear;
   const ship = shipPortrait(shown, pilot.paint);
 
@@ -127,6 +134,9 @@ export function Gear({ game }: { game: Game }) {
       )}
       {slot && item && (
         <>
+          {item.id === bought && (
+            <p className="done">{other ? t`Kúpené, je v sklade` : t`Kúpené a namontované`}</p>
+          )}
           <Details gear={pilot.gear} item={item} against={other && now} />
           <div className="actions">
             {other && kindOf(slot) === 'module' && (
@@ -145,29 +155,60 @@ export function Gear({ game }: { game: Game }) {
                 ))}
               </div>
             )}
-            {other && (
+            {other && !offer && (
               <button className="main" onClick={() => game.act((p) => equip(p, item.id, slot))}>
                 {t`Namontovať`}
               </button>
             )}
-            <Upgrade game={game} item={item} />
-            <Reforge key={item.id} game={game} item={item} />
-            <div className="pair">
-              {other && (
-                <button disabled={item.locked} onClick={() => game.act((p) => sell(p, item.id))}>
-                  {t`Predať`} <Price value={sellPrice(item)} />
+            {offer && slot ? (
+              <>
+                <button
+                  className="main"
+                  disabled={pilot.credits < price(offer) || full}
+                  onClick={() => {
+                    setBought(offer.id);
+                    game.act((p) => buy(p, offer.id) && equip(p, offer.id, slot));
+                  }}
+                >
+                  {t`Kúpiť a namontovať`} <Price value={price(offer)} />
                 </button>
-              )}
-              <button
-                className="lock"
-                aria-pressed={Boolean(item.locked)}
-                onClick={() => game.act((p) => lock(p, item.id))}
-              >
-                <Icon glyph="lock" size={15} /> {item.locked ? t`Odomknúť` : t`Zamknúť`}
-              </button>
-            </div>
-            {item.locked && (
-              <p className="quiet">{t`Zamknutý kus sa nepredá, ani keď je sklad plný.`}</p>
+                <button
+                  disabled={pilot.credits < price(offer) || full}
+                  onClick={() => {
+                    setBought(offer.id);
+                    game.act((p) => buy(p, offer.id));
+                  }}
+                >{t`Kúpiť do skladu`}</button>
+                {pilot.credits < price(offer) && (
+                  <p className="quiet">{t`Chýba ti ${short(price(offer) - pilot.credits)} kreditov.`}</p>
+                )}
+                {full && <p className="quiet">{t`Sklad je plný.`}</p>}
+              </>
+            ) : (
+              <>
+                <Upgrade game={game} item={item} />
+                <Reforge key={item.id} game={game} item={item} />
+                <div className="pair">
+                  {other && (
+                    <button
+                      disabled={item.locked}
+                      onClick={() => game.act((p) => sell(p, item.id))}
+                    >
+                      {t`Predať`} <Price value={sellPrice(item)} />
+                    </button>
+                  )}
+                  <button
+                    className="lock"
+                    aria-pressed={Boolean(item.locked)}
+                    onClick={() => game.act((p) => lock(p, item.id))}
+                  >
+                    <Icon glyph="lock" size={15} /> {item.locked ? t`Odomknúť` : t`Zamknúť`}
+                  </button>
+                </div>
+                {item.locked && (
+                  <p className="quiet">{t`Zamknutý kus sa nepredá, ani keď je sklad plný.`}</p>
+                )}
+              </>
             )}
           </div>
         </>
@@ -204,7 +245,7 @@ export function Gear({ game }: { game: Game }) {
     </div>
   );
   return (
-    <section className="panel page gear">
+    <section className={`panel page gear ${shop ? 'trade' : ''}`}>
       <div className="doll">
         <div className="mount">
           {ship && <img className="hull" src={ship} alt="" draggable={false} />}
@@ -221,6 +262,26 @@ export function Gear({ game }: { game: Game }) {
         <Ship pilot={pilot} {...(slot && { slot })} item={other} />
       </div>
       <div className="stock">
+        {shop && (
+          <>
+            <h3>{t`Tovar`}</h3>
+            {goods.length === 0 && <p>{t`Všetko si vykúpil.`}</p>}
+            <ul className="goods">
+              {goods.map((one) => (
+                <li key={one.id} className={only && slot && !fits(one, slot) ? 'dim' : ''}>
+                  <Tile
+                    item={one}
+                    on={one === item}
+                    mark={mark(pilot, one)}
+                    onClick={() => pick(one)}
+                  />
+                  <Price value={price(one)} short={pilot.credits < price(one)} />
+                </li>
+              ))}
+            </ul>
+            <p className="quiet hint">{t`Po každom lete príde nový tovar. Legendárne kusy sa kúpiť nedajú, padajú len z nepriateľov.`}</p>
+          </>
+        )}
         <div className="bag">
           <h3>{t`Sklad ${pilot.bag.length}/${BAG}`}</h3>
           {junk.length > 0 && (
@@ -230,7 +291,7 @@ export function Gear({ game }: { game: Game }) {
             </button>
           )}
         </div>
-        <ul>
+        <ul className="hold">
           {bag.map((one) => (
             <li
               key={one.id}

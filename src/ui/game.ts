@@ -3,7 +3,7 @@ import { crowd } from '@/audio/songs';
 import { Sound } from '@/audio/sound';
 import { ALL, type Mission } from '@/game/campaign';
 import { STEP, newFlight, step, type Flight, type Input } from '@/game/flight';
-import type { Item, Slot } from '@/game/items';
+import type { Item } from '@/game/items';
 import {
   help,
   REPLAY,
@@ -168,20 +168,13 @@ export class Game {
     this.changed();
     return done;
   }
-  /** Kus, ktorý si hráč v hangári prezerá, sa hneď ukáže na lodi; bez neho je na nej namontovaná výbava. */
-  tryOn(slot?: Slot, item?: Item) {
-    if (this.flight || (!item && !this.tried)) return;
-    this.tried = slot && item ? { [slot]: item } : null;
-    this.dress();
-  }
   /** Schová loď v hangári, kým ju obrazovka ukazuje sama. */
   park(on: boolean) {
     this.world.parked = on;
   }
-  private tried: Partial<Record<Slot, Item>> | null = null;
   private dress(double = false) {
     const { gear, perks } = loadout(this.pilot);
-    this.world.setShip({ ...gear, ...this.tried }, double || perks.has('twin'), this.pilot.paint);
+    this.world.setShip(gear, double || perks.has('twin'), this.pilot.paint);
   }
 
   go(screen: Screen) {
@@ -249,7 +242,6 @@ export class Game {
     this.changed();
   }
   private takeOff(flight: Flight) {
-    this.tried = null;
     this.sound.start();
     this.dress(flight.ship.perks.has('twin'));
     this.world.clear();

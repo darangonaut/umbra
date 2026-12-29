@@ -600,20 +600,15 @@ button.main .price {
   font-weight: 500;
   margin-left: 4px;
 }
-.page.gear,
-.page.shop {
+.page.gear {
   display: grid;
   gap: 14px;
   width: min(760px, 100vw - 28px);
   height: min(100%, 720px);
   overflow: hidden;
 }
-.page.shop {
-  grid-template: minmax(0, 1fr) / minmax(0, 1fr) 310px;
-}
 /* Každý stĺpec sa posúva zvlášť, aby miesta na lodi aj tlačidlá ostali na očiach. */
-.gear > *,
-.shop > * {
+.gear > * {
   min-height: 0;
   overflow-y: auto;
   scrollbar-width: thin;
@@ -632,83 +627,6 @@ button.main .price {
 }
 .stock ul:empty {
   display: none;
-}
-.item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 45px;
-  padding: 0 9px 0 1px;
-  text-align: left;
-  line-height: 1.15;
-}
-.item i {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 43px;
-  height: 41px;
-  border-radius: 2px;
-  color: var(--rare, var(--quiet));
-  background: radial-gradient(
-    circle at 50% 60%,
-    color-mix(in srgb, var(--rare, var(--quiet)) 38%, var(--deep)),
-    var(--deep) 85%
-  );
-}
-/* Kus zo sady má dvojitý rám. */
-.item.set i {
-  box-shadow:
-    inset 0 0 0 1px var(--rare),
-    inset 0 0 0 3px var(--deep),
-    inset 0 0 0 4px var(--rare);
-}
-.item > span:not(.deal) {
-  flex: 1;
-  min-width: 0;
-}
-.item b,
-.item small {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.item b {
-  font-size: 15px;
-  color: color-mix(in srgb, var(--rare, #fff) 80%, #fff);
-}
-.item small {
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--quiet);
-}
-.item em {
-  font-style: normal;
-  font-size: 14px;
-  white-space: nowrap;
-  color: var(--quiet);
-}
-.item em.up {
-  color: var(--up);
-}
-.item sup {
-  flex: none;
-  min-width: 20px;
-  padding: 0 5px;
-  border-radius: 10px;
-  background: var(--gold);
-  color: #1b1503;
-  font-size: 13px;
-  line-height: 20px;
-  text-align: center;
-}
-.deal {
-  display: grid;
-  justify-items: end;
-  gap: 2px;
 }
 .ship dl {
   display: grid;
@@ -975,12 +893,41 @@ button.main .price {
 .doll .ship dl > div {
   display: contents;
 }
-.gear .stock ul {
+.gear .hold {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
 }
-.gear .stock li {
+.gear .hold li {
   aspect-ratio: 1;
+}
+.gear .goods {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px 4px;
+}
+.goods li {
+  display: grid;
+  gap: 1px;
+  justify-items: center;
+}
+.goods .price {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.gear .stock .goods .tile {
+  height: 66px;
+}
+.gear .stock .goods .picture {
+  width: auto;
+  height: 58px;
+}
+.stock .hint {
+  font-size: 13px;
+  line-height: 1.25;
+}
+/* V obchode je hlavný tovar, sklad pod ním je drobnejší. */
+.trade .stock .hold {
+  grid-template-columns: repeat(8, minmax(0, 1fr));
+  gap: 3px;
 }
 .gear .stock .dim {
   opacity: 0.35;
@@ -1000,6 +947,10 @@ button.main .price {
 .gear .stock .picture {
   width: 88%;
   height: auto;
+}
+.trade .hold .tile small,
+.trade .hold .tile sup {
+  font-size: 10px;
 }
 .sides button {
   padding: 5px;
@@ -1071,7 +1022,7 @@ button.main .price {
   .page.gear {
     grid-template-columns: minmax(0, 1fr) calc((100dvh - 172px) * 1.6);
   }
-  .gear .stock ul {
+  .gear .hold {
     grid-template-columns: repeat(8, minmax(0, 1fr));
   }
 }
@@ -1103,6 +1054,15 @@ button.main .price {
   .doll {
     padding: 6px;
   }
+  .trade .hint {
+    display: none;
+  }
+  .gear .stock .goods .tile {
+    height: 48px;
+  }
+  .gear .stock .goods .picture {
+    height: 42px;
+  }
   .gear .tile small,
   .gear .tile sup {
     font-size: 10px;
@@ -1114,7 +1074,7 @@ button.main .price {
     height: 100%;
     gap: 8px;
   }
-  .gear .stock ul {
+  .gear .hold {
     grid-template-columns: repeat(8, minmax(0, 1fr));
     gap: 3px;
   }
@@ -1125,8 +1085,24 @@ button.main .price {
   }
 }
 
-/* Na nízkom telefóne má prednosť loď a sklad; čísla lode sú v karte kusu. */
+/* Tovar aj sklad naraz: na telefóne idú čísla lode do karty, na tablete sú políčka menšie. */
+@media (max-width: 760px) and (orientation: portrait) {
+  .trade .doll .ship {
+    display: none;
+  }
+  .trade > .card .ship {
+    display: grid;
+  }
+}
+@media (min-width: 761px) and (max-width: 1099px) and (orientation: portrait) {
+  .trade .stock .hold {
+    grid-template-columns: repeat(10, minmax(0, 1fr));
+  }
+}
+/* Na nízkom telefóne má prednosť loď a sklad, v obchode tovar; čísla lode sú v karte kusu. */
 @media (max-width: 760px) and (max-height: 740px), (max-width: 1099px) and (max-height: 520px) {
+  .trade .hold,
+  .trade .bag,
   .doll .ship {
     display: none;
   }
@@ -1552,26 +1528,6 @@ button.main .price {
   .hangar .level {
     flex: 1;
     min-width: 160px;
-  }
-  .page.shop {
-    display: flex;
-    width: auto;
-    height: auto;
-    overflow-y: auto;
-  }
-  .shop > * {
-    flex: none;
-    overflow: visible;
-  }
-  .item {
-    min-height: 48px;
-  }
-  .shop .details {
-    min-height: 0;
-    overflow: visible;
-  }
-  .stock .card {
-    margin: 6px 0 10px;
   }
   .missions ol {
     gap: 6px;
