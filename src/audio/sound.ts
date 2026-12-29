@@ -1,6 +1,6 @@
 import type { FlightEvent } from '@/game/flight';
 import {
-  PACE,
+  BOSS_PACE,
   SONGS,
   phrase,
   pitch,
@@ -77,13 +77,7 @@ export class Sound {
     if (this.nextAt < context.currentTime) this.nextAt = context.currentTime + 0.05;
     const song: Song = SONGS[this.song];
     while (this.nextAt < context.currentTime + 0.2) {
-      const pace =
-        this.song === 'hangar'
-          ? 1
-          : this.boss
-            ? PACE.boss
-            : PACE.calm + (PACE.hot - PACE.calm) * this.mood.heat;
-      const sixteenth = 60 / (song.tempo * pace) / 4;
+      const sixteenth = 60 / (song.tempo * (this.boss ? BOSS_PACE : 1)) / 4;
       if (this.beat % 4 === 0) this.heat = this.boss ? 1 : this.mood.heat;
       this.sixteenth(song, this.nextAt, sixteenth);
       settleMood(this.mood, this.load, sixteenth);

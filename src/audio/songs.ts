@@ -267,9 +267,9 @@ export function crowd(f: Flight): number {
   return load;
 }
 
-/** Tempo v pokoji a v plnom boji ako násobok tempa skladby. */
-export const PACE = { calm: 0.84, hot: 1.12, boss: 1.18 } as const;
-/** Nahor ide hudba hneď, nadol až po chvíli, inak by medzi vlnami kolísala. Rýchlosti sú za sekundu. */
+/** Tempo pri bossovi ako násobok tempa skladby. Vlny menia len nástroje: keď menili aj tempo, hudba bola miestami prirýchla. */
+export const BOSS_PACE = 1.06;
+/** Nástroje pribúdajú hneď, ubúdajú až po chvíli, inak by medzi vlnami kolísala. Rýchlosti sú za sekundu. */
 export const MOOD = { rise: 0.7, hold: 1.2, fall: 0.35 } as const;
 /**
  * Pokoj a boj sa merajú oproti tomu, čo je v tomto lete bežné (`memory` sekúnd dozadu). Pevná hranica nestačila:
@@ -278,7 +278,7 @@ export const MOOD = { rise: 0.7, hold: 1.2, fall: 0.35 } as const;
 const USUAL = { start: 9, least: 7, most: 24, memory: 20, calm: 0.45, full: 1.5 } as const;
 
 export interface Mood {
-  /** 0 je pokoj, 1 plný boj. Podľa toho hudba zrýchli a pridá nástroje. */
+  /** 0 je pokoj, 1 plný boj. Podľa toho hudba pridá nástroje. */
   heat: number;
   /** Ako dlho je na obrazovke menej, než hudba práve hrá. */
   quiet: number;
