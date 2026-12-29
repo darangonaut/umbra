@@ -22,11 +22,11 @@ interface BaseSpec {
 }
 
 export const BASES = {
-  pulse: { kind: 'front', gun: { dps: 36, every: 0.14, draw: 8 } },
+  pulse: { kind: 'front', gun: { dps: 41, every: 0.14, draw: 8 } },
   fan: { kind: 'front', gun: { dps: 52, every: 0.26, draw: 11 } },
-  lance: { kind: 'front', gun: { dps: 30, every: 0.5, draw: 10 } },
+  lance: { kind: 'front', gun: { dps: 28, every: 0.5, draw: 10 } },
   plasma: { kind: 'front', gun: { dps: 34, every: 0.6, draw: 12 } },
-  arc: { kind: 'front', gun: { dps: 27, every: 0.3, draw: 13 } },
+  arc: { kind: 'front', gun: { dps: 21, every: 0.3, draw: 13 } },
   flank: { kind: 'rear', gun: { dps: 18, every: 0.3, draw: 5 } },
   tail: { kind: 'rear', gun: { dps: 24, every: 0.24, draw: 4 } },
   seeker: { kind: 'rear', gun: { dps: 14, every: 0.9, draw: 7 } },

@@ -791,8 +791,10 @@ function gunPower(f: Flight, slot: Slot): number {
   return gun.dps * itemScale(item) * (1 + stats.damage + source) * charged;
 }
 
-/** Tieto bez cieľa nestrieľajú, tak nemajú míňať energiu. */
-const SEEKING = new Set<BaseId>(['arc', 'turret', 'guard']);
+/** Zbrane, ktoré si cieľ hľadajú samy, a kam dosiahnu. Mimo dosahu mlčia, aby nemíňali energiu naprázdno. */
+const REACH: Partial<Record<BaseId, number>> = { arc: 18, turret: 23, guard: 40 };
+/** Na bossa dosiahne blesk aj od spodného okraja, kam sa pred ním uhýba. */
+const ARC_BOSS = 27;
 
 function fire(f: Flight, dt: number) {
   f.firing += dt;
@@ -810,8 +812,10 @@ function fire(f: Flight, dt: number) {
     f.cooldowns[slot] = (f.cooldowns[slot] ?? 0) - dt * rate * quick;
     const cost = (gun.draw * gun.every * drawScale(item)) / quick;
     if (f.cooldowns[slot]! > 0) continue;
-    const idle = SEEKING.has(item.base) && !closest(f, f.x, f.y, 40);
-    if (idle && !(item.base === 'arc' && below(f))) {
+    const reach = REACH[item.base];
+    const from = slot === 'left' || slot === 'right' ? modulePlace(f, slot, item.base) : f;
+    const idle = reach && !closest(f, from.x, from.y, reach);
+    if (idle && !(item.base === 'arc' && (below(f) || closest(f, f.x, f.y, ARC_BOSS, [], true)))) {
       f.cooldowns[slot] = 0;
       continue;
     }
@@ -917,7 +921,7 @@ function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y:
       });
       break;
     case 'arc':
-      zap(f, x, y, damage, 2 + more + pierce, 18);
+      zap(f, x, y, damage, 2 + more + pierce, REACH.arc!, ARC_BOSS);
       {
         // Blesk nemá strelu, ktorá by cez cieľ na zemi preletela, preto doň udrie zvlášť.
         const t = below(f);
@@ -995,7 +999,7 @@ function below(f: Flight): Target | null {
   let best: Target | null = null;
   for (const t of f.ground)
     if (!t.dead && t.y > f.y && Math.abs(t.x - f.x) < 6 && inside(t.x, t.y))
-      if (near(t.x, t.y, f.x, f.y, 18) && (!best || t.y < best.y)) best = t;
+      if (near(t.x, t.y, f.x, f.y, REACH.arc!) && (!best || t.y < best.y)) best = t;
   return best;
 }
 
@@ -1068,7 +1072,15 @@ function closest(
 }
 
 /** Blesk preskakuje z najbližšieho nepriateľa na ďalších, každý ďalší dostane menej. */
-function zap(f: Flight, x: number, y: number, damage: number, targets: number, range: number) {
+function zap(
+  f: Flight,
+  x: number,
+  y: number,
+  damage: number,
+  targets: number,
+  range: number,
+  far = range + 4,
+) {
   const points: [number, number][] = [[x, y + 1]];
   const hit: number[] = [];
   let from = { x, y };
@@ -1076,7 +1088,7 @@ function zap(f: Flight, x: number, y: number, damage: number, targets: number, r
   for (let i = 0; i < targets; i++) {
     // Prvý úder patrí bossovi, inak by ho stíhačky, ktoré vypúšťa, donekonečna kryli.
     const goal =
-      (i ? null : closest(f, x, y, range + 4, [], true)) ??
+      (i ? null : closest(f, x, y, far, [], true)) ??
       closest(f, from.x, from.y, i ? 7 : range, hit);
     if (!goal) break;
     hit.push(goal.id);

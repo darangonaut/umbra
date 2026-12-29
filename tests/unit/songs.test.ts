@@ -55,17 +55,20 @@ describe('napätie', () => {
             difficulty: difficulty && 4,
             mission: difficulty ? 0 : index,
           }).pilot;
-        const f = newFlight(loadout(pilot), difficulty, index, 7);
-        f.hull = f.ship.hull = 1e9;
-        const fly = autopilot(SKILLS.average);
-        const mood = newMood();
         const heats: number[] = [];
-        while (f.state === 'flying' && !f.boss && f.time < 200) {
-          step(f, fly(f));
-          f.events.length = 0;
-          settleMood(mood, crowd(f), 1 / 60);
-          // Úvod je tichý vždy, meria sa až to, čo príde po ňom.
-          if (f.time > 8) heats.push(mood.heat);
+        // Jeden let kolíše o desiatky percent podľa náhody a výbavy.
+        for (const seed of [7, 8, 9]) {
+          const f = newFlight(loadout(pilot), difficulty, index, seed);
+          f.hull = f.ship.hull = 1e9;
+          const fly = autopilot(SKILLS.average);
+          const mood = newMood();
+          while (f.state === 'flying' && !f.boss && f.time < 200) {
+            step(f, fly(f));
+            f.events.length = 0;
+            settleMood(mood, crowd(f), 1 / 60);
+            // Úvod je tichý vždy, meria sa až to, čo príde po ňom.
+            if (f.time > 8) heats.push(mood.heat);
+          }
         }
         const share = (test: (heat: number) => boolean) =>
           Math.round((100 * heats.filter(test).length) / heats.length);

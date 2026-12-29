@@ -70,6 +70,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   Meraj botom `cautious` so `STYLE=thrifty`; podobný bot s reakciou 0,3 s mal bez toho najdlhší boj 194 s.
 - Silu zbraní, trupov a úprav (`MOD`) neposudzuj podľa toho, čo si bot namontuje, ani podľa poškodenia na papieri. Vymeň jeden kus na tej istej lodi
   a zmeraj výhry: 29. 12. 2026 boli všetky typy medzi 63 a 79 %, hoci sa plazma a oblúk zdali mŕtve.
+  Rozhodujú celé kampane s jedinou prednou zbraňou (`FRONT=arc BOT=beginner SEEDS=… npm run balance`, aspoň 24 semienok, menej je šum): po vyrovnaní
+  mal `beginner` so všetkými 42 až 49 prehier. Jedna výmena kusu neukázala, že blesk pálil naprázdno mimo dosahu; samonavádzané zbrane preto majú `REACH`.
   Úpravy nekonečného letu tiež: jedna vynútená od začiatku dala za 20 letov 158 až 174 úsekov, bez úpravy 169.
 - Neškodné výbuchy majú sivý tenký kruh; červená a oranžová plocha znamená, že niečo zraní. Hlavné tlačidlá sú svetlé,
   červené je len odchod a mazanie. Po zásahu trupu sa štít nekreslí.

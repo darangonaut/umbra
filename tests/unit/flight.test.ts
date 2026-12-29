@@ -72,6 +72,56 @@ describe('dlhý boj s bossom', () => {
   });
 });
 
+describe('blesk', () => {
+  /** Loď dole v strede s bleskom, bez ďalších zbraní; `mission` 2 má bossa. */
+  const armed = (mission: number) => {
+    const pilot = newPilot(1);
+    pilot.gear = { ...pilot.gear, front: { ...makeItem({ seed: 1 }, 1, 0, 'arc'), id: 900 } };
+    const f = newFlight(loadout(pilot), 0, mission, 7);
+    f.spawns = [];
+    f.ground = [];
+    f.hull = f.ship.hull = 1e12;
+    f.y = -14.5;
+    return f;
+  };
+  const volleys = (f: Flight, seconds: number) => {
+    for (let i = 0; i < seconds * 60; i++) {
+      f.y = -14.5;
+      step(f, { ...idle, fire: true });
+    }
+    return f.volleys;
+  };
+  it('na stroj mimo dosahu nepáli a nemíňa energiu, na blízky áno', () => {
+    const f = armed(0);
+    f.spawns = newFlight(loadout(newPilot(1)), 0, 0, 7).spawns.slice(0, 1);
+    while (!f.enemies.length) step(f, idle);
+    const [e] = f.enemies;
+    Object.assign(e!, { x: f.x, hp: 1e9, max: 1e9 });
+    const at = (y: number) => {
+      f.volleys = 0;
+      f.energy = f.ship.energy;
+      for (let i = 0; i < 60; i++) {
+        Object.assign(e!, { x: f.x, y: f.y + y });
+        step(f, { ...idle, fire: true });
+      }
+      return f.volleys;
+    };
+    expect(at(22)).toBe(0);
+    expect(f.energy).toBe(f.ship.energy);
+    expect(at(10)).toBeGreaterThan(1);
+  });
+  it('na bossa dosiahne aj od spodného okraja', () => {
+    const f = armed(2);
+    f.time = f.bossAt;
+    const hp = () => f.enemies.reduce((sum, e) => sum + e.hp, 0);
+    volleys(f, 6);
+    const before = hp();
+    f.volleys = 0;
+    expect(volleys(f, 4)).toBeGreaterThan(1);
+    expect(hp()).toBeLessThan(before);
+  });
+});
+
 describe('ciele na zemi', () => {
   /** Jediný cieľ kúsok pred loďou, bez nepriateľov. */
   const over = (kind: TargetKind, mission = 0) => {
