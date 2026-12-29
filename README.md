@@ -22,7 +22,8 @@ TypeScript · React · Vite · Three.js · Vitest · Playwright
 - **Missions.** Nine missions on four difficulties, each with its own landscape and most with their own hazard.
 - **Secret missions.** Look for a violet light on the ground. Each has its own rule and a permanent reward.
 - **Gear.** Buy it in the shop or pick it up from enemies. Legendary pieces only drop. Upgrade it, reforge a property you
-  don't like, or add a piece to one of four sets, which give a bonus for two and four pieces.
+  don't like, or add a piece to one of four sets, which give a bonus for two and four pieces. Mythic pieces can be upgraded
+  without a limit, though each step past +15 costs more and adds less.
 - **Relics.** Every boss leaves you one ability. Pick one in Gear and use it with Shift or E, on a phone with the button above
   the nova. Beating the boss on a higher difficulty makes it stronger.
 - **Skills.** Pilot levels go up to 100. There are 21 points for three branches and you can use two of them.

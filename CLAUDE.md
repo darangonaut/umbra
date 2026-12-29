@@ -61,6 +61,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Relikty (`relics.ts`) sú schopnosť na tlačidlo (Shift alebo E, na telefóne nad novou), každý od jedného bossa a nasadený vždy len jeden. Stupeň sa počíta
   z `pilot.done` a `pilot.trophies` (nekonečný let od `TROPHY_FROM`). Spojenci sú vždy modrí (`friendly`). Botovi pridajú asi pol až jeden úsek
   nekonečného letu; ak niektorý vyčnieva, uprav `RELIC`. Tlačidlá v lete idú cez `tapped`, inak sa krátke ťuknutie stratí.
+- Mýtické kusy sa vylepšujú bez konca (želanie autora, aby kredity mali zmysel po kampani), od +15 brzdí `BEYOND`: malý prínos, cena ×1,3 za stupeň.
+  Čo závisí od `power` priamo (počet striel v salve), musí mať strop.
 - Prekovanie (`reforge`, `reset`) je hlavné využitie kreditov popri vylepšovaní. Odmeny za prehry ani za nekonečný let zámerne neklesajú.
 - Pomoc po prehrách (`HELP`) rastie od tretej prehry v tej istej misii (`Pilot.losses`) a dá sa vypnúť. Meraj ju botom `beginner`,
   ktorý sa nevyhýba: bez nej mal na jednu misiu až 64 pokusov, s ňou najviac 8. `HELP=0`, `STYLE=` a `SEEDS=` sú pri `npm run balance`.

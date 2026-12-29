@@ -1,4 +1,5 @@
 import {
+  BEYOND,
   SETTABLE,
   mainValue,
   maxPower,
@@ -63,16 +64,21 @@ export function Upgrade({ game, item }: { game: Game; item: Item }) {
   if (item.power >= maxPower(item))
     return <p className="quiet">{t`Lepšie sa už vylepšiť nedá.`}</p>;
   return (
-    <button
-      disabled={game.pilot.credits < cost}
-      onClick={() => game.act((p) => upgrade(p, item.id))}
-    >
-      {t`Vylepšiť na +${item.power + 1}`}{' '}
-      <small>
-        {short(mainValue(item))} → {short(mainValue({ ...item, power: item.power + 1 }))}
-      </small>{' '}
-      <Price value={cost} short={game.pilot.credits < cost} />
-    </button>
+    <>
+      <button
+        disabled={game.pilot.credits < cost}
+        onClick={() => game.act((p) => upgrade(p, item.id))}
+      >
+        {t`Vylepšiť na +${item.power + 1}`}{' '}
+        <small>
+          {short(mainValue(item))} → {short(mainValue({ ...item, power: item.power + 1 }))}
+        </small>{' '}
+        <Price value={cost} short={game.pilot.credits < cost} />
+      </button>
+      {item.power >= BEYOND.from && (
+        <p className="quiet">{t`Od +${BEYOND.from} pridá každý stupeň menej a zdražie. Končiť nemusíš.`}</p>
+      )}
+    </>
   );
 }
 

@@ -10,12 +10,15 @@ import {
   SLOTS,
   advice,
   kindOf,
+  mainValue,
   makeItem,
+  maxPower,
   price,
   rating,
   rollRarity,
   sellPrice,
   spec,
+  upgradePrice,
 } from '@/game/items';
 import { MASTERIES, masteryProblem, pointsAt } from '@/game/masteries';
 import {
@@ -147,7 +150,21 @@ describe('výbava a obchod', () => {
       { ...makeItem(rng, 10, 4), id: 901 },
     ];
     for (let i = 0; i < 30; i++) for (const id of [900, 901]) upgrade(pilot, id);
-    expect(pilot.bag.map((one) => one.power)).toEqual([15, 10]);
+    expect(pilot.bag.map((one) => one.power)).toEqual([30, 10]);
+  });
+  it('mýtický kus sa od +15 vylepšuje bez konca, ale stále drahšie a len o málo', () => {
+    const at = (power: number) => ({ ...makeItem({ seed: 3 }, 100, 5, 'pulse'), power });
+    expect(maxPower(at(15))).toBe(Infinity);
+    const gain = (power: number) => mainValue(at(power + 1)) - mainValue(at(power));
+    const cost = (power: number) => upgradePrice(at(power));
+    for (let power = 15; power < 60; power++) {
+      expect(gain(power)).toBeGreaterThan(0);
+      expect(gain(power)).toBeLessThan(gain(14) / 3);
+      expect(cost(power)).toBeGreaterThan(cost(power - 1) * 1.3);
+      expect(sellPrice(at(power + 1)) - sellPrice(at(power))).toBeLessThan(cost(power) / 10);
+    }
+    // Desať stupňov navyše má byť cieľ na veľa letov, nie skok v sile.
+    expect(mainValue(at(25)) / mainValue(at(15))).toBeLessThan(1.12);
   });
   it('prekovanie zmení len vybranú vlastnosť a stojí kredity', () => {
     const pilot = newPilot(1);

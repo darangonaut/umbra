@@ -11,6 +11,7 @@ import {
 } from './enemies';
 import {
   drawScale,
+  BEYOND,
   growth,
   itemScale,
   makeItem,
@@ -881,7 +882,7 @@ export function modulePlace(
 }
 
 function volley(f: Flight, slot: Slot, item: Item, damage: number, x: number, y: number) {
-  const more = Math.floor(item.power / 3);
+  const more = Math.floor(Math.min(item.power, BEYOND.from) / 3);
   const { base } = item;
   const source: Source = slot === 'front' ? 'front' : slot === 'rear' ? 'rear' : 'module';
   f.events.push({ type: 'shoot', source, base });

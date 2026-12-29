@@ -70,17 +70,23 @@ export interface Item {
   locked?: boolean;
 }
 
-export const maxPower = (item: Item) => (item.rarity === MYTHIC ? 15 : 10);
+/** Mýtický kus sa dá vylepšovať bez konca, aby mali kredity zmysel aj po kampani. */
+export const maxPower = (item: Item) => (item.rarity === MYTHIC ? Infinity : 10);
+/** Od `from` pridá každý stupeň len zlomok bežného a zdražie; inak by sa nekonečný let predlžoval donekonečna. */
+export const BEYOND = { from: 15, gain: 0.25, cost: 1.3 } as const;
+const beyond = (item: Item) => Math.max(0, item.power - BEYOND.from);
+/** Koľko bežných stupňov vylepšenie naozaj vydá. */
+const worth = (item: Item) => item.power - beyond(item) * (1 - BEYOND.gain);
 /** Sila výbavy rastie s úrovňou nálezu, ceny a odmeny rovnako. */
 export const growth = (level: number) => 1.045 ** (level - 1);
 export const itemScale = (item: Item) =>
-  growth(item.level) * (1 + item.rarity * 0.055) * (1 + item.power * 0.12);
+  growth(item.level) * (1 + item.rarity * 0.055) * (1 + worth(item) * 0.12);
 
 /** Odber zbraní aj prúd generátora rastú s úrovňou rovnako, takže starý generátor časom nestačí. */
 const powerGrowth = (level: number) => 1 + (level - 1) * 0.012;
-export const drawScale = (item: Item) => powerGrowth(item.level) * (1 + item.power * 0.06);
+export const drawScale = (item: Item) => powerGrowth(item.level) * (1 + worth(item) * 0.06);
 export const flowScale = (item: Item) =>
-  powerGrowth(item.level) * (1 + item.power * 0.07 + item.rarity * 0.04);
+  powerGrowth(item.level) * (1 + worth(item) * 0.07 + item.rarity * 0.04);
 
 const AFFIXES: Record<Kind, Stat[]> = {
   front: ['damage', 'rate', 'crit', 'critDamage', 'front', 'boss'],
@@ -167,7 +173,13 @@ export const price = (item: Item) =>
   Math.round(140 * growth(item.level) * (1 + item.rarity * 0.55) * (1 + item.power * 0.25));
 export const sellPrice = (item: Item) => Math.round(price(item) * 0.25);
 export const upgradePrice = (item: Item) =>
-  Math.round(45 * growth(item.level) * (item.power + 1) * (1 + item.rarity * 0.15));
+  Math.round(
+    45 *
+      growth(item.level) *
+      (item.power + 1) *
+      (1 + item.rarity * 0.15) *
+      BEYOND.cost ** Math.max(0, item.power + 1 - BEYOND.from),
+  );
 
 /** Prekovanie: vlastnosť sa mení naslepo, sadu si hráč vyberá, preto je drahšia. */
 export const reforgePrice = (item: Item) =>

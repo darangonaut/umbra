@@ -240,6 +240,7 @@
   "Vzlietnuť": "Take off",
   "Lepšie sa už vylepšiť nedá.": "It can't be upgraded any further.",
   "Vylepšiť na +{0}": "Upgrade to +{0}",
+  "Od +{0} pridá každý stupeň menej a zdražie. Končiť nemusíš.": "From +{0} each step adds less and costs more, but there is no limit.",
   "Energia": "Energy",
   "Predať slabšie ({0})": "Sell weaker ({0})",
   "Namontovať": "Equip",
