@@ -3,7 +3,9 @@ import { PLAIN, enemyDamage, takeOff, type Flight, type Rules } from './flight';
 import { MYTHIC, growth, makeItem, type Item } from './items';
 import { bank, frontier, loadout, type Loadout, type Pilot } from './pilot';
 import { next, pick, type Rng } from './random';
-import { TROPHY_FROM, type RelicId } from './relics';
+import { SCRIPTED } from './bosses';
+import type { EnemyKind } from './enemies';
+import { RELIC_IDS, TROPHY_FROM, type RelicId } from './relics';
 
 /**
  * Nekonečný let: úseky zložené z vĺn kampane, na konci každého je boss. Po ňom si hráč vyberie úpravu,
@@ -155,7 +157,14 @@ export function newRun(pilot: Pilot, seed: number): Run {
 
 /** Spiaca trhlina je písaná pre let bez zbraní, jej vlny by boli nudné. */
 const SOURCES = ALL.filter((m) => m.secret?.rule !== 'silent');
-const BOSSES = MISSIONS.flatMap((m) => m.boss ?? []);
+/** Noví bossovia sú len tu, v kampani ostáva šesť pôvodných. Striedajú sa, aby bol v každom lete z oboch. */
+const VETERANS = MISSIONS.flatMap((m) => m.boss ?? []);
+const BOSSES: EnemyKind[] = SCRIPTED.flatMap((kind, i) => {
+  const old = VETERANS[Math.floor(i / 2) + (i > 8 ? 1 : 0)];
+  return old && (i % 2 || i === 8) ? [kind, old] : [kind];
+});
+/** Zberač nosí zbrane Ľadoborca, Taviarne, Matky a Konvoja; čím ďalej v lete, tým má väčší výber. */
+const SPOILS = ['cannon', 'furnace', 'pylon', 'wagon'] as const;
 
 /**
  * Každý úsek dostane navyše jednu prekážku, ktorú jeho krajina nemá: samotné krajiny mali laserový plot len v štvrtine úsekov.
@@ -215,6 +224,7 @@ function plan(run: Run): Mission {
     waves: extra === 'mine' ? [...waves, ...field(15, 3), ...field(48, 4)] : waves,
     harder: [0, 1, 2].map((i) => mix(a.harder[i]!, b.harder[i]!)) as Mission['harder'],
     boss: BOSSES[(run.boss + run.legs) % BOSSES.length]!,
+    spoils: SPOILS.slice(0, 2 + Math.floor(run.legs / 3)),
     ...(place.hazard && { hazard: place.hazard }),
     ground: extra === 'mine' ? sites : build(sites.length ? sites : BARE, extra),
   };
@@ -254,7 +264,8 @@ export function land(run: Run, pilot: Pilot, f: Flight) {
     if (run.legs === LEGEND && pilot.endless < LEGEND)
       loot.push(makeItem(run.rng, Math.min(100, f.threat), 4));
     const boss = f.mission.boss as RelicId;
-    if (run.legs >= TROPHY_FROM && !pilot.trophies.includes(boss)) {
+    const relic = (RELIC_IDS as readonly string[]).includes(boss);
+    if (relic && run.legs >= TROPHY_FROM && !pilot.trophies.includes(boss)) {
       pilot.trophies.push(boss);
       run.trophy = boss;
     }

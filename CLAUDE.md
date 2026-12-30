@@ -56,8 +56,12 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   kampaň ani otvorenie obťažnosti neposúva. `npm run balance` ukáže, na koľký pokus ju bot prešiel (×0 = ani na piaty).
 - Trvalé odmeny za tajné misie (`BOON` v `pilot.ts`) sa počítajú z `pilot.secrets`, nič ďalšie sa neukladá. Po všetkých troch (`enlightened`)
   má loď fialový náter a po Matke sa ukáže `TRUTH`. Poslednú misiu na Priepasti meraj na viacerých semienkach: dve kampane jej zaseknutie neukázali.
-- Bossov je šesť, v druhej misii sveta menší (`minor`), v tretej veľký. Každý sa má správať inak, nielen inak strieľať: `move` v `enemies.ts`
+- V kampani je bossov šesť, v druhej misii sveta menší (`minor`), v tretej veľký. Každý sa má správať inak, nielen inak strieľať: `move` v `enemies.ts`
   (`dive` ukáže dráhu a vrhne sa, `snake` ťahá vagóny, okolo `orbit` krúžia pláty). Nový boss potrebuje aj radu `BOSS_HINT` a bot musí poznať jeho útok.
+- Ďalších desať bossov (`src/game/bosses.ts`, `move: 'script'`) je len v nekonečnom lete (želanie autora) a relikt nemajú, preto trofej dávajú len `RELIC_IDS`.
+  Každý chce od hráča niečo iné a sám si riadi časti cez `guarded` (chránený), `hidden` (nedá sa trafiť) a `quiet` (nestrieľa). `rays`, `wall`, `pull` a `magnet`
+  sa skladajú každý krok nanovo. Laser vždy najprv prebliká, zastavená strela Bezčasu je bledofialová. Modely a ich pohyb sú vo `src/world/bosses.ts`.
+  Po zmene zmeraj súboj každého zvlášť: 30. 12. 2026 trvali 20 až 53 s ako pôvodní (14 až 41 s). Hlbinár, ktorý sa vynáral priamo pri lodi, sa nedal trafiť a boj trval 142 s.
 - Nekonečný let sa otvára až po kampani na všetkých štyroch obťažnostiach (`endlessOpen`, želanie autora); kto má starší rekord, lieta ďalej.
   Každý úsek dostane navyše jednu prekážku, ktorú jeho krajina nemá (`Extra`: ploty, delá alebo mínové polia, želanie autora); novú prekážku z kampane pridaj aj tam.
   Po dohraní je v hangári predvybraný (`campaignDone`, želanie autora).

@@ -140,10 +140,21 @@ describe('relikty', () => {
     const run = newRun(pilot, 5);
     for (let leg = 1; leg <= TROPHY_FROM; leg++) {
       const f = nextLeg(run, pilot);
+      f.mission.boss = RELIC_IDS[leg % 6]!;
       f.state = 'won';
       land(run, pilot, f);
       expect(pilot.trophies.length).toBe(leg < TROPHY_FROM ? 0 : 1);
     }
     expect(run.trophy).toBe(pilot.trophies[0]);
+  });
+  it('noví bossovia nekonečného letu relikt nemajú, nič nezosilnia', () => {
+    const pilot = { ...newPilot(1), done: [9, 0, 0, 0] };
+    const run = newRun(pilot, 5);
+    run.legs = TROPHY_FROM;
+    const f = nextLeg(run, pilot);
+    f.mission.boss = 'swarm';
+    f.state = 'won';
+    land(run, pilot, f);
+    expect([run.trophy, pilot.trophies]).toEqual([null, []]);
   });
 });

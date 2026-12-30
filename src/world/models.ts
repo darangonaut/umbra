@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { Paint } from '@/game/pilot';
 import { ENEMIES, type EnemyKind } from '@/game/enemies';
 import type { BaseId, Item, Slot } from '@/game/items';
+import { BOSS_MODEL } from './bosses';
 import { Kit, M, RARITY_GLOW } from './kit';
 
 /** Predok lode hráča mieri na −z, nepriateľov na +z. Čo má meno, tým svet hýbe. */
@@ -213,6 +214,7 @@ const ribs = (k: Kit, w: number, y: number, from: number, to: number, count: num
 
 type Build = (k: Kit) => THREE.Object3D[] | void;
 const ENEMY: Record<EnemyKind, Build> = {
+  ...BOSS_MODEL,
   dart(k) {
     k.loft(M.steel, [
       [1.15, 0.02, 0.02, 0.02],

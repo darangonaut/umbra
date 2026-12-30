@@ -1,4 +1,5 @@
 import { MISSIONS, SECRETS, hostOf } from '@/game/campaign';
+import { BRICK, SCORCH, apart } from '@/game/bosses';
 import { land, newRun, nextLeg, offers } from '@/game/endless';
 import {
   BEAM,
@@ -76,31 +77,51 @@ const MOVES: [number, number][] = [
   [-0.7, -0.7],
 ];
 
+/** Dvojníka treba naviesť do kruhu pod ním, preto sa letí na opačnú stranu. */
+function lure(f: Flight): number | null {
+  const boss = f.enemies.find((e) => e.kind === 'echo' && e.guarded);
+  const vent = boss && f.vents.find((v) => !v.fired && Math.abs(v.y - boss.y) < 3);
+  return vent ? -vent.x : null;
+}
+
 /** Vyberie smer s najmenším očakávaným poškodením, inak ide pod cieľ. */
 function decide(f: Flight, skill: Skill): [number, number] {
   const goal = f.enemies
-    .filter((e) => !e.guarded && e.y > f.y && f.mission.secret?.rule !== 'silent')
+    .filter((e) => !e.guarded && !e.hidden && e.y > f.y && f.mission.secret?.rule !== 'silent')
     .sort((a, b) => a.y - b.y || a.id - b.id)[0];
   const loot = f.pickups
     .filter((p) => p.y < 4)
     .sort((a, b) => Math.hypot(a.x - f.x, a.y - f.y) - Math.hypot(b.x - f.x, b.y - f.y))[0];
-  const wantX = loot && Math.hypot(loot.x - f.x, loot.y - f.y) < 7 ? loot.x : (goal?.x ?? 0);
+  const wantX =
+    loot && Math.hypot(loot.x - f.x, loot.y - f.y) < 7 ? loot.x : (lure(f) ?? goal?.x ?? 0);
   let best: [number, number] = [0, 0];
   let cost = Infinity;
   for (const [mx, my] of MOVES) {
     let c = 0;
     for (const ahead of [0.12, 0.25, 0.4, 0.6]) {
       const reach = Math.min(ahead, 0.35) * f.ship.speed;
-      const x = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, f.x + mx * reach));
-      const y = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, f.y + my * reach));
+      const x = Math.max(
+        -FIELD.x + 1,
+        Math.min(FIELD.x - 1, f.x + mx * reach + (f.pull?.x ?? 0) * ahead),
+      );
+      const y = Math.max(
+        -FIELD.y + 1,
+        Math.min(FIELD.y - 2, f.y + my * reach + (f.pull?.y ?? 0) * ahead),
+      );
       for (const b of f.bullets) {
+        if (b.held) continue;
         const d = Math.hypot(b.x + b.vx * ahead - x, b.y + b.vy * ahead - y);
         if (d < b.radius + 1.2) c += (12 * skill.dodge) / (0.3 + d);
         if (b.kind !== 'shell' || b.fuse - b.age > ahead + 0.7) continue;
         const goal = landing(b);
         if (Math.hypot(goal.x - x, goal.y - y) < BLAST + 0.8) c += 16 * skill.dodge;
       }
+      for (const ray of f.rays)
+        if (!ray.mend && apart(ray, x, y) < SCORCH.width + 0.9) c += 16 * skill.dodge;
+      if (f.wall?.open && f.wall.y > f.y - 2 && f.wall.y - f.y < 16)
+        c += Math.max(0, Math.abs(f.wall.x - x) - BRICK.width / 2 + 1) * 1.5 * skill.dodge;
       for (const e of f.enemies) {
+        if (e.hidden) continue;
         const d = Math.hypot(e.x - x, e.y - 6 * ahead - y);
         if (d < e.radius + 1.8) c += (20 * skill.dodge) / (0.3 + d);
         if (e.dive > 0 && e.y > y && Math.abs(e.goal - x) < e.radius + 1.6) c += 14 * skill.dodge;
@@ -112,7 +133,7 @@ function decide(f: Flight, skill: Skill): [number, number] {
         if (
           !v.fired &&
           v.age + ahead > VENT.warn - 0.7 &&
-          Math.hypot(v.x - x, v.y - y) < VENT.radius + 0.8
+          Math.hypot(v.x - x, v.y - y) < (v.radius ?? VENT.radius) + 0.8
         )
           c += 16 * skill.dodge;
       for (const g of f.gates)
@@ -143,7 +164,9 @@ export function autopilot(skill: Skill): (f: Flight) => Input {
       wait = skill.react;
       [input.x, input.y] = decide(f, skill);
       const relic = relicOf(f)?.id;
-      const target = f.enemies.some((e) => !e.guarded && e.y > f.y && Math.abs(e.x - f.x) < 3);
+      const target = f.enemies.some(
+        (e) => !e.guarded && !e.hidden && e.y > f.y && Math.abs(e.x - f.x) < 3,
+      );
       const pressed = f.bullets.filter((b) => Math.hypot(b.x - f.x, b.y - f.y) < 7).length > 3;
       const want =
         relic === 'smelter'

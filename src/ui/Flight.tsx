@@ -4,6 +4,7 @@ import { progress, relicOf } from '@/game/flight';
 import { MAX_LEVEL, xpNeeded } from '@/game/pilot';
 import { RELIC } from '@/game/relics';
 import { t } from './lang';
+import { health } from '@/game/bosses';
 import { BOSS, DIFFICULTY, HAZARD, MISSION, RELIC_TEXT, TRAIT, short } from './texts';
 import { Mods } from './Endless';
 import type { Game } from './game';
@@ -39,6 +40,15 @@ export function FlightScreen({ game }: { game: Game }) {
   const boss = f.enemies.find((e) => e.id === f.boss);
   const parts = boss ? f.enemies.filter((e) => e.parent === boss.id) : [];
   const relic = relicOf(f);
+  /** Prečo sa boss práve nedá zraniť. */
+  const shut = () => {
+    if (boss!.kind === 'gemini')
+      return parts[0]?.mode || boss!.mode ? t`Jeden druhého opravuje` : '';
+    if (boss!.kind === 'rampart') return boss!.hidden ? t`Ďalšia stena už letí` : '';
+    if (boss!.hidden) return t`Je pod zemou`;
+    if (!boss!.guarded) return '';
+    return parts.length ? t`Chránia ho časti: ${parts.length}` : t`Chráni ho štít`;
+  };
   const elite = f.enemies.find((e) => e.traits.length > 0);
   return (
     <div className="flight">
@@ -98,13 +108,9 @@ export function FlightScreen({ game }: { game: Game }) {
       {boss && (
         <div className="boss">
           <b>{BOSS[boss.kind]}</b>
-          <span>
-            {boss.guarded
-              ? t`Chránia ho časti: ${parts.length}`
-              : ENEMIES[boss.kind].phases && t`Fáza ${boss.phase + 1} z 3`}
-          </span>
-          <i className={boss.guarded ? 'guarded' : ''}>
-            <em style={{ transform: `scaleX(${boss.hp / boss.max})` }} />
+          <span>{shut() || (ENEMIES[boss.kind].phases && t`Fáza ${boss.phase + 1} z 3`)}</span>
+          <i className={boss.guarded || boss.hidden ? 'guarded' : ''}>
+            <em style={{ transform: `scaleX(${health(f, boss)})` }} />
           </i>
         </div>
       )}

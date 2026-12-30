@@ -21,6 +21,17 @@ import {
   type Item,
   type Slot,
 } from './items';
+import {
+  drive,
+  fallen,
+  health,
+  moveRays,
+  rattle,
+  COIL,
+  SCORCH,
+  type Ray,
+  type Wall,
+} from './bosses';
 import { BOON, SHIELD_DRAW, gainXp, xpGrowth, type Loadout } from './pilot';
 import { between, next, pick, type Rng } from './random';
 import { PERK, type Perk } from './stats';
@@ -96,6 +107,8 @@ export interface Bullet {
   damage: number;
   grazed: boolean;
   dead: boolean;
+  /** Bezčas ju zastavil: visí vo vzduchu a dá sa zostreliť. */
+  held?: boolean;
 }
 /** Dosah výbuchu granátu; kruh na mieste dopadu svieti od výstrelu. */
 export const BLAST = 2.7;
@@ -120,6 +133,8 @@ export interface Vent {
   y: number;
   age: number;
   fired: boolean;
+  /** Väčší kruh, z ktorého sa vynorí Hlbinár. */
+  radius?: number;
 }
 export const VENT = { warn: 1.5, live: 0.6, radius: 2.8 } as const;
 /** Brána cez celé pole, bezpečná je len medzera okolo `x`. */
@@ -183,6 +198,17 @@ export interface Enemy {
   goal: number;
   /** Mína: čas do výbuchu, kým sa nerozbliká, tak nekonečno. */
   fuse: number;
+  /** Bossovia zo `bosses.ts`: čo práve robia, koľko to ešte potrvá a čo si pamätajú. */
+  mode: number;
+  clock: number;
+  memo: number[];
+  links: { a: number; b: number; age: number }[];
+  /** Výška oproti rovine letu; záporná je pod ňou. */
+  up: number;
+  /** Je pod zemou alebo mimo hry: nedá sa trafiť ani doň naraziť. */
+  hidden: boolean;
+  /** Bežné útoky mlčia. */
+  quiet: boolean;
 }
 export const DIVE = { warn: 1.15, speed: 36, rest: [4.2, 3.4, 2.6], spray: 0.16 } as const;
 
@@ -247,11 +273,14 @@ export type FlightEvent =
   | { type: 'worn' }
   | { type: 'saved' }
   | { type: 'beam' }
-  | { type: 'vent'; x: number; y: number }
+  | { type: 'vent'; x: number; y: number; radius: number }
   | { type: 'blast'; x: number; y: number }
   | { type: 'split'; x: number; y: number }
   | { type: 'raze'; id: number; kind: TargetKind }
   | { type: 'jam' }
+  /** Doba Dirigenta; `length` je jej dĺžka, aby sa hudba pridala. */
+  | { type: 'beat'; strong: boolean; length: number; x: number; y: number }
+  | { type: 'still'; x: number; y: number }
   | { type: 'unplug'; x: number; y: number }
   | { type: 'fury' }
   | { type: 'reload' }
@@ -302,6 +331,13 @@ export interface Flight {
   vents: Vent[];
   gates: Gate[];
   fences: Fence[];
+  /** Čo práve robí boss zo `bosses.ts`; každý krok sa skladá nanovo. */
+  rays: Ray[];
+  wall: Wall | null;
+  pull: { x: number; y: number } | null;
+  magnet: { x: number; y: number } | null;
+  /** Čas, kým môže laser alebo kus Roja znova popáliť. */
+  scorch: number;
   /** Sila bočného vetra, kladná fúka doprava. */
   wind: number;
   hazardIn: number;
@@ -463,6 +499,11 @@ export function takeOff({
     beams: [],
     vents: [],
     gates: [],
+    rays: [],
+    wall: null,
+    pull: null,
+    magnet: null,
+    scorch: 0,
     wind: 0,
     hazardIn: 9,
     enemies: [],
@@ -569,6 +610,7 @@ export function step(f: Flight, input: Input, dt = STEP) {
   moveEnemies(f, dt * pace);
   moveBullets(f, dt * pace);
   moveBeams(f, dt * pace);
+  moveRays(f, dt * pace);
   moveShots(f, dt);
   movePickups(f, dt);
 
@@ -593,6 +635,8 @@ function finish(f: Flight, won: boolean) {
     f.vents = [];
     f.gates = [];
     f.fences = [];
+    f.rays = [];
+    f.wall = f.pull = f.magnet = null;
   }
   f.events.push({ type: 'end', won });
 }
@@ -614,8 +658,11 @@ function moveShip(f: Flight, input: Input, dt: number) {
     x /= length;
     y /= length;
   }
-  f.x = Math.max(-FIELD.x + 1, Math.min(FIELD.x - 1, f.x + (x * speed + f.wind) * dt));
-  f.y = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, f.y + y * speed * dt));
+  f.x = Math.max(
+    -FIELD.x + 1,
+    Math.min(FIELD.x - 1, f.x + (x * speed + f.wind + (f.pull?.x ?? 0)) * dt),
+  );
+  f.y = Math.max(-FIELD.y + 1, Math.min(FIELD.y - 2, f.y + (y * speed + (f.pull?.y ?? 0)) * dt));
   f.lean += (x - f.lean) * Math.min(1, dt * 9);
 }
 
@@ -1054,6 +1101,7 @@ const chased = (f: Flight) =>
     (e) =>
       !e.dead &&
       !e.guarded &&
+      !e.hidden &&
       e.y < f.y - 1 &&
       inside(e.x, e.y, 0.5) &&
       Math.abs(e.x - f.x) < e.radius + 1 + (f.y - e.y) * 0.3,
@@ -1152,7 +1200,7 @@ function closest(
   let best: Enemy | null = null;
   let distance = range * range;
   for (const e of f.enemies) {
-    if (e.dead || e.guarded || skip.includes(e.id) || !inside(e.x, e.y, 0.5)) continue;
+    if (e.dead || e.guarded || e.hidden || skip.includes(e.id) || !inside(e.x, e.y, 0.5)) continue;
     if (bossOnly && !e.parent && !ENEMIES[e.kind].phases) continue;
     const d = (e.x - x) ** 2 + (e.y - y) ** 2;
     if (d < distance) {
@@ -1221,17 +1269,16 @@ function damageEnemy(f: Flight, e: Enemy, base: number, source: Source) {
 export const WORN = { after: 120, double: 20 } as const;
 
 function wound(f: Flight, e: Enemy, amount: number, crit: boolean) {
-  if (e.dead) return;
-  if (e.guarded) {
-    return;
-  }
+  if (e.dead || e.guarded || e.hidden) return;
   if (ENEMIES[e.kind].phases || e.parent)
     amount *= 2 ** (Math.max(0, e.age - WORN.after) / WORN.double);
   e.hp -= amount;
   // Pod súvislou paľbou bliká, nesvieti nepretržite.
   if (e.flash <= -0.08) e.flash = 0.05;
   f.events.push({ type: 'hit', x: e.x, y: e.y, crit });
-  if (e.hp <= 0) kill(f, e);
+  if (e.hp > 0) return;
+  const victim = fallen(f, e);
+  if (victim) kill(f, victim);
 }
 
 /** `joined`: stroj nevybuchol, len prešiel na stranu hráča; odmena je rovnaká. */
@@ -1361,7 +1408,7 @@ function drop(
 
 // ---------------------------------------------------------------- nepriatelia
 
-function add(
+export function add(
   f: Flight,
   kind: EnemyKind,
   x: number,
@@ -1407,6 +1454,13 @@ function add(
     dive: 0,
     goal: 0,
     fuse: Infinity,
+    mode: 0,
+    clock: 0,
+    memo: [],
+    links: [],
+    up: 0,
+    hidden: false,
+    quiet: false,
   };
   f.enemies.push(e);
   return e;
@@ -1447,6 +1501,8 @@ function attacksOf(info: EnemySpec, phase: number, difficulty: number): Attack[]
 const HOVER = 11;
 const FLANK = 6;
 function moveEnemies(f: Flight, dt: number) {
+  f.rays = [];
+  f.wall = f.pull = f.magnet = null;
   for (const e of f.enemies) {
     if (e.dead) continue;
     const info = ENEMIES[e.kind];
@@ -1461,12 +1517,13 @@ function moveEnemies(f: Flight, dt: number) {
     if (info.phases && e.age < WORN.after && e.age + own >= WORN.after)
       f.events.push({ type: 'worn' });
     e.age += own;
-    travel(f, e, info.speed, own);
+    travel(f, e, info.speed, own, dt);
     if (e.kind === 'mine') arm(f, e, own);
     if (e.dead) continue;
     if (info.phases) {
-      e.guarded = !info.open && f.enemies.some((p) => p.parent === e.id && !p.dead);
-      const phase = Math.min(2, Math.floor((1 - e.hp / e.max) * 3));
+      if (info.move !== 'script')
+        e.guarded = !info.open && f.enemies.some((p) => p.parent === e.id && !p.dead);
+      const phase = Math.min(2, Math.floor((1 - health(f, e)) * 3));
       if (phase > e.phase) {
         e.phase = phase;
         e.timers = attacksOf(info, phase, f.difficulty).map((a) => a.every + 0.8);
@@ -1481,7 +1538,8 @@ function moveEnemies(f: Flight, dt: number) {
         : e.y > -FIELD.y * 0.45;
     // Anténa riadi obyčajné stroje; boss mieri sám.
     const mute = f.jam > 0 && !info.phases && !e.parent;
-    if (settled && !mute && e.dive <= 0 && inside(e.x, e.y) && f.state === 'flying')
+    const silent = mute || e.quiet || e.hidden;
+    if (settled && !silent && e.dive <= 0 && inside(e.x, e.y) && f.state === 'flying')
       attacks.forEach((attack, i) => {
         const fury =
           (1 + f.difficulty * 0.12) * (e.traits.includes('furious') ? 1.6 : 1) * f.rules.foeFire;
@@ -1491,8 +1549,11 @@ function moveEnemies(f: Flight, dt: number) {
           strike(f, e, attack);
         }
       });
+    const swarm = e.kind === 'cell';
+    if (e.hidden || (swarm && f.scorch > 0)) continue;
     if (f.state === 'flying' && !e.touch && near(e.x, e.y, f.x, f.y, e.radius + 0.7)) {
       e.touch = 0.7;
+      if (swarm) f.scorch = SCORCH.every;
       hurt(f, 13 * info.ram * foeDamage(f) * (has(f, 'bumper') ? 1 - PERK.bumper : 1), false);
       wound(f, e, gunPower(f, 'front') * 0.8, false);
     }
@@ -1514,7 +1575,7 @@ function arm(f: Flight, e: Enemy, dt: number) {
   }
 }
 
-function travel(f: Flight, e: Enemy, speed: number, dt: number) {
+function travel(f: Flight, e: Enemy, speed: number, dt: number, real: number) {
   const t = e.age;
   switch (e.path) {
     case 'down':
@@ -1573,6 +1634,10 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
       break;
     }
     case 'boss':
+      if (ENEMIES[e.kind].move === 'script') {
+        drive(f, e, dt, real);
+        return;
+      }
       if (ENEMIES[e.kind].move === 'dive' && t > 2) {
         dive(f, e, dt);
         break;
@@ -1589,6 +1654,7 @@ function travel(f: Flight, e: Enemy, speed: number, dt: number) {
     case 'part': {
       const boss = f.enemies.find((b) => b.id === e.parent);
       const move = boss && ENEMIES[boss.kind].move;
+      if (move === 'script') return;
       if (move === 'snake') follow(f, e, boss!, dt);
       else if (move === 'orbit') {
         e.spin += dt * 0.7 * (1 + boss!.phase * 0.35);
@@ -1649,9 +1715,9 @@ function follow(f: Flight, e: Enemy, boss: Enemy, dt: number) {
   e.y += (front.y - e.y) * pull;
 }
 
-const bulletPower = (f: Flight) => 12 * foeDamage(f);
+export const bulletPower = (f: Flight) => 12 * foeDamage(f);
 
-function spit(
+export function spit(
   f: Flight,
   x: number,
   y: number,
@@ -1781,12 +1847,14 @@ function moveBullets(f: Flight, dt: number) {
     .filter((slot) => f.ship.gear[slot]?.base === 'guard')
     .map((slot) => modulePlace(f, slot, 'guard'));
   for (const b of f.bullets) {
-    b.age += dt;
-    if (b.kind === 'missile' && f.state === 'flying')
-      turn(b, Math.atan2(f.x - b.x, f.y - b.y), 1.5 * dt);
-    // Granát vietor neodfúkne, musí dopadnúť do svojho kruhu.
-    b.x += (b.vx + (b.kind === 'shell' ? 0 : f.wind * 0.5)) * dt;
-    b.y += b.vy * dt;
+    if (!b.held) {
+      b.age += dt;
+      if (b.kind === 'missile' && f.state === 'flying')
+        turn(b, Math.atan2(f.x - b.x, f.y - b.y), 1.5 * dt);
+      // Granát vietor neodfúkne, musí dopadnúť do svojho kruhu.
+      b.x += (b.vx + (b.kind === 'shell' ? 0 : f.wind * 0.5)) * dt;
+      b.y += b.vy * dt;
+    }
     if (!inside(b.x, b.y, 1.5)) b.dead = true;
     if (guards.some((g) => near(g.x, g.y, b.x, b.y, 0.9 + b.radius))) {
       b.dead = true;
@@ -1862,10 +1930,15 @@ function moveHazards(f: Flight, dt: number) {
     vent.age += dt;
     if (vent.fired || vent.age < VENT.warn) continue;
     vent.fired = true;
-    f.events.push({ type: 'vent', x: vent.x, y: vent.y });
-    if (near(vent.x, vent.y, f.x, f.y, VENT.radius + 0.3)) hurt(f, bulletPower(f) * 2, false);
+    const radius = vent.radius ?? VENT.radius;
+    f.events.push({ type: 'vent', x: vent.x, y: vent.y, radius });
+    if (near(vent.x, vent.y, f.x, f.y, radius + 0.3)) hurt(f, bulletPower(f) * 2, false);
     for (const e of [...f.enemies])
-      if (near(vent.x, vent.y, e.x, e.y, VENT.radius + e.radius)) wound(f, e, e.max * 0.4, false);
+      if (near(vent.x, vent.y, e.x, e.y, radius + e.radius)) {
+        // Bossovi by dve päťtiny zdravia zobrať nesmel.
+        if (ENEMIES[e.kind].move === 'script') rattle(f, e);
+        else wound(f, e, e.max * 0.4, false);
+      }
   }
   f.vents = f.vents.filter((v) => v.age < VENT.warn + VENT.live);
   for (const gate of f.gates) {
@@ -1908,6 +1981,12 @@ function moveShots(f: Flight, dt: number) {
   for (const s of f.shots) {
     s.age += dt;
     if (s.homing) steer(f, s, dt);
+    else if (f.magnet && s.y < f.magnet.y && near(s.x, s.y, f.magnet.x, f.magnet.y, 16))
+      turn(
+        s,
+        Math.atan2(f.magnet.x + (s.x > f.magnet.x ? COIL : -COIL) - s.x, f.magnet.y - s.y),
+        2.2 * dt,
+      );
     s.x += s.vx * dt;
     s.y += s.vy * dt;
     if (s.kind === 'wave') s.x += Math.cos(s.age * 7) * 20 * s.axis * dt;
@@ -1917,8 +1996,12 @@ function moveShots(f: Flight, dt: number) {
       continue;
     }
     for (const b of f.bullets) {
-      if (s.dead || b.dead || b.kind !== 'missile' || !near(s.x, s.y, b.x, b.y, 0.8)) continue;
-      burn(f, b);
+      if (s.dead || b.dead || !(b.held || b.kind === 'missile')) continue;
+      if (!near(s.x, s.y, b.x, b.y, 0.8)) continue;
+      if (b.held) {
+        b.dead = true;
+        f.events.push({ type: 'boom', x: b.x, y: b.y, size: 0.4, tone: 'enemy' });
+      } else burn(f, b);
       if (s.pierce-- <= 0) s.dead = true;
     }
     if (s.dead) continue;
@@ -1929,7 +2012,8 @@ function moveShots(f: Flight, dt: number) {
       }
     const reach = s.kind === 'plasma' ? 0.7 : s.kind === 'lance' ? 0.45 : 0.25;
     for (const e of f.enemies) {
-      if (e.dead || s.hit.includes(e.id) || !near(s.x, s.y, e.x, e.y, e.radius + reach)) continue;
+      if (e.dead || e.hidden || s.hit.includes(e.id) || !near(s.x, s.y, e.x, e.y, e.radius + reach))
+        continue;
       if (s.splash) {
         f.events.push({ type: 'boom', x: s.x, y: s.y, size: s.splash * 0.5, tone: 'plasma' });
         for (const other of f.enemies)
@@ -2019,7 +2103,7 @@ function collect(f: Flight, p: Pickup) {
 }
 
 /** Poškodenie lode: najprv štít, zvyšok trup. */
-function hurt(f: Flight, amount: number, shot: boolean) {
+export function hurt(f: Flight, amount: number, shot: boolean) {
   if (f.safe > 0 || f.state !== 'flying') return;
   if (shot && has(f, 'dodge') && next(f.rng) < PERK.dodge) return;
   const { ship } = f;

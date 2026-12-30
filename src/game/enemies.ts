@@ -56,9 +56,9 @@ export interface EnemySpec {
   parts?: { kind: EnemyKind; x: number; y: number }[];
   /**
    * Čím sa boss hýbe inak: `dive` sa vrhá na hráča, `snake` ťahá časti za sebou, okolo `orbit` krúžia
-   * (`x` časti je potom uhol a `y` vzdialenosť).
+   * (`x` časti je potom uhol a `y` vzdialenosť). `script` si riadi všetko sám v `bosses.ts`.
    */
-  move?: 'dive' | 'snake' | 'orbit';
+  move?: 'dive' | 'snake' | 'orbit' | 'script';
   /** Časti bossa nechránia, len zavadzajú strelám. */
   open?: boolean;
   /** Menší boss uprostred sveta: jeden nález a nie hneď epický. */
@@ -370,6 +370,176 @@ const SPEC = {
         { fire: 'burst', every: 2.1, count: 6, speed: 10.5 },
         { fire: 'brood', every: 5 },
       ],
+    ],
+  },
+  // Bossovia nekonečného letu, správanie majú v `bosses.ts`.
+  collector: {
+    hp: 1150,
+    radius: 2.7,
+    xp: 130,
+    credits: 360,
+    speed: 4,
+    ram: 2.4,
+    move: 'script',
+    minor: true,
+    phases: [
+      [{ fire: 'fan', every: 1.8, count: 5, speed: 7.5 }],
+      [{ fire: 'burst', every: 1.5, count: 4, speed: 10 }],
+      [
+        { fire: 'fan', every: 1.5, count: 7, speed: 7.5 },
+        { fire: 'homing', every: 3, count: 2, speed: 8 },
+      ],
+    ],
+  },
+  rampart: {
+    hp: 900,
+    radius: 2.2,
+    xp: 180,
+    credits: 480,
+    speed: 0,
+    ram: 2,
+    move: 'script',
+    phases: [[], [], [{ fire: 'aimed', every: 1.6, speed: 9 }]],
+  },
+  brick: { hp: 999, radius: 2.3, xp: 0, credits: 0, speed: 0, ram: 2 },
+  echo: {
+    hp: 900,
+    radius: 2.3,
+    xp: 130,
+    credits: 360,
+    speed: 4,
+    ram: 2.4,
+    move: 'script',
+    minor: true,
+    phases: [
+      [{ fire: 'fan', every: 2, count: 3, speed: 7 }],
+      [{ fire: 'fan', every: 1.8, count: 5, speed: 7 }],
+      [{ fire: 'ring', every: 2, count: 14, speed: 6 }],
+    ],
+  },
+  borer: {
+    hp: 1000,
+    radius: 2.8,
+    xp: 140,
+    credits: 380,
+    speed: 4,
+    ram: 2.6,
+    move: 'script',
+    minor: true,
+    phases: [
+      [{ fire: 'ring', every: 1.7, count: 10, speed: 6.5 }],
+      [{ fire: 'ring', every: 1.5, count: 13, speed: 6.5 }],
+      [
+        { fire: 'ring', every: 1.5, count: 14, speed: 6.5 },
+        { fire: 'lob', every: 2, count: 2, speed: 9 },
+      ],
+    ],
+  },
+  conductor: {
+    hp: 1000,
+    radius: 2.2,
+    xp: 190,
+    credits: 500,
+    speed: 4,
+    ram: 2.4,
+    move: 'script',
+    phases: [
+      [{ fire: 'fan', every: 2.08, count: 5, speed: 7 }],
+      [{ fire: 'fan', every: 1.96, count: 7, speed: 7 }],
+      [{ fire: 'ring', every: 1.84, count: 16, speed: 6.5 }],
+    ],
+  },
+  drone: { hp: 20, radius: 0.9, xp: 3, credits: 0, speed: 0, ram: 1 },
+  /** Obaja majú rovnaké zdravie, jeden bez druhého nepadne. */
+  gemini: {
+    hp: 860,
+    radius: 2.4,
+    xp: 150,
+    credits: 400,
+    speed: 4,
+    ram: 2.4,
+    move: 'script',
+    minor: true,
+    phases: [
+      [{ fire: 'aimed', every: 1.6, speed: 8 }],
+      [{ fire: 'fan', every: 1.8, count: 3, speed: 8 }],
+      [{ fire: 'fan', every: 1.5, count: 4, speed: 8.5 }],
+    ],
+  },
+  sibling: {
+    hp: 860,
+    radius: 2.4,
+    xp: 0,
+    credits: 0,
+    speed: 4,
+    ram: 2.4,
+    attacks: [{ fire: 'cross', every: 0.9, count: 3, speed: 6 }],
+  },
+  weaver: {
+    hp: 1450,
+    radius: 2.4,
+    xp: 200,
+    credits: 520,
+    speed: 4,
+    ram: 2.4,
+    move: 'script',
+    phases: [
+      [{ fire: 'fan', every: 2.4, count: 3, speed: 7 }],
+      [{ fire: 'fan', every: 2.2, count: 5, speed: 7 }],
+      [
+        { fire: 'fan', every: 2.2, count: 5, speed: 7.5 },
+        { fire: 'lob', every: 3.4, count: 1, speed: 9 },
+      ],
+    ],
+  },
+  knot: { hp: 42, radius: 1.1, xp: 3, credits: 0, speed: 0, ram: 1 },
+  magnet: {
+    hp: 1300,
+    radius: 2.8,
+    xp: 140,
+    credits: 380,
+    speed: 4,
+    ram: 2.6,
+    move: 'script',
+    minor: true,
+    phases: [
+      [{ fire: 'fan', every: 1.6, count: 3, speed: 8 }],
+      [{ fire: 'fan', every: 1.4, count: 5, speed: 8 }],
+      [
+        { fire: 'burst', every: 1.3, count: 4, speed: 10 },
+        { fire: 'ring', every: 2.2, count: 12, speed: 6 },
+      ],
+    ],
+  },
+  scrap: { hp: 30, radius: 1.1, xp: 3, credits: 0, speed: 0, ram: 1.4 },
+  swarm: {
+    hp: 1750,
+    radius: 1.6,
+    xp: 200,
+    credits: 520,
+    speed: 4,
+    ram: 2,
+    move: 'script',
+    phases: [
+      [{ fire: 'aimed', every: 1.6, speed: 9 }],
+      [{ fire: 'burst', every: 1.8, count: 3, speed: 10 }],
+      [{ fire: 'spiral', every: 0.22, count: 2, speed: 6.5 }],
+    ],
+  },
+  cell: { hp: 16, radius: 0.85, xp: 2, credits: 0, speed: 0, ram: 1 },
+  timeless: {
+    hp: 2300,
+    radius: 2.7,
+    xp: 150,
+    credits: 400,
+    speed: 4,
+    ram: 2.4,
+    move: 'script',
+    minor: true,
+    phases: [
+      [],
+      [{ fire: 'aimed', every: 1.1, speed: 9 }],
+      [{ fire: 'fan', every: 1.3, count: 5, speed: 7.5 }],
     ],
   },
 } as const;

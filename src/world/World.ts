@@ -10,6 +10,7 @@ import {
   FIELD,
   modulePlace,
   twinSide,
+  type Enemy,
   type Flight,
   type BulletKind,
   type FlightEvent,
@@ -30,6 +31,7 @@ import type { Paint } from '@/game/pilot';
 import { RELIC } from '@/game/relics';
 import { PERK } from '@/game/stats';
 import { M, RARITY_COLOR, discard } from './kit';
+import { pose, rayLook } from './bosses';
 import { enemyModel, moduleModel, playerShip, stumpModel } from './models';
 import { LOOKS, type Look } from './scenes';
 import { HATCH_LIGHT, ruinModel, targetModel } from './targets';
@@ -197,6 +199,7 @@ export class World {
   private twin: THREE.Group | null = null;
   private live: Spark[] = [];
   private wrecks: Wreck[] = [];
+  private readonly rays: THREE.Mesh[][] = [];
   private ripples: Ripple[] = [];
   private arcs: { line: THREE.Mesh; left: number }[] = [];
   private shake = 0;
@@ -525,6 +528,7 @@ export class World {
     this.shots.count = this.cores.count = 0;
     for (const mesh of Object.values(this.bullets)) mesh.count = 0;
     for (const beam of this.beams) for (const mesh of beam) mesh.visible = false;
+    for (const set of this.rays) for (const mesh of set) mesh.visible = false;
     for (const mesh of this.lane) mesh.visible = false;
     for (const { ring, fill } of this.circles) ring.visible = fill.visible = false;
     for (const bars of [...this.gates, ...this.fences]) for (const bar of bars) bar.visible = false;
@@ -547,6 +551,7 @@ export class World {
       this.placePickups(flight);
       this.placeBeams(flight);
       this.placeLane(flight);
+      this.placeRays(flight);
       this.placeHazards(flight);
     }
     this.moveEffects(dt);
@@ -707,13 +712,15 @@ export class World {
         const turn = Math.atan2(Math.sin(goal - aim.rotation.y), Math.cos(goal - aim.rotation.y));
         aim.rotation.y += turn * Math.min(1, dt * 6);
       }
-      this.wear(entry, e.hp / e.max, e.radius, dt);
+      if (!e.hidden) this.wear(entry, e.hp / e.max, e.radius, dt);
       // Boss pod stálou paľbou by blikal celý a stratil by tvar, preto sa len chveje.
       if (boss && e.flash > 0) model.position.y = Math.sin(this.clock * 90) * 0.14;
       // Na telefóne vidno aj miesto, kde stroje vznikajú, preto dorastú.
       if (e.age < 0.4) model.scale.setScalar(entry.size * Math.min(1, e.age * 2.5 + 0.01));
       else model.scale.setScalar(entry.size);
       this.repaint(model, e.flash > 0 && !e.guarded && !boss ? this.white : null);
+      pose(model, e, this.clock);
+      if (e.kind === 'borer' && e.hidden) this.crack(e, dt);
       halo?.position.set(e.x, 0.1, -e.y);
       if (halo) halo.rotation.y = e.age * 1.5;
     }
@@ -735,6 +742,58 @@ export class World {
         if (halo) discard(halo);
         this.enemies.delete(id);
       }
+  }
+  /** Žeravá trhlina nad Hlbinárom, kým je pod zemou; tesne pred vynorením sa rozžiari. */
+  private crack(e: Enemy, dt: number) {
+    const near = e.mode === 1 ? 3 : 1;
+    for (let i = 0; i < 2 * near; i++) {
+      if (Math.random() > dt * 45) continue;
+      const [x, z] = [e.x + (Math.random() - 0.5) * 2.4 * near, -e.y + (Math.random() - 0.5) * 2.4];
+      this.burst(x, z, 2 * near, '#ff7a2c', 0.35);
+      this.puff(x, z, 0.7);
+    }
+  }
+  /** Laserové úsečky bossov: medzi Blížencami, vlákna Tkáča, smery Magnetu. */
+  private placeRays(flight: Flight) {
+    flight.rays.forEach((ray, i) => {
+      let set = this.rays[i];
+      if (!set) {
+        set = [0, 1].map(() => new THREE.Mesh(new THREE.BoxGeometry(1, 0.2, 1), glowing()));
+        this.rays.push(set);
+        this.scene.add(...set);
+      }
+      const [dx, dz] = [ray.x2 - ray.x1, ray.y1 - ray.y2];
+      rayLook(ray, this.clock).forEach(([color, width, power], n) => {
+        const mesh = set[n]!;
+        mesh.visible = true;
+        mesh.position.set((ray.x1 + ray.x2) / 2, n * 0.1, -(ray.y1 + ray.y2) / 2);
+        mesh.rotation.y = Math.atan2(dx, dz);
+        mesh.scale.set(width, 1, Math.max(0.1, Math.hypot(dx, dz)));
+        (mesh.material as THREE.MeshBasicMaterial).color.set(color).multiplyScalar(power);
+      });
+    });
+    for (const set of this.rays.slice(flight.rays.length))
+      for (const mesh of set) mesh.visible = false;
+    // Šmuhy k Magnetu ukazujú, kam loď ťahá.
+    if (flight.magnet && Math.random() < 0.5) {
+      const [x, y] = [
+        flight.magnet.x + (Math.random() - 0.5) * 24,
+        flight.magnet.y - Math.random() * 20,
+      ];
+      this.live.push({
+        x,
+        y: 0,
+        z: -y,
+        vx: (flight.magnet.x - x) * 1.4,
+        vy: 0,
+        vz: (y - flight.magnet.y) * 1.4,
+        age: 0,
+        life: 0.5,
+        size: 0.13,
+        drag: 0,
+        color: new THREE.Color('#8f86c8'),
+      });
+    }
   }
   private keepPaint(model: THREE.Object3D) {
     model.traverse((one) => {
@@ -857,7 +916,8 @@ export class World {
           break;
         }
       }
-      this.tint.set(BULLET[b.kind].color).multiplyScalar(glow);
+      // Zastavená strela je bledofialová: visí, dá sa zostreliť a čaká.
+      this.tint.set(b.held ? '#a58cff' : BULLET[b.kind].color).multiplyScalar(glow);
       this.put(
         this.bullets[b.kind],
         count[b.kind]++,
@@ -992,7 +1052,12 @@ export class World {
     const circles = [
       ...flight.vents
         .filter((v) => !v.fired)
-        .map((v) => ({ x: v.x, y: v.y, radius: VENT.radius as number, warned: v.age / VENT.warn })),
+        .map((v) => ({
+          x: v.x,
+          y: v.y,
+          radius: v.radius ?? VENT.radius,
+          warned: v.age / VENT.warn,
+        })),
       ...flight.bullets
         .filter((b) => b.kind === 'shell')
         .map((b) => ({ ...landing(b), radius: BLAST, warned: b.age / b.fuse })),
@@ -1209,11 +1274,18 @@ export class World {
         this.fountain(event.x, -event.y, color);
         for (let i = 0; i < 6; i++)
           this.puff(event.x + (Math.random() - 0.5) * 3, -event.y + (Math.random() - 0.5) * 3, 1.1);
-        this.ripple(event.x, -event.y, VENT.radius * 1.2, '#7d8494', true);
+        this.ripple(event.x, -event.y, event.radius * 1.2, '#7d8494', true);
         this.flash(event.x, -event.y, color, 420);
         this.shake = Math.min(1.2, this.shake + 0.25);
         break;
       }
+      case 'beat':
+        this.ripple(event.x, -event.y, event.strong ? 7 : 3.5, '#8a94a8', true);
+        break;
+      case 'still':
+        this.ripple(event.x, -event.y, 26, '#a58cff', true);
+        this.flash(event.x, -event.y, '#a58cff', 500);
+        break;
       case 'arc':
         for (let i = 1; i < event.points.length; i++)
           this.bolt(event.points[i - 1]!, event.points[i]!);

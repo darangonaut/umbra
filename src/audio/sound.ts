@@ -27,6 +27,8 @@ export class Sound {
   private paused = false;
   private beat = 0;
   private nextAt = 0;
+  /** Dĺžka doby, ktorú udáva Dirigent; hudba sa mu prispôsobí, aby hráč útoky počul vopred. */
+  private led = 0;
   private last: Record<string, number> = {};
   private volume = { sound: true, music: true };
 
@@ -76,7 +78,7 @@ export class Sound {
     this.song = next;
     this.boss = false;
     this.pause(false);
-    this.load = this.heat = 0;
+    this.load = this.heat = this.led = 0;
     this.mood = newMood();
   }
   /** Koľko je toho na obrazovke, pozri `crowd`. */
@@ -92,7 +94,8 @@ export class Sound {
     const song: Song = SONGS[this.song];
     while (this.nextAt < context.currentTime + 0.2) {
       const boss = this.boss && !this.paused;
-      const sixteenth = 60 / (song.tempo * (boss ? BOSS_PACE : 1)) / 4;
+      const sixteenth =
+        boss && this.led ? this.led / 4 : 60 / (song.tempo * (boss ? BOSS_PACE : 1)) / 4;
       if (this.paused) this.heat = 0;
       else if (this.beat % 4 === 0) this.heat = boss ? 1 : this.mood.heat;
       this.sixteenth(song, this.nextAt, sixteenth, boss);
@@ -327,8 +330,28 @@ export class Sound {
         break;
       case 'boss':
         this.boss = true;
+        this.led = 0;
         for (let i = 0; i < 3; i++)
           this.tone(effects, 'sawtooth', note(12), at + i * 0.5, 0.35, 0.3, 900);
+        break;
+      case 'beat': {
+        this.led = event.length;
+        // Najbližšia štvrťka skladby sa pomaly posúva na dobu Dirigenta.
+        const due = this.nextAt + (((4 - (this.beat % 4)) % 4) * this.led) / 4 - at;
+        const off = due - Math.round(due / this.led) * this.led;
+        this.nextAt -= off * 0.3;
+        this.tone(
+          effects,
+          'triangle',
+          event.strong ? 660 : 440,
+          at,
+          0.07,
+          event.strong ? 0.16 : 0.07,
+        );
+        break;
+      }
+      case 'still':
+        this.drop(effects, 900, 60, at, 0.9, 0.2, 'triangle');
         break;
       case 'blast':
         if (!this.often('blast', 0.06)) break;

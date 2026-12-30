@@ -23,6 +23,8 @@ export interface Mission {
   /** Čo k vlnám pridá Ťažká, Peklo a Priepasť. */
   harder: [Wave[], Wave[], Wave[]];
   boss?: EnemyKind;
+  /** Čo má Zberač na ramenách: zbrane bossov, ktorých hráč už stretol. */
+  spoils?: EnemyKind[];
   hazard?: Hazard;
   ground: Site[];
   /** Tajná misia: kde je poklop, ktorý ju otvorí, čím je iná a koľkonásobok kreditov dáva. */

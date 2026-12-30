@@ -228,6 +228,16 @@ export const BOSS: Partial<Record<EnemyKind, string>> = {
   icebreaker: t`Ľadoborec`,
   smelter: t`Taviareň`,
   mother: t`Matka`,
+  collector: t`Zberač`,
+  rampart: t`Hradba`,
+  echo: t`Dvojník`,
+  borer: t`Hlbinár`,
+  conductor: t`Dirigent`,
+  gemini: t`Blíženci`,
+  weaver: t`Tkáč`,
+  magnet: t`Magnet`,
+  swarm: t`Roj`,
+  timeless: t`Bezčas`,
 };
 const times = (value: number) => short(Math.round(value * 10) / 10);
 /** Názov reliktu a čo robí na danom stupni; sila je násobok poškodenia prednej zbrane za sekundu. */
@@ -267,6 +277,16 @@ export const BOSS_HINT: Partial<Record<EnemyKind, string>> = {
   talon: t`Keď sa rozsvieti dráha, uhni do strany`,
   convoy: t`Najprv odstreľ vagóny`,
   orloj: t`Triafaj medzi pláty`,
+  collector: t`Odstreľ mu zbrane a páľ, kým siaha po nových`,
+  rampart: t`Prestrieľaj hrdzavý diel a preleť dierou`,
+  echo: t`Letí zrkadlovo, naveď ho do výbuchov zo zeme`,
+  borer: t`Uteč z kruhu a triafaj ho, kým je hore`,
+  conductor: t`Drony strieľajú do rytmu, bez nich je sám`,
+  gemini: t`Znič oboch krátko po sebe, inak sa opravia`,
+  weaver: t`Zostreľ uzol a vlákna z neho zhasnú`,
+  magnet: t`Odolaj ťahu a zostreľuj šrot, kým ho nevymrští`,
+  swarm: t`Fialové jadro je jeho slabina`,
+  timeless: t`Zastavené strely zostreľuj, potom poletia na teba`,
 };
 export const TRAIT: Record<Trait, string> = {
   fast: t`rýchly`,
