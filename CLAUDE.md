@@ -47,6 +47,10 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Ciele na zemi (`ground` v misii, `at` je časť misie ako pri `sights`): strely ich zasiahnu a letia ďalej. Spoznať ich podľa
   svetlých rohov, tie nesmie mať nič iné. Model stojí na krajine cez `seat` vo `World.ts`; ak sa zmení `SCROLL` alebo kamera, uprav `GROUND`.
   Poklop (`hatch`) svetlé rohy nemá, len bliká fialovo. Obsadené miesta stráži `tests/unit/scenes.test.ts`.
+- Misie sa majú líšiť aj tým, čo v nich hráč robí, nielen vzhľadom (želanie autora, vzor Raptor). Elektráreň (`plant`) napája laserový plot (`FENCE`)
+  kúsok za sebou a po zničení zhasne; plot má vždy medzeru na opačnej strane, aby sa dal preletieť aj bez zbraní. Delo (`gun`) páli, kým stojí a loď ho neminula.
+  Mína sa pri lodi rozbliká a vybuchne do `BLAST` (`MINE`), zapáli susedné a zraní aj stroje; mínové pole skladá `field` v `campaign.ts`.
+- Snímka, ktorá posunie `road`, musí rovnako posunúť aj `terrain.distance`, inak ciele na zemi na obrázku chýbajú.
 - Tajné misie sú v `SECRETS`, ich index pokračuje za `MISSIONS`; na čítanie misie podľa indexu použi `ALL`. Každá má vlastné pravidlo (`Rule`),
   kampaň ani otvorenie obťažnosti neposúva. `npm run balance` ukáže, na koľký pokus ju bot prešiel (×0 = ani na piaty).
 - Trvalé odmeny za tajné misie (`BOON` v `pilot.ts`) sa počítajú z `pilot.secrets`, nič ďalšie sa neukladá. Po všetkých troch (`enlightened`)

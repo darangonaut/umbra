@@ -33,8 +33,11 @@ export interface Mission {
  * `plunder` strojnásobí kredity zo zeme.
  */
 export type Rule = 'silent' | 'bare' | 'plunder';
-/** Nádrž vybuchne, sklad má kredity, anténa po zničení umlčí nepriateľov, poklop vedie do tajnej misie. */
-export const TARGETS = ['tank', 'depot', 'mast', 'hatch'] as const;
+/**
+ * Nádrž vybuchne, sklad má kredity, anténa po zničení umlčí nepriateľov, poklop vedie do tajnej misie,
+ * elektráreň napája laserový plot kúsok za sebou a delo páli, kým stojí.
+ */
+export const TARGETS = ['tank', 'depot', 'mast', 'hatch', 'plant', 'gun'] as const;
 export type TargetKind = (typeof TARGETS)[number];
 /** Cieľ na zemi: kedy ho loď míňa (časť misie 0 až 1, ako `sights` v krajine) a kde naprieč poľom. */
 export type Site = [at: number, kind: TargetKind, x: number];
@@ -60,6 +63,10 @@ const both = (at: number, kind: EnemyKind, count: number, x: number, extra: Extr
 const row = (at: number, kind: EnemyKind, count: number, spread: number, extra: Extra = {}) =>
   w(at, kind, count, { gap: 0, spread, ...extra });
 
+/** Mínové pole: rady sa striedajú, takže sa cez ne dá prekľučkovať. */
+const field = (at: number, rows: number): Wave[] =>
+  Array.from({ length: rows }, (_, i) => row(at + i * 1.5, 'mine', 4 + (i % 2), 8));
+
 export const MISSIONS: Mission[] = [
   {
     id: 'ice-1',
@@ -84,9 +91,11 @@ export const MISSIONS: Mission[] = [
     ground: [
       [0.24, 'tank', 9],
       [0.25, 'depot', 6],
+      [0.33, 'gun', -8],
       [0.52, 'mast', 9],
       [0.6, 'depot', -9],
       [0.61, 'tank', -6],
+      [0.69, 'gun', 7],
       [0.9, 'depot', -10],
     ],
     harder: [
@@ -103,12 +112,13 @@ export const MISSIONS: Mission[] = [
       ...both(3, 'dart', 6, 9, { path: 'sine' }),
       row(9, 'tower', 3, 9),
       row(13, 'fighter', 3, 8, { path: 'hover' }),
+      ...field(17, 3),
       w(21, 'wasp', 4, { spread: 6, gap: 0.6 }),
       row(28, 'rock', 4, 7),
       w(32, 'dart', 10, { path: 'loopLeft', gap: 0.22 }),
       row(39, 'gunship', 1, 0, { path: 'hover' }),
       ...both(42, 'wasp', 3, 11, { gap: 0.8 }),
-      row(51, 'mine', 5, 6),
+      ...field(48, 5),
       row(55, 'tower', 2, 20),
       w(57, 'dart', 12, { path: 'loopRight', gap: 0.2 }),
       ...both(64, 'fighter', 3, 14, { path: 'flank', gap: 0.8 }),
@@ -240,12 +250,17 @@ export const MISSIONS: Mission[] = [
       [0.1, 'tank', -6],
       [0.11, 'depot', -9],
       [0.16, 'depot', 5],
+      [0.21, 'gun', -7],
+      [0.35, 'gun', 7],
       [0.42, 'mast', 4],
       [0.5, 'tank', -10],
+      [0.505, 'gun', -3.5],
       [0.51, 'tank', -7],
       [0.52, 'depot', -4],
       [0.61, 'hatch', -16],
       [0.68, 'depot', 7],
+      [0.69, 'gun', 3],
+      [0.9, 'gun', 8.5],
       [0.9, 'tank', 5],
       [0.91, 'depot', 2],
     ],
@@ -283,10 +298,12 @@ export const MISSIONS: Mission[] = [
       [0.12, 'tank', -8],
       [0.13, 'depot', -5],
       [0.22, 'mast', 7],
+      [0.32, 'plant', -9],
       [0.48, 'tank', -9],
       [0.49, 'tank', -6],
       [0.6, 'depot', 9],
       [0.61, 'tank', 6],
+      [0.72, 'plant', 8],
     ],
     harder: [
       [
@@ -324,12 +341,17 @@ export const MISSIONS: Mission[] = [
     ground: [
       [0.1, 'depot', 7],
       [0.11, 'tank', 4],
+      [0.16, 'plant', -6],
       [0.2, 'mast', -9],
       [0.3, 'hatch', -15],
+      [0.34, 'plant', -9],
+      [0.48, 'plant', 8],
       [0.54, 'tank', 7],
       [0.55, 'depot', 10],
       [0.62, 'depot', -6],
       [0.68, 'mast', 12],
+      [0.74, 'plant', 5],
+      [0.86, 'plant', -8],
       [0.9, 'depot', 4],
     ],
     harder: [
@@ -354,7 +376,7 @@ export const MISSIONS: Mission[] = [
       ...both(42, 'wasp', 6, 8, { gap: 0.4 }),
       row(49, 'warden', 2, 12, { path: 'hover' }),
       row(52, 'bomber', 3, 8, { path: 'cross' }),
-      row(63, 'mine', 7, 4.5),
+      ...field(61, 4),
       row(67, 'gunship', 3, 9, { path: 'hover' }),
       ...both(79, 'dart', 12, 10, { path: 'sine', gap: 0.17 }),
       w(86, 'carrier', 1, { path: 'hover' }),
@@ -389,7 +411,6 @@ export const MISSIONS: Mission[] = [
   {
     id: 'colony-3',
     world: 'colony',
-    hazard: { kind: 'gates', every: 17 },
     waves: [
       ...both(3, 'dart', 12, 9, { path: 'sine', gap: 0.17 }),
       row(9, 'warden', 2, 13, { path: 'hover' }),
@@ -405,11 +426,17 @@ export const MISSIONS: Mission[] = [
     ground: [
       [0.12, 'depot', -8],
       [0.13, 'tank', -5],
+      [0.18, 'plant', 7],
       [0.26, 'mast', 6],
       [0.33, 'depot', -10],
+      [0.4, 'plant', -8],
+      [0.45, 'gun', 3],
+      [0.57, 'plant', -6],
       [0.64, 'tank', -4],
       [0.65, 'tank', -7],
       [0.72, 'depot', 8],
+      [0.78, 'plant', -5],
+      [0.83, 'gun', 9],
     ],
     harder: [
       [
@@ -519,6 +546,7 @@ export const SECRETS: Mission[] = [
       [0.3, 'depot', -3],
       [0.31, 'tank', 0],
       [0.32, 'depot', 3],
+      [0.36, 'gun', -6],
       [0.41, 'depot', 12],
       [0.42, 'tank', 9],
       [0.43, 'depot', 6],
@@ -526,12 +554,14 @@ export const SECRETS: Mission[] = [
       [0.55, 'depot', -11],
       [0.56, 'tank', -8],
       [0.57, 'depot', -5],
+      [0.61, 'gun', 6],
       [0.66, 'depot', 0],
       [0.67, 'tank', 3],
       [0.68, 'depot', 6],
       [0.78, 'depot', -7],
       [0.79, 'tank', -4],
       [0.8, 'depot', -1],
+      [0.84, 'gun', -5],
       [0.88, 'mast', 7],
       [0.91, 'depot', 10],
     ],

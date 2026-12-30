@@ -12,6 +12,7 @@ import {
   type Flight,
   type Input,
   GATE,
+  FENCE,
   VENT,
 } from '@/game/flight';
 import {
@@ -117,6 +118,11 @@ function decide(f: Flight, skill: Skill): [number, number] {
       for (const g of f.gates)
         if (g.y > f.y - 1 && g.y - f.y < 12)
           c += Math.max(0, Math.abs(g.x - x) - GATE.half + 1) * 1.5 * skill.dodge;
+      for (const g of f.fences)
+        if (g.on && g.y > f.y - 1 && g.y - f.y < 14)
+          c += Math.max(0, Math.abs(g.x - x) - FENCE.half + 1) * 1.5 * skill.dodge;
+      for (const e of f.enemies)
+        if (e.fuse < Infinity && Math.hypot(e.x - x, e.y - y) < BLAST + 1) c += 16 * skill.dodge;
       c += Math.abs(wantX - x) * 0.09 + Math.abs(4.5 - FIELD.y - y) * 0.12;
     }
     if (c < cost) {

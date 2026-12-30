@@ -130,6 +130,25 @@ export interface Gate {
 }
 export const GATE = { half: 4.2, speed: 6 } as const;
 
+/**
+ * Laserový plot cez celé pole, letí s krajinou kúsok za svojou elektrárňou. Kto ju zničí, tomu zhasne;
+ * inak ostáva úzka medzera okolo `x` na opačnej strane.
+ */
+export interface Fence {
+  /** Číslo elektrárne v `ground`. */
+  owner: number;
+  x: number;
+  y: number;
+  at: number;
+  on: boolean;
+  hit: boolean;
+}
+export const FENCE = { half: 3, behind: 1.6, gap: 10 } as const;
+/** Mína sa pri lodi rozbliká a potom vybuchne do `BLAST`; zasiahne aj stroje a susedné míny. */
+export const MINE = { near: 4.8, warn: 0.95, chain: 0.25 } as const;
+/** Delo na zemi: ako často strieľa a ako dlho pred prvou ranou mieri. */
+const GUN = { every: 1.9, first: 0.9 } as const;
+
 export interface Enemy {
   id: number;
   kind: EnemyKind;
@@ -160,6 +179,8 @@ export interface Enemy {
   dive: number;
   /** Kam sa vrhne. */
   goal: number;
+  /** Mína: čas do výbuchu, kým sa nerozbliká, tak nekonečno. */
+  fuse: number;
 }
 export const DIVE = { warn: 1.15, speed: 36, rest: [4.2, 3.4, 2.6], spray: 0.16 } as const;
 
@@ -173,11 +194,20 @@ export interface Target {
   at: number;
   hp: number;
   max: number;
+  /** Delo: čas do ďalšieho výstrelu. */
+  reload: number;
   dead: boolean;
 }
 /** Rýchlosť zeme na hernom poli. Krajina je hlbšie, preto sa zdá pomalšia než jej `SCROLL`. */
 export const GROUND = 5.8;
-const TARGET_HP: Record<TargetKind, number> = { tank: 38, depot: 62, mast: 48, hatch: 105 };
+const TARGET_HP: Record<TargetKind, number> = {
+  tank: 38,
+  depot: 62,
+  mast: 48,
+  hatch: 105,
+  plant: 62,
+  gun: 48,
+};
 const TARGET_SIZE = 1.9;
 /** Dosah výbuchu nádrže na nepriateľov aj susedné ciele. */
 export const TANK = 5.5;
@@ -220,6 +250,7 @@ export type FlightEvent =
   | { type: 'split'; x: number; y: number }
   | { type: 'raze'; id: number; kind: TargetKind }
   | { type: 'jam' }
+  | { type: 'unplug'; x: number; y: number }
   | { type: 'fury' }
   | { type: 'reload' }
   | { type: 'relic'; id: RelicId }
@@ -268,6 +299,7 @@ export interface Flight {
   beams: Beam[];
   vents: Vent[];
   gates: Gate[];
+  fences: Fence[];
   /** Sila bočného vetra, kladná fúka doprava. */
   wind: number;
   hazardIn: number;
@@ -445,9 +477,22 @@ export function takeOff({
         at: at * ends,
         hp,
         max: hp,
+        reload: GUN.first,
         dead: false,
       };
     }),
+    fences: plan.ground.flatMap(([at, kind, x], i) =>
+      kind === 'plant'
+        ? {
+            owner: -1 - i,
+            x: x < 0 ? FENCE.gap : -FENCE.gap,
+            y: Infinity,
+            at: at * ends + FENCE.behind,
+            on: true,
+            hit: false,
+          }
+        : [],
+    ),
     road: 0,
     jam: 0,
     fury: -BOON.bare.rest,
@@ -545,6 +590,7 @@ function finish(f: Flight, won: boolean) {
     f.beams = [];
     f.vents = [];
     f.gates = [];
+    f.fences = [];
   }
   f.events.push({ type: 'end', won });
 }
@@ -1023,7 +1069,23 @@ function below(f: Flight): Target | null {
 function moveGround(f: Flight, dt: number) {
   f.road += dt;
   f.jam = Math.max(0, f.jam - dt);
-  for (const t of f.ground) t.y = (t.at - f.road) * GROUND;
+  for (const t of f.ground) {
+    t.y = (t.at - f.road) * GROUND;
+    // Po lodi, ktorá ho už minula, delo nestrieľa: rana odzadu by sa nedala čakať.
+    if (t.kind !== 'gun' || t.dead || f.jam > 0 || f.state !== 'flying') continue;
+    if (!inside(t.x, t.y) || t.y < f.y + 2) continue;
+    t.reload -= dt * (1 + f.difficulty * 0.12);
+    if (t.reload > 0) continue;
+    t.reload += GUN.every;
+    spit(f, t.x, t.y, Math.atan2(f.x - t.x, f.y - t.y), 9, { kind: 'lump', radius: 0.45 });
+  }
+  for (const fence of f.fences) {
+    fence.y = (fence.at - f.road) * GROUND;
+    if (!fence.on || fence.hit || Math.abs(fence.y - f.y) > 0.6) continue;
+    if (Math.abs(fence.x - f.x) < FENCE.half) continue;
+    fence.hit = true;
+    hurt(f, bulletPower(f) * 2.2, false);
+  }
 }
 
 function hitTarget(f: Flight, t: Target, amount: number) {
@@ -1058,6 +1120,17 @@ function hitTarget(f: Flight, t: Target, amount: number) {
     case 'mast':
       f.jam = JAM;
       f.events.push({ type: 'jam' });
+      break;
+    case 'plant': {
+      drop(f, 'credits', t, 12 * pay);
+      const fence = f.fences.find((one) => one.owner === t.id);
+      if (!fence) break;
+      fence.on = false;
+      f.events.push({ type: 'unplug', x: fence.x, y: fence.y });
+      break;
+    }
+    case 'gun':
+      drop(f, 'credits', t, 12 * pay);
       break;
     case 'hatch':
       drop(f, 'credits', t, 40 * pay);
@@ -1331,6 +1404,7 @@ function add(
     touch: 0,
     dive: 0,
     goal: 0,
+    fuse: Infinity,
   };
   f.enemies.push(e);
   return e;
@@ -1386,6 +1460,7 @@ function moveEnemies(f: Flight, dt: number) {
       f.events.push({ type: 'worn' });
     e.age += own;
     travel(f, e, info.speed, own);
+    if (e.kind === 'mine') arm(f, e, own);
     if (e.dead) continue;
     if (info.phases) {
       e.guarded = !info.open && f.enemies.some((p) => p.parent === e.id && !p.dead);
@@ -1419,6 +1494,21 @@ function moveEnemies(f: Flight, dt: number) {
       hurt(f, 13 * info.ram * foeDamage(f) * (has(f, 'bumper') ? 1 - PERK.bumper : 1), false);
       wound(f, e, gunPower(f, 'front') * 0.8, false);
     }
+  }
+}
+
+function arm(f: Flight, e: Enemy, dt: number) {
+  if (f.state !== 'flying') return;
+  if (e.fuse === Infinity && near(e.x, e.y, f.x, f.y, MINE.near)) e.fuse = MINE.warn;
+  e.fuse -= dt;
+  if (e.fuse > 0) return;
+  e.dead = true;
+  f.events.push({ type: 'blast', x: e.x, y: e.y });
+  if (near(e.x, e.y, f.x, f.y, BLAST + 0.3)) hurt(f, bulletPower(f) * 1.8, true);
+  for (const other of [...f.enemies]) {
+    if (other.dead || !near(e.x, e.y, other.x, other.y, BLAST + other.radius)) continue;
+    if (other.kind === 'mine') other.fuse = Math.min(other.fuse, MINE.chain);
+    else if (!other.parent && !ENEMIES[other.kind].phases) wound(f, other, other.max * 0.5, false);
   }
 }
 

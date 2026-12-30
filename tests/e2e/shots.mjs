@@ -185,6 +185,20 @@ const hazards = [
       ),
   ],
   ['brana', 7, (f) => f.gates.push({ x: 5, y: 7, hit: false })],
+  // Prvá elektráreň misie, ako k nej loď prichádza; najprv z medzery, potom spod nej.
+  ['laser', 6, (f) => ((f.x = f.fences[0].x), f.fences[0].at - 3.4)],
+  [
+    'laser-zhasnuty',
+    6,
+    (f) => {
+      const plant = f.ground.find((t) => t.kind === 'plant');
+      plant.hp = 1;
+      f.x = plant.x;
+      return plant.at - 2.4;
+    },
+  ],
+  ['miny', 1, (f) => ((f.spawns = f.spawns.filter((s) => s.at > 44)), (f.y = 2), 49)],
+  ['delo', 4, (f) => f.ground.find((t) => t.kind === 'gun').at - 3],
 ].map(([name, mission, add]) => ({
   name,
   async shoot(page) {
@@ -195,7 +209,13 @@ const hazards = [
         const f = g.flight;
         f.time = 6;
         f.safe = 99;
-        new Function('f', `(${code})(f)`)(f);
+        const road = new Function('f', `return (${code})(f)`)(f);
+        // Kto vráti miesto misie, tomu sa tam posunie let aj krajina (výbuchy a brány vracajú dĺžku poľa).
+        if (m !== 3 && m !== 7) {
+          g.world.terrain.distance += (road - f.road) * 7;
+          f.road = f.time = road;
+          f.spawns = f.spawns.filter((one) => one.at > road - 5);
+        }
       },
       [mission, add.toString()],
     );

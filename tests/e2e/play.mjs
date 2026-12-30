@@ -135,6 +135,11 @@ function installTools() {
           lines.push(
             `výbuchy zo zeme: ${f.vents.map((v) => `${n(v.x)},${n(v.y)} vek ${n(v.age)}`).join(' | ')}`,
           );
+        const fences = f.fences.filter((v) => v.on && Math.abs(v.y) < 20);
+        if (fences.length)
+          lines.push(
+            `laserové ploty: ${fences.map((v) => `medzera x=${n(v.x)} y=${n(v.y)}`).join(' | ')}`,
+          );
         if (f.gates.length)
           lines.push(`brány: ${f.gates.map((v) => `medzera x=${n(v.x)} y=${n(v.y)}`).join(' | ')}`);
       } else {

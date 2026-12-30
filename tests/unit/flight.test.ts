@@ -72,6 +72,99 @@ describe('dlhý boj s bossom', () => {
   });
 });
 
+describe('lasery, míny a delá', () => {
+  /** Let v prvej mestskej misii s jedinou elektrárňou a jej plotom, loď pod ňou. */
+  const fenced = () => {
+    const f = newFlight(loadout(newPilot(1)), 0, 6, 7);
+    f.spawns = [{ at: 1e6, kind: 'dart', x: 0, path: 'down', elite: false }];
+    const [fence] = f.fences;
+    f.ground = f.ground.filter((t) => t.id === fence!.owner);
+    f.fences = [fence!];
+    f.road = fence!.at - 4;
+    f.safe = 0;
+    return { f, fence: fence!, plant: f.ground[0]! };
+  };
+  it('každá elektráreň má plot, ktorý príde až po nej a medzeru má na druhej strane', () => {
+    const f = newFlight(loadout(newPilot(1)), 0, 6, 7);
+    const plants = f.ground.filter((t) => t.kind === 'plant');
+    expect(plants.length).toBeGreaterThan(1);
+    for (const plant of plants) {
+      const fence = f.fences.find((one) => one.owner === plant.id)!;
+      expect(fence.at).toBeGreaterThan(plant.at + 1);
+      expect(Math.sign(fence.x)).toBe(-Math.sign(plant.x));
+    }
+  });
+  it('zapnutý plot zraní, medzera a plot bez elektrárne nie', () => {
+    const through = (where: 'fence' | 'gap' | 'off') => {
+      const { f, fence, plant } = fenced();
+      if (where === 'off') {
+        // Loď ju zostrelí sama: letí pod ňou a páli.
+        plant.hp = 1;
+        for (let i = 0; i < 180 && fence.on; i++) {
+          f.x = plant.x;
+          step(f, { ...idle, fire: true });
+        }
+        expect(fence.on).toBe(false);
+        f.shots = [];
+      }
+      const before = f.hull + f.shield;
+      for (let i = 0; i < 6 * 60; i++) {
+        f.x = where === 'gap' ? fence.x : 0;
+        step(f, idle);
+      }
+      expect(fence.y).toBeLessThan(f.y);
+      return before - (f.hull + f.shield);
+    };
+    expect(through('fence')).toBeGreaterThan(0);
+    expect(through('gap')).toBeLessThanOrEqual(0);
+    expect(through('off')).toBeLessThanOrEqual(0);
+  });
+  it('mína pri lodi najprv varuje, dá sa ujsť a zapáli susednú', () => {
+    const near = (flee: boolean) => {
+      const f = flight();
+      f.ground = [];
+      f.spawns = [0, 2].map((x) => ({
+        at: 0,
+        kind: 'mine' as const,
+        x,
+        path: 'down' as const,
+        elite: false,
+      }));
+      step(f, idle);
+      f.spawns = [{ at: 1e6, kind: 'dart', x: 0, path: 'down', elite: false }];
+      Object.assign(f, { x: 0, y: 0, safe: 0 });
+      f.enemies.forEach((e) => (e.y = 4));
+      const before = f.hull + f.shield;
+      run(f, 0.5);
+      expect(f.enemies).toHaveLength(2);
+      expect(f.hull + f.shield).toBe(before);
+      f.enemies[1]!.fuse = Infinity;
+      if (flee) f.x = -9;
+      run(f, 0.8);
+      expect(f.enemies).toHaveLength(0);
+      return before - (f.hull + f.shield);
+    };
+    expect(near(false)).toBeGreaterThan(0);
+    expect(near(true)).toBeLessThanOrEqual(0);
+  });
+  it('delo na zemi strieľa, kým stojí, nie je umlčané a loď ho neminula', () => {
+    const bullets = (set: (f: Flight) => void) => {
+      const f = flight([], 0);
+      f.spawns = [{ at: 1e6, kind: 'dart', x: 0, path: 'down', elite: false }];
+      f.ground = f.ground.filter((t) => t.kind === 'gun').slice(0, 1);
+      f.road = f.ground[0]!.at - 2.5;
+      f.safe = 1e6;
+      set(f);
+      run(f, 1.5);
+      return f.bullets.length;
+    };
+    expect(bullets(() => {})).toBeGreaterThan(0);
+    expect(bullets((f) => (f.jam = 9))).toBe(0);
+    expect(bullets((f) => (f.ground[0]!.dead = true))).toBe(0);
+    expect(bullets((f) => (f.road += 5))).toBe(0);
+  });
+});
+
 describe('zadné zbrane', () => {
   /** Loď v strede len so skúšanou zadnou zbraňou a jedným strojom o `dy` od nej. */
   const salvo = (base: 'tail' | 'flank', dy: number) => {
@@ -160,7 +253,17 @@ describe('ciele na zemi', () => {
   const over = (kind: TargetKind, mission = 0) => {
     const f = flight([], mission);
     f.spawns = f.spawns.slice(-1);
-    const near = { id: -1, kind, x: f.x, y: 0, at: f.road + 1, hp: 5, max: 5, dead: false };
+    const near = {
+      id: -1,
+      kind,
+      x: f.x,
+      y: 0,
+      at: f.road + 1,
+      hp: 5,
+      max: 5,
+      reload: 9,
+      dead: false,
+    };
     f.ground = [near];
     return f;
   };
@@ -249,7 +352,9 @@ describe('trvalé odmeny za tajné misie', () => {
     const earned = (secrets: Record<string, number[]>) => {
       const f = rewarded(secrets);
       f.spawns = f.spawns.slice(-1);
-      f.ground = [{ id: -1, kind: 'tank', x: f.x, y: 0, at: 1, hp: 1, max: 1, dead: false }];
+      f.ground = [
+        { id: -1, kind: 'tank', x: f.x, y: 0, at: 1, hp: 1, max: 1, reload: 9, dead: false },
+      ];
       run(f, 0.8, { fire: true });
       return f.credits + f.pickups.reduce((sum, p) => sum + p.value, 0);
     };

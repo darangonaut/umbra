@@ -119,18 +119,18 @@ export const MISSION: Record<string, [name: string, text: string]> = {
   ],
 };
 export const HAZARD: Record<string, string> = {
-  'ice-1': t`Keď je striel priveľa, nova ich zmaže a zraní všetko naokolo: medzerník alebo ikona vľavo dole. Do červeného kruhu dopadne granát.`,
-  'ice-2': t`Vietor znáša loď aj strely. Zostrelená mína vystrelí do kruhu. Rakety letia za tebou, dajú sa zostreliť.`,
+  'ice-1': t`Keď je striel priveľa, nova ich zmaže a zraní všetko naokolo: medzerník alebo ikona vľavo dole. Do červeného kruhu dopadne granát. Delá na zemi pália, kým ich nezničíš.`,
+  'ice-2': t`Míny vybuchnú, keď sa k nim priblížiš, a zostrelená mína vystrelí do kruhu. Vietor znáša loď aj strely.`,
   'ice-3': t`Ľad praská. Z kruhov uhni, kým sa zaplnia.`,
   'lava-1': t`Zem vybuchuje. Kruhy ublížia aj nepriateľom.`,
-  'lava-2': t`Letia tadiaľto nákladné lode plné kreditov. Nestrieľajú, ale ujdú.`,
-  'lava-3': t`Lávové jazero vybuchuje často, stále sa hýb.`,
-  'colony-1': t`Výpadok prúdu: vidíš len to, čo svieti.`,
-  'colony-2': t`Mestom prechádzajú laserové brány, preleť medzerou.`,
+  'lava-2': t`Trasu strážia delá na zemi, znič ich skôr, než ťa zamerajú. Nákladné lode sú plné kreditov, ale ujdú.`,
+  'lava-3': t`Lávové jazero vybuchuje často, stále sa hýb. Laserové ploty zhasnú, keď zničíš elektráreň pred nimi.`,
+  'colony-1': t`Prúd ide len do laserových plotov. Znič elektráreň pred plotom a zhasne, inak preleť úzkou medzerou.`,
+  'colony-2': t`Mestom prechádzajú laserové brány, preleť medzerou. V strede čaká mínové pole.`,
   'ice-x': t`Zbrane sú vypnuté. Uhýbaj a prežij, máš len novu.`,
   'lava-x': t`Štít tu nefunguje, zbrane však majú dvojnásobnú silu.`,
   'colony-x': t`Ciele na zemi dajú trojnásobok kreditov. Nádrž zničí aj sklady vedľa seba.`,
-  'colony-3': t`Úľ ťa skúša zastaviť laserovými bránami.`,
+  'colony-3': t`Úľ strážia laserové ploty a delá. Každý plot má svoju elektráreň, bez nej zhasne.`,
 };
 /** Trvalá odmena za tajnú misiu pri danom počte splnených obťažností. */
 export const boon = (rule: Rule, tier: number): string => {

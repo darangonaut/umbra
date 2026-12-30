@@ -352,6 +352,7 @@ export class Sound {
       case 'charged':
         this.tone(effects, 'triangle', note(43), at, 0.25, 0.09);
         break;
+      case 'unplug':
       case 'jam':
         this.drop(effects, 1200, 90, at, 0.6, 0.12, 'square');
         break;

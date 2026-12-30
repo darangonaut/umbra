@@ -20,6 +20,8 @@ import {
   GROUND,
   TANK,
   GATE,
+  FENCE,
+  MINE,
   landing,
   VENT,
 } from '@/game/flight';
@@ -146,6 +148,7 @@ export class World {
   private look: Look = LOOKS['ice-1']!;
   private readonly circles: { ring: THREE.Mesh; fill: THREE.Mesh }[] = [];
   private readonly gates: THREE.Mesh[][] = [];
+  private readonly fences: THREE.Mesh[][] = [];
   private readonly flashes: { light: THREE.PointLight; left: number }[] = [];
   private readonly shots: THREE.InstancedMesh;
   private readonly bullets: Record<BulletKind, THREE.InstancedMesh>;
@@ -446,15 +449,18 @@ export class World {
       z: back + (-line - back) * deeper - SCROLL * (target.at - line / GROUND),
     };
   }
-  private placeTargets(dt: number) {
+  private placeTargets(flight: Flight | null, dt: number) {
     // Poklop dvakrát krátko blikne a potom je chvíľu tma.
     const beat = this.clock % 1.8;
     const lit = beat < 0.35 || (beat > 0.55 && beat < 0.9);
     HATCH_LIGHT.color.set('#b06bff').multiplyScalar(lit ? 1.8 : 0.12);
-    for (const one of this.targets.values()) {
+    for (const [id, one] of this.targets) {
       const at = this.terrain.place(one.pad);
       one.model.position.copy(at);
       one.model.visible = Math.abs(at.z) < 90;
+      const aim = one.model.getObjectByName('aim');
+      const gun = aim && flight?.ground.find((t) => t.id === id);
+      if (flight && gun) aim.rotation.y = Math.atan2(flight.x - gun.x, gun.y - flight.y);
       if (one.ruin && Math.abs(at.z) < 40 && Math.random() < dt * 5)
         this.puff(at.x, at.z, 0.9, 1, at.y + 1);
     }
@@ -521,7 +527,7 @@ export class World {
     for (const beam of this.beams) for (const mesh of beam) mesh.visible = false;
     for (const mesh of this.lane) mesh.visible = false;
     for (const { ring, fill } of this.circles) ring.visible = fill.visible = false;
-    for (const bars of this.gates) for (const bar of bars) bar.visible = false;
+    for (const bars of [...this.gates, ...this.fences]) for (const bar of bars) bar.visible = false;
   }
 
   /** `flight` je null v hangári; `dt` nula pri pauze. */
@@ -533,7 +539,7 @@ export class World {
     this.zoom += ((flight ? 1 : 0) - this.zoom) * (1 - Math.exp(-dt * 3.2));
     this.placeShip(flight);
     if (flight) {
-      this.placeTargets(dt);
+      this.placeTargets(flight, dt);
       this.placeEnemies(flight, dt);
       this.placeAllies(flight, dt);
       this.placeShots(flight);
@@ -990,6 +996,9 @@ export class World {
       ...flight.bullets
         .filter((b) => b.kind === 'shell')
         .map((b) => ({ ...landing(b), radius: BLAST, warned: b.age / b.fuse })),
+      ...flight.enemies
+        .filter((e) => e.fuse < Infinity)
+        .map((e) => ({ x: e.x, y: e.y, radius: BLAST, warned: 1 - e.fuse / MINE.warn })),
     ];
     circles.forEach(({ x, y, radius, warned }, i) => {
       let pair = this.circles[i];
@@ -1050,6 +1059,55 @@ export class World {
     });
     for (const bars of this.gates.slice(flight.gates.length))
       for (const bar of bars) bar.visible = false;
+    this.placeFences(flight);
+  }
+
+  /** Laserový plot: dva zväzky s bielym stredom medzi stĺpikmi; po zničení elektrárne ostanú len stĺpiky. */
+  private placeFences(flight: Flight) {
+    flight.fences.forEach((fence, i) => {
+      let set = this.fences[i];
+      if (!set) {
+        const ray = (width: number, color: string, power: number) =>
+          new THREE.Mesh(
+            new THREE.BoxGeometry(1, 0.2, width),
+            glowing({ color: new THREE.Color(color).multiplyScalar(power) }),
+          );
+        const post = () => new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.7, 1.6, 6), M.steel);
+        // Vľavo a vpravo od medzery: dva obaly, dve jadrá, stĺpik.
+        set = [-1, 1].flatMap(() => [
+          ray(0.3, '#ff2e63', 0.6),
+          ray(0.3, '#ff2e63', 0.6),
+          ray(0.09, '#ffd9e2', 0.75),
+          ray(0.09, '#ffd9e2', 0.75),
+          post(),
+        ]);
+        this.fences.push(set);
+        this.scene.add(...set);
+      }
+      const seen = Math.abs(fence.y) < FIELD.y + 6;
+      const reach = FIELD.x + 30;
+      [-1, 1].forEach((side, n) => {
+        const edge = fence.x + side * FENCE.half;
+        const length = Math.abs(side * reach - edge);
+        const parts = set.slice(n * 5, n * 5 + 5);
+        parts.forEach((mesh, k) => {
+          if (k === 4) {
+            mesh.visible = seen;
+            mesh.position.set(edge, 0, -fence.y);
+            return;
+          }
+          mesh.visible = seen && fence.on;
+          mesh.position.set(
+            edge + (side * length) / 2,
+            k < 2 ? 0 : 0.12,
+            -fence.y + (k % 2 ? 0.45 : -0.45),
+          );
+          mesh.scale.set(length, 1, 0.8 + Math.sin(this.clock * 40 + k * 2) * 0.3);
+        });
+      });
+    });
+    for (const set of this.fences.slice(flight.fences.length))
+      for (const mesh of set) mesh.visible = false;
   }
 
   // ------------------------------------------------------------------ efekty
@@ -1118,6 +1176,10 @@ export class World {
         break;
       case 'charged':
         this.ripple(flight.x, -flight.y, 2.6, '#6fe0ff', true);
+        break;
+      case 'unplug':
+        for (let x = -FIELD.x; x <= FIELD.x; x += 3)
+          if (Math.abs(x - event.x) > FENCE.half) this.burst(x, -event.y, 5, '#ff6a8c', 0.5);
         break;
       case 'jam':
         this.ripple(flight.x, -flight.y, 26, '#58c4ff', true);
