@@ -13,7 +13,16 @@ import {
   offers,
   type ModId,
 } from '@/game/endless';
-import { FIELD, STEP, step, type Flight, type Input } from '@/game/flight';
+import {
+  FIELD,
+  STEP,
+  add,
+  bulletPower,
+  enemyHp,
+  step,
+  type Flight,
+  type Input,
+} from '@/game/flight';
 import { newPilot } from '@/game/pilot';
 
 const IDLE: Input = { x: 0, y: 0, target: null, fire: true, bomb: false };
@@ -77,6 +86,24 @@ describe('nekonečný let', () => {
     }
     // Aj tichá krajina bez cieľov na zemi.
     expect(seen).toContain('ice-x plant');
+  });
+  it('boss aj jeho časti s úsekmi rastú viac než ostatné stroje', () => {
+    const pilot = veteran();
+    const at = (legs: number, kind: 'talon' | 'wasp' | 'pylon', path: 'part' | 'sine') => {
+      const f = nextLeg({ ...newRun(pilot, 5), legs }, pilot);
+      return add(f, kind, 0, 5, path, false).max / enemyHp(f.threat);
+    };
+    expect(at(8, 'talon', 'part') / at(0, 'talon', 'part')).toBeCloseTo(3);
+    expect(at(8, 'pylon', 'part') / at(0, 'pylon', 'part')).toBeCloseTo(3);
+    expect(at(8, 'wasp', 'sine') / at(0, 'wasp', 'sine')).toBeCloseTo(1);
+  });
+  it('poškodenie nepriateľov rastie stále, ale ďaleko v lete pomalšie', () => {
+    const pilot = veteran();
+    const power = (legs: number) => bulletPower(nextLeg({ ...newRun(pilot, 5), legs }, pilot));
+    const early = power(3) / power(2);
+    const late = power(13) / power(12);
+    expect(late).toBeGreaterThan(1.05);
+    expect(early).toBeGreaterThan(late * 1.1);
   });
   it('korisť sa pripíše po každom úseku a prehra ju nevezme', () => {
     const pilot = veteran();

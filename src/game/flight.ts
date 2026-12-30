@@ -394,6 +394,8 @@ export interface Rules {
   /** Násobok poškodenia hráča. */
   power: number;
   foeHp: number;
+  /** Násobok výdrže bossa a jeho častí navyše k `foeHp`. */
+  bossHp: number;
   foeDamage: number;
   foeSpeed: number;
   foeFire: number;
@@ -405,6 +407,7 @@ export interface Rules {
 export const PLAIN: Rules = {
   power: 1,
   foeHp: 1,
+  bossHp: 1,
   foeDamage: 1,
   foeSpeed: 1,
   foeFire: 1,
@@ -1426,6 +1429,7 @@ export function add(
     info.hp *
     enemyHp(f.threat) *
     f.rules.foeHp *
+    (info.phases || path === 'part' ? f.rules.bossHp : 1) *
     (elite ? 2.6 : 1) *
     (traits.includes('tough') ? 1.7 : 1);
   const e: Enemy = {

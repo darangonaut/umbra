@@ -123,7 +123,14 @@ const EASE = 8;
  * a jeden let by preskočil polovicu kampane. Poškodenie rastie rýchlejšie, preto sa let raz skončí.
  */
 const STEEP = 1;
-const DANGER = 4;
+/** Od úseku `calm` rastie poškodenie pomalšie, inak ďaleko v lete zničí plnú loď jediná strela. */
+const DANGER = { early: 4, late: 1.5, calm: 6 } as const;
+const danger = (legs: number) =>
+  enemyDamage(
+    1 + Math.min(legs, DANGER.calm) * DANGER.early + Math.max(0, legs - DANGER.calm) * DANGER.late,
+  );
+/** Zbrane pilota medzi úsekmi aj letmi silnejú, preto boss za každý úsek vydrží o štvrtinu prvého viac. */
+const BOSS_HP = 0.25;
 /** Koľko trupu sa opraví po bossovi. */
 export const PATCH = 0.35;
 /** V sekundách; vlny sa skladajú z dvoch polovíc rôznych misií. */
@@ -232,7 +239,7 @@ function plan(run: Run): Mission {
 
 export function nextLeg(run: Run, pilot: Pilot): Flight {
   const ship = loadout(pilot);
-  const rules: Rules = { ...PLAIN, foeDamage: enemyDamage(1 + run.legs * DANGER) };
+  const rules: Rules = { ...PLAIN, foeDamage: danger(run.legs), bossHp: 1 + run.legs * BOSS_HP };
   for (const id of run.mods) apply(id, ship, rules);
   const mission = plan(run);
   run.scenery = mission.id;

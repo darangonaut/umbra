@@ -66,8 +66,10 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   Každý úsek dostane navyše jednu prekážku, ktorú jeho krajina nemá (`Extra`: ploty, delá alebo mínové polia, želanie autora); novú prekážku z kampane pridaj aj tam.
   Po dohraní je v hangári predvybraný (`campaignDone`, želanie autora).
 - Nekonečný let (`endless.ts`): úsek je bežný let cez `takeOff` s vlnami požičanými z kampane, zmeny pravidiel idú cez `Rules`
-  (v kampani `PLAIN`), čísla úprav sú v `MOD`. Odmeny a výdrž rastú pomaly (`STEEP`), poškodenie rýchlo (`DANGER`); keď rástlo všetko rovnako,
+  (v kampani `PLAIN`), čísla úprav sú v `MOD`. Odmeny a výdrž rastú pomaly (`STEEP`), poškodenie rýchlo (`DANGER`), od šiesteho úseku miernejšie; keď rástlo všetko rovnako,
   jeden let preskočil 50 úrovní a boss trval deväť minút. Po zmene spusti `npm run balance:endless` (`BOT=`, predvolene po Priepasti, `FROM=1` po Normálnej).
+  Boss vydrží za každý úsek o štvrtinu viac (`BOSS_HP`). Meraj aspoň desať letov za sebou s tým istým pilotom: výbava medzi letmi silnie a jediný let to neukáže.
+  Bez toho ukončili bossovia 7 % letov a od 10. úseku zabil plnú loď jeden zásah (30. 12. 2026); po zmene končí pri bossovi asi tretina letov a súboj trvá okolo 28 s namiesto 16.
 - Mýtické kusy (`MYTHIC`) padajú len v nekonečnom lete (`mythicChance`, želanie autora), nikdy v kampani ani v obchode. Vždy patria do sady,
   legendárne tiež a epický sa do nej dá zaradiť v Prekovaní (`reset`), inak sa sada za kampaň nedala zložiť. Sady sú v `SETS` (`stats.ts`): dva kusy dajú číslo, štyri správanie. Sady majú byť podobne silné,
   zmeraj ich na rovnakej výbave; obranná bez oddychu (`crustEvery`) kedysi doletela dvakrát ďalej než ostatné.
