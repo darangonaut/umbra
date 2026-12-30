@@ -20,6 +20,7 @@ import {
   sellPrice,
   spec,
   upgradePrice,
+  type Item,
 } from '@/game/items';
 import { MASTERIES, masteryProblem, pointsAt } from '@/game/masteries';
 import {
@@ -37,6 +38,7 @@ import {
   learn,
   lock,
   loadout,
+  mark,
   missionDone,
   missionOpen,
   newPilot,
@@ -267,9 +269,60 @@ describe('výbava a obchod', () => {
     const byRating = [...reactors].sort((a, b) => rating(a) - rating(b)).map(flow);
     byRating.slice(1).forEach((value, i) => expect(value).toBeGreaterThan(byRating[i]! * 0.99));
   });
+  it('plný sklad nepredá kus lepší bez vylepšení ani legendárny, radšej pretečie', () => {
+    const pilot = newPilot(1);
+    const gun = (
+      id: number,
+      level: number,
+      rarity: 0 | 1 | 4 = 0,
+      base: 'pulse' | 'fan' = 'pulse',
+    ) => ({
+      ...makeItem({ seed: 4 }, level, rarity, base),
+      id,
+    });
+    const many = (count: number, make: (i: number) => Item) =>
+      Array.from({ length: count }, (_, i) => make(i));
+    const end = (loot: Item[]) =>
+      settle(pilot, {
+        won: false,
+        difficulty: 0,
+        mission: 0,
+        xp: 0,
+        credits: 0,
+        kills: 0,
+        total: 0,
+        found: null,
+        loot,
+      }).sold;
+    pilot.gear.front = { ...gun(900, 50), power: 10 };
+    const good = [gun(1, 55), gun(2, 55)];
+    // Lepšie bez vylepšení sú najmenej vzácne, a predsa odíde vzácnejší slabší kus.
+    pilot.bag = [
+      ...good,
+      gun(3, 20, 4),
+      ...many(BAG - 3, (i) => gun(100 + i, 30 + (i ? 1 : 0), 1)),
+    ];
+    expect(end([gun(0, 60, 0, 'fan')]).map((one) => one.id)).toEqual([100]);
+    // Tretí rovnaký kus už značku nemá.
+    expect(mark(pilot, pilot.bag[0]!)).toBe('base');
+    expect(end([gun(0, 55)]).map((one) => [one.rarity, one.level])).toEqual([[0, 55]]);
+    expect(pilot.bag.slice(0, 3).map((one) => one.id)).toEqual([1, 2, 3]);
+    // Nie je čo predať: sklad pretečie.
+    pilot.bag = [...good, ...many(BAG - 2, (i) => ({ ...gun(100 + i, 30), locked: true }))];
+    expect(end([gun(0, 60, 0, 'fan')])).toEqual([]);
+    expect(pilot.bag).toHaveLength(BAG + 1);
+    // Samotné legendárne nad miesto skladu sa predávajú ďalej, od najslabšieho.
+    pilot.bag = many(BAG + 1, (i) => gun(2000 + i, i ? 40 : 35, 4));
+    expect(end([]).map((one) => one.id)).toEqual([2000]);
+  });
   it('zamknutý kus sa nepredá ručne ani pri plnom sklade, po odomknutí áno', () => {
     const pilot = newPilot(1);
     const rng = { seed: 3 };
+    // Loď má na každom mieste silnejší kus, inak by sklad nemal čo predať.
+    for (const [i, base] of (
+      ['pulse', 'tail', 'drone', 'drone', 'veil', 'reactor', 'falcon'] as const
+    ).entries())
+      pilot.gear[SLOTS[i]!] = { ...makeItem(rng, 60, 3, base), id: 700 + i };
     pilot.bag = Array.from({ length: BAG }, (_, i) => ({ ...makeItem(rng, 9, 1), id: 500 + i }));
     // Najslabší zo všetkých, inak by išiel preč ako prvý.
     pilot.bag[0] = { ...makeItem(rng, 1, 0), id: 500 };

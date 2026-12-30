@@ -28,7 +28,7 @@ import { t } from './lang';
 import { Milestones } from './Endless';
 import type { Game } from './game';
 import { Icon, masteryGlyph } from './icons';
-import { mark } from './fit';
+import { mark } from '@/game/pilot';
 import { Loadout } from './Loadout';
 import {
   BRANCH,

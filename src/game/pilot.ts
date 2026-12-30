@@ -1,6 +1,9 @@
 import { ALL, DIFFICULTIES, MISSIONS, SECRETS, hostOf, threat, type Rule } from './campaign';
 import {
   SETTABLE,
+  MYTHIC,
+  advice,
+  bareRating,
   maxPower,
   reforgePrice,
   reroll,
@@ -393,6 +396,43 @@ export function settle(
   return { ...bank(pilot, report), bonus };
 }
 
+export const fits = (item: Item, slot: Slot) => kindOf(slot) === spec(item.base).kind;
+/** Kam kus patrí: prázdne miesto, inak to so slabším kusom. */
+export const slotFor = (pilot: Pilot, item: Item): Slot =>
+  SLOTS.filter((slot) => fits(item, slot)).sort(
+    (a, b) =>
+      (pilot.gear[a] ? rating(pilot.gear[a]) : 0) - (pilot.gear[b] ? rating(pilot.gear[b]) : 0),
+  )[0]!;
+/**
+ * V sklade sú aspoň dva kusy toho istého druhu, od ktorých nie je v ničom lepší; dva preto, že modul sa montuje na obe strany.
+ * Bez toho sa v nekonečnom lete nahromadili stovky kusov s radou. Kus zo sady prekoná len kus z tej istej sady.
+ */
+const spare = (pilot: Pilot, item: Item) => {
+  const at = pilot.bag.indexOf(item);
+  if (at < 0 || item.rarity === MYTHIC) return false;
+  const above = pilot.bag.filter((one, i) => {
+    if (one === item || one.base !== item.base || (item.set && one.set !== item.set)) return false;
+    const [now, bare] = [rating(one) - rating(item), bareRating(one) - bareRating(item)];
+    return now >= 0 && bare >= 0 && (now + bare > 0 || i < at);
+  });
+  return above.length >= 2;
+};
+/** Rada, či sa kus oplatí na dané miesto namontovať. */
+export const mark = (pilot: Pilot, item: Item, slot = slotFor(pilot, item)) => {
+  const now = pilot.gear[slot];
+  const tip = spare(pilot, item) ? null : advice(now, item);
+  // Výmena, ktorá rozbije bonus sady, nie je jasné zlepšenie.
+  const breaks =
+    now?.set &&
+    now.set !== item.set &&
+    setTier(setCount(pilot.gear, now.set)) >
+      setTier(setCount({ ...pilot.gear, [slot]: item }, now.set));
+  return tip === 'better' && breaks ? 'other' : tip;
+};
+/** Čo sa smie predať samo alebo naraz: nezamknuté, menej než legendárne a bez rady, teda horšie aj bez vylepšení. */
+export const junk = (pilot: Pilot) =>
+  pilot.bag.filter((one) => one.rarity < 4 && !one.locked && !mark(pilot, one));
+
 /** Pripíše skúsenosti, kredity a nálezy; spoločné pre misie aj nekonečný let. */
 export function bank(
   pilot: Pilot,
@@ -401,11 +441,20 @@ export function bank(
   const levels = gainXp(pilot, report.xp);
   pilot.credits += Math.round(report.credits);
   pilot.bag.push(...report.loot.map((one) => own(pilot, one)));
-  // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový.
-  const sold = pilot.bag
-    .filter((one) => !one.locked)
-    .sort((a, b) => a.rarity - b.rarity || rating(a) - rating(b))
-    .slice(0, Math.max(0, pilot.bag.length - BAG));
+  // Pri plnom sklade ide preč najmenej vzácny a najslabší kus, nie práve ten nový. Kusy s radou ostanú, aj keby sklad pretiekol;
+  // legendárne bez nej idú preč, až keď sa nezmestia ani samotné.
+  const weakest = (from: Item[], held: number) =>
+    from
+      .sort((a, b) => a.rarity - b.rarity || rating(a) - rating(b))
+      .slice(0, Math.max(0, held - BAG));
+  const rare = pilot.bag.filter((one) => one.rarity >= 4);
+  const sold = [
+    ...weakest(junk(pilot), pilot.bag.length),
+    ...weakest(
+      rare.filter((one) => !one.locked && !mark(pilot, one)),
+      rare.length,
+    ),
+  ];
   for (const item of sold) sell(pilot, item.id);
   if (report.won || report.kills >= RESTOCK_KILLS) restock(pilot);
   return { levels, sold };

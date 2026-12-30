@@ -35,7 +35,8 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Každá obťažnosť musí byť iná, nie len silnejšia: `harder` v misii pridáva vlny, `harder` pri bossovi útoky (testeri si pýtali).
 - `rating()` (na karte „Skóre kusu“) zámerne neráta základné číslo typu, preto sa nesmie volať sila; tú ukazuje poškodenie pod ním.
   Pri novej zbrani alebo zmene paľby uprav aj `HANDLING` v `texts.ts` (ako mieri a čo zasiahne).
-- Zelená šípka (`advice`) smie radiť len rovnaký druh zbrane s vyšším hlavným číslom. Iný druh dostane značku ◆, mýtický kus so slabším skóre, ktorý sa vylepšením dostane pred namontovaný, ∞ (`outgrow`) a kus lepší len bez vylepšení △. Čo má značku, to „Predať slabšie“ nechá.
+- Zelená šípka (`advice`) smie radiť len rovnaký druh zbrane s vyšším hlavným číslom. Iný druh dostane značku ◆, mýtický kus so slabším skóre, ktorý sa vylepšením dostane pred namontovaný, ∞ (`outgrow`) a kus lepší len bez vylepšení △. Čo má značku, to „Predať slabšie“ ani plný sklad nepredá (`junk`); sklad preto môže o pár kusov pretiecť cez `BAG`.
+  Značku dostanú v sklade len dva najlepšie kusy z druhu, inak sa ich za pár nekonečných letov nahromadilo vyše 300.
 - Opakovaná misia dáva menej kreditov (`REPLAY`), privolané stroje (`bred`) nič a slabí nepriatelia málo skúseností.
 - Farby majú význam: červená je nebezpečenstvo (strely, kruhy, brány), žltá kredity, modrá a zelená vlastné strely.
 - Na výšku (telefón) vidno len časť šírky poľa a kamera ide za loďou (`NARROW` vo `World.ts`).

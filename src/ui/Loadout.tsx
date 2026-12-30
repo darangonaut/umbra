@@ -1,9 +1,9 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { SLOTS, kindOf, price, rating, sellPrice, type Item, type Slot } from '@/game/items';
-import { BAG, buy, enlightened, equip, lock, sell } from '@/game/pilot';
+import { BAG, buy, enlightened, equip, fits, junk, lock, mark, sell, slotFor } from '@/game/pilot';
 import { PAINTS, PAINT_LEGS } from '@/game/endless';
 import { shipPortrait } from '@/world/portrait';
-import { fits, mark, slotFor, useSheet } from './fit';
+import { useSheet } from './fit';
 import type { Game } from './game';
 import { Price, Reforge, Ship, Upgrade } from './Gear';
 import { Icon } from './icons';
@@ -83,7 +83,7 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
   const shown = slot && other ? { ...pilot.gear, [slot]: other } : pilot.gear;
   const ship = shipPortrait(shown, pilot.paint);
 
-  const junk = pilot.bag.filter((one) => one.rarity < 4 && !one.locked && !mark(pilot, one));
+  const weaker = junk(pilot);
   const paints = PAINTS.filter(
     (one) =>
       one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
@@ -284,10 +284,10 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
         )}
         <div className="bag">
           <h3>{t`Sklad ${pilot.bag.length}/${BAG}`}</h3>
-          {junk.length > 0 && (
-            <button onClick={() => game.act((p) => junk.forEach((one) => sell(p, one.id)))}>
-              {t`Predať slabšie (${junk.length})`}{' '}
-              <Price value={junk.reduce((sum, one) => sum + sellPrice(one), 0)} />
+          {weaker.length > 0 && (
+            <button onClick={() => game.act((p) => weaker.forEach((one) => sell(p, one.id)))}>
+              {t`Predať slabšie (${weaker.length})`}{' '}
+              <Price value={weaker.reduce((sum, one) => sum + sellPrice(one), 0)} />
             </button>
           )}
         </div>
