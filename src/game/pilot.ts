@@ -32,7 +32,7 @@ import { relicTier, type RelicId } from './relics';
 import { PERK, STATS, type Perk, type Stat, SETS, SET_IDS, type SetId } from './stats';
 
 export const MAX_LEVEL = 100;
-export const BAG = 40;
+export const BAG = 100;
 const STOCK = 8;
 
 export interface Pilot {

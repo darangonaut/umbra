@@ -17,7 +17,7 @@ await page.getByRole('navigation').getByRole('button', { name: 'Obchod' }).click
 await page.getByRole('button', { name: /Kúpiť a namontovať/ }).click();
 assert.equal(await page.evaluate(() => window.umbra.pilot.gear.rear.base), 'flank', 'nákup');
 await page.getByText('Kúpené a namontované').waitFor();
-assert.equal(await page.locator('.hold li').count(), 40, 'sklad je aj v obchode');
+assert.equal(await page.locator('.hold li').count(), 100, 'sklad je aj v obchode');
 
 // Výbava: vybraný kus sa ukáže na obrázku lode a namontuje sa na zvolené miesto.
 await page.evaluate(() => {
@@ -33,7 +33,7 @@ await page.getByRole('button', { name: /Pravý modul/ }).click();
 const drones = page.locator('.stock .tile[aria-label*="Dron"]');
 const card = (text) => page.locator('.card .kind', { hasText: text }).waitFor({ timeout: 2000 });
 const ship = () => page.locator('.doll .hull').getAttribute('src');
-assert.equal(await page.locator('.stock li').count(), 40, 'celý sklad je na obrazovke');
+assert.equal(await page.locator('.stock li').count(), 100, 'celý sklad je na obrazovke');
 await card('úroveň 5');
 const better = await ship();
 assert.ok(better?.startsWith('data:image/png'), 'loď je nakreslená');
