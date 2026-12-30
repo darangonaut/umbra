@@ -50,6 +50,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Misie sa majú líšiť aj tým, čo v nich hráč robí, nielen vzhľadom (želanie autora, vzor Raptor). Elektráreň (`plant`) napája laserový plot (`FENCE`)
   kúsok za sebou a po zničení zhasne; plot má vždy medzeru na opačnej strane, aby sa dal preletieť aj bez zbraní. Delo (`gun`) páli, kým stojí a loď ho neminula.
   Mína sa pri lodi rozbliká a vybuchne do `BLAST` (`MINE`), zapáli susedné a zraní aj stroje; mínové pole skladá `field` v `campaign.ts`.
+  Prvé míny v hre (ice-2 na Normálnej) majú ostať riedke: plné pole zdvihlo začiatočníkovi prehry v druhej misii takmer trojnásobne, bez ohľadu na silu výbuchu.
 - Snímka, ktorá posunie `road`, musí rovnako posunúť aj `terrain.distance`, inak ciele na zemi na obrázku chýbajú.
 - Tajné misie sú v `SECRETS`, ich index pokračuje za `MISSIONS`; na čítanie misie podľa indexu použi `ALL`. Každá má vlastné pravidlo (`Rule`),
   kampaň ani otvorenie obťažnosti neposúva. `npm run balance` ukáže, na koľký pokus ju bot prešiel (×0 = ani na piaty).

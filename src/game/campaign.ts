@@ -112,13 +112,14 @@ export const MISSIONS: Mission[] = [
       ...both(3, 'dart', 6, 9, { path: 'sine' }),
       row(9, 'tower', 3, 9),
       row(13, 'fighter', 3, 8, { path: 'hover' }),
-      ...field(17, 3),
+      // Prvé míny v hre sú riedke; začiatočníka tu plné pole stálo pol trupu.
+      row(17, 'mine', 3, 14),
       w(21, 'wasp', 4, { spread: 6, gap: 0.6 }),
       row(28, 'rock', 4, 7),
       w(32, 'dart', 10, { path: 'loopLeft', gap: 0.22 }),
       row(39, 'gunship', 1, 0, { path: 'hover' }),
       ...both(42, 'wasp', 3, 11, { gap: 0.8 }),
-      ...field(48, 5),
+      ...field(48, 3),
       row(55, 'tower', 2, 20),
       w(57, 'dart', 12, { path: 'loopRight', gap: 0.2 }),
       ...both(64, 'fighter', 3, 14, { path: 'flank', gap: 0.8 }),
@@ -139,7 +140,11 @@ export const MISSIONS: Mission[] = [
       [0.9, 'depot', 6],
     ],
     harder: [
-      [row(24, 'sniper', 2, 18, { path: 'hover' }), row(70, 'bomber', 2, 10, { path: 'cross' })],
+      [
+        ...field(17, 3),
+        row(24, 'sniper', 2, 18, { path: 'hover' }),
+        row(70, 'bomber', 2, 10, { path: 'cross' }),
+      ],
       [
         row(46, 'spinner', 1, 0, { path: 'dash' }),
         ...both(86, 'fighter', 4, 14, { path: 'flank', gap: 0.6 }),
@@ -260,7 +265,6 @@ export const MISSIONS: Mission[] = [
       [0.61, 'hatch', -16],
       [0.68, 'depot', 7],
       [0.69, 'gun', 3],
-      [0.9, 'gun', 8.5],
       [0.9, 'tank', 5],
       [0.91, 'depot', 2],
     ],

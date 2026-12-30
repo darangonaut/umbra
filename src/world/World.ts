@@ -21,7 +21,7 @@ import {
   TANK,
   GATE,
   FENCE,
-  MINE,
+  mineWarn,
   landing,
   VENT,
 } from '@/game/flight';
@@ -998,7 +998,12 @@ export class World {
         .map((b) => ({ ...landing(b), radius: BLAST, warned: b.age / b.fuse })),
       ...flight.enemies
         .filter((e) => e.fuse < Infinity)
-        .map((e) => ({ x: e.x, y: e.y, radius: BLAST, warned: 1 - e.fuse / MINE.warn })),
+        .map((e) => ({
+          x: e.x,
+          y: e.y,
+          radius: BLAST,
+          warned: 1 - e.fuse / mineWarn(flight.difficulty),
+        })),
     ];
     circles.forEach(({ x, y, radius, warned }, i) => {
       let pair = this.circles[i];

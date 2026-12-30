@@ -145,7 +145,9 @@ export interface Fence {
 }
 export const FENCE = { half: 3, behind: 1.6, gap: 10 } as const;
 /** Mína sa pri lodi rozbliká a potom vybuchne do `BLAST`; zasiahne aj stroje a susedné míny. */
-export const MINE = { near: 4.8, warn: 0.95, chain: 0.25 } as const;
+export const MINE = { near: 4.8, chain: 0.25 } as const;
+/** Koľko sekúnd mína bliká; na nižších obťažnostiach dlhšie. */
+export const mineWarn = (difficulty: number) => Math.max(0.95, 1.25 - difficulty * 0.1);
 /** Delo na zemi: ako často strieľa a ako dlho pred prvou ranou mieri. */
 const GUN = { every: 1.9, first: 0.9 } as const;
 
@@ -1074,7 +1076,7 @@ function moveGround(f: Flight, dt: number) {
     // Po lodi, ktorá ho už minula, delo nestrieľa: rana odzadu by sa nedala čakať.
     if (t.kind !== 'gun' || t.dead || f.jam > 0 || f.state !== 'flying') continue;
     if (!inside(t.x, t.y) || t.y < f.y + 2) continue;
-    t.reload -= dt * (1 + f.difficulty * 0.12);
+    t.reload -= dt * (1 + f.difficulty * 0.06);
     if (t.reload > 0) continue;
     t.reload += GUN.every;
     spit(f, t.x, t.y, Math.atan2(f.x - t.x, f.y - t.y), 9, { kind: 'lump', radius: 0.45 });
@@ -1499,7 +1501,7 @@ function moveEnemies(f: Flight, dt: number) {
 
 function arm(f: Flight, e: Enemy, dt: number) {
   if (f.state !== 'flying') return;
-  if (e.fuse === Infinity && near(e.x, e.y, f.x, f.y, MINE.near)) e.fuse = MINE.warn;
+  if (e.fuse === Infinity && near(e.x, e.y, f.x, f.y, MINE.near)) e.fuse = mineWarn(f.difficulty);
   e.fuse -= dt;
   if (e.fuse > 0) return;
   e.dead = true;

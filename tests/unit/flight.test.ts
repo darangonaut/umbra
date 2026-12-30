@@ -140,7 +140,7 @@ describe('lasery, míny a delá', () => {
       expect(f.hull + f.shield).toBe(before);
       f.enemies[1]!.fuse = Infinity;
       if (flee) f.x = -9;
-      run(f, 0.8);
+      run(f, 1.2);
       expect(f.enemies).toHaveLength(0);
       return before - (f.hull + f.shield);
     };
