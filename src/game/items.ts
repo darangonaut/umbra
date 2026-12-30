@@ -201,10 +201,25 @@ export const setCount = (gear: Partial<Record<Slot, Item>>, set: SetId) =>
 /** Bonus sady príde pri dvoch a pri štyroch kusoch. */
 export const setTier = (count: number) => (count >= 4 ? 2 : count >= 2 ? 1 : 0);
 
+/**
+ * Čerstvý mýtický kus má menšie skóre než vylepšený obyčajný, ale len on rastie bez konca. Povie, na ktorom stupni ho
+ * prekoná a koľko vylepšenia stoja; `null`, ak sa nemá čo doháňať alebo by to prišlo až v drahých stupňoch.
+ */
+export function outgrow(now: Item, item: Item): { power: number; cost: number } | null {
+  if (item.rarity !== MYTHIC || now.rarity === MYTHIC || rating(item) > rating(now)) return null;
+  let cost = 0;
+  for (let { power } = item; power < BEYOND.from;) {
+    cost += upgradePrice({ ...item, power });
+    power++;
+    if (rating({ ...item, power }) > rating(now)) return { power, cost };
+  }
+  return null;
+}
+
 /** Rada pre hráča: iný druh zbrane sa hrá inak, preto sa neponúka ako lepší. */
-export function advice(now: Item | undefined, item: Item): 'better' | 'other' | null {
+export function advice(now: Item | undefined, item: Item): 'better' | 'other' | 'grows' | null {
   if (!now) return 'better';
-  if (rating(item) <= rating(now)) return null;
+  if (rating(item) <= rating(now)) return outgrow(now, item) && 'grows';
   const swap = item.base !== now.base && spec(item.base).gun;
   return swap || mainValue(item) < mainValue(now) ? 'other' : 'better';
 }

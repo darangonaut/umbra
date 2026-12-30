@@ -596,6 +596,10 @@ button.main .price {
 .tile mark.other {
   color: var(--quiet);
 }
+.tile mark.grows,
+.details .grows {
+  color: var(--rare);
+}
 .actions small {
   font-weight: 500;
   margin-left: 4px;

@@ -29,7 +29,7 @@ export const mark = (pilot: Pilot, item: Item, slot = slotFor(pilot, item)) => {
     now.set !== item.set &&
     setTier(setCount(pilot.gear, now.set)) >
       setTier(setCount({ ...pilot.gear, [slot]: item }, now.set));
-  return tip && breaks ? 'other' : tip;
+  return tip === 'better' && breaks ? 'other' : tip;
 };
 
 const query = matchMedia('(max-width: 1099px)');

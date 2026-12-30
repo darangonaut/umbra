@@ -11,6 +11,7 @@ import {
   advice,
   kindOf,
   mainValue,
+  outgrow,
   makeItem,
   maxPower,
   price,
@@ -322,6 +323,25 @@ describe('rady a odmeny', () => {
     expect(advice(item('pulse', 5), item('pulse', 9))).toBe('better');
     expect(advice(item('pulse', 5), item('arc', 9))).toBe('other');
     expect(advice(item('pulse', 5), item('fan', 2))).toBeNull();
+  });
+  it('čerstvý mýtický kus poradí ako rastúci a povie, kedy a za koľko prekoná namontovaný', () => {
+    const at = (rarity: 3 | 5, level: number, power: number) => ({
+      ...makeItem({ seed: 3 }, level, rarity, 'pulse'),
+      power,
+    });
+    const now = at(3, 100, 10);
+    const fresh = at(5, 100, 0);
+    expect(advice(now, fresh)).toBe('grows');
+    const { power, cost } = outgrow(now, fresh)!;
+    expect(rating({ ...fresh, power })).toBeGreaterThan(rating(now));
+    expect(rating({ ...fresh, power: power - 1 })).toBeLessThanOrEqual(rating(now));
+    const pilot = { ...newPilot(1), credits: cost, bag: [{ ...fresh, id: 900 }] };
+    while (upgrade(pilot, 900));
+    expect([pilot.bag[0]!.power, pilot.credits]).toEqual([power, 0]);
+    // Obyčajný slabší kus ani mýtický z dávnej úrovne sa neponúkajú.
+    expect(advice(now, at(3, 100, 0))).toBeNull();
+    expect(advice(now, at(5, 40, 0))).toBeNull();
+    expect(advice(at(5, 100, 12), fresh)).toBeNull();
   });
   it('splnená misia dá pri opakovaní menej a zostrely sa oplatia', () => {
     const pilot = newPilot(1);

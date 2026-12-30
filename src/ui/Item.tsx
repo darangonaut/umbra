@@ -1,4 +1,4 @@
-import { rating, setCount, type Item, type Slot } from '@/game/items';
+import { MYTHIC, type advice, outgrow, rating, setCount, type Item, type Slot } from '@/game/items';
 import type { SetId } from '@/game/stats';
 import { t } from './lang';
 import { Icon } from './icons';
@@ -29,7 +29,7 @@ export function Tile({
   item: Item | undefined;
   on?: boolean;
   onClick?: () => void;
-  mark?: 'better' | 'other' | null;
+  mark?: ReturnType<typeof advice>;
   label?: string;
 }) {
   return (
@@ -59,6 +59,11 @@ export function Tile({
               ◆
             </mark>
           )}
+          {mark === 'grows' && (
+            <mark className="grows" aria-label={t`po vylepšení prekoná namontované`}>
+              ∞
+            </mark>
+          )}
         </>
       ) : (
         <span>+</span>
@@ -81,6 +86,7 @@ export function Details({
     against && against.id !== item.id && spec(against.base).kind === spec(item.base).kind
       ? against
       : null;
+  const ahead = compare && outgrow(compare, item);
   const others = compare && new Map(numbers(compare));
   /** Vlastnosti, o ktoré hráč výmenou príde. */
   const lost = compare?.affixes.filter((a) => !item.affixes.some((b) => b.stat === a.stat)) ?? [];
@@ -142,6 +148,13 @@ export function Details({
         </p>
       )}
       {item.set && <SetLines set={item.set} count={setCount(gear, item.set)} />}
+      {item.rarity === MYTHIC && (
+        <p className="grows">
+          {t`Mýtický kus sa dá vylepšovať bez konca.`}{' '}
+          {ahead &&
+            t`Od +${ahead.power} je lepší než namontovaný, vylepšenia vyjdú na ${short(ahead.cost)} kreditov.`}
+        </p>
+      )}
       {item.special && <p className="special">{SPECIAL[item.special][1]}</p>}
     </div>
   );

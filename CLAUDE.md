@@ -34,7 +34,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   hrať aj agent; let sa odohrá zrýchlene. Rýchlosť sa dá meniť aj v prehliadači: `umbra.tempo = 4` v konzole.
 - Každá obťažnosť musí byť iná, nie len silnejšia: `harder` v misii pridáva vlny, `harder` pri bossovi útoky (testeri si pýtali).
 - `rating()` (na karte „Skóre kusu“) zámerne neráta základné číslo typu, preto sa nesmie volať sila; tú ukazuje poškodenie pod ním.
-- Zelená šípka (`advice`) smie radiť len rovnaký druh zbrane s vyšším hlavným číslom. Iný druh dostane značku ◆.
+- Zelená šípka (`advice`) smie radiť len rovnaký druh zbrane s vyšším hlavným číslom. Iný druh dostane značku ◆, mýtický kus so slabším skóre, ktorý sa vylepšením dostane pred namontovaný, ∞ (`outgrow`).
 - Opakovaná misia dáva menej kreditov (`REPLAY`), privolané stroje (`bred`) nič a slabí nepriatelia málo skúseností.
 - Farby majú význam: červená je nebezpečenstvo (strely, kruhy, brány), žltá kredity, modrá a zelená vlastné strely.
 - Na výšku (telefón) vidno len časť šírky poľa a kamera ide za loďou (`NARROW` vo `World.ts`).
