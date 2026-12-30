@@ -23,7 +23,7 @@ import {
   tier,
   xpNeeded,
 } from '@/game/pilot';
-import { MYTHIC_FROM, endlessOpen } from '@/game/endless';
+import { MYTHIC_FROM, campaignDone, endlessOpen } from '@/game/endless';
 import { t } from './lang';
 import { Milestones } from './Endless';
 import type { Game } from './game';
@@ -112,7 +112,8 @@ function Missions({ game }: { game: Game }) {
   const next = frontier(pilot);
   const [difficulty, setDifficulty] = useState(next.difficulty);
   const [chosen, setChosen] = useState(next.mission);
-  const [endless, setEndless] = useState(false);
+  // Po celej kampani je na rade nekonečný let; kto má len starší rekord, má pred sebou ešte misie.
+  const [endless, setEndless] = useState(campaignDone(pilot));
   const [name, text] = MISSION[ALL[chosen]!.id]!;
   const level = threat(difficulty, chosen);
   const { secret } = ALL[chosen]!;
@@ -199,7 +200,7 @@ function Missions({ game }: { game: Game }) {
         </button>
       )}
       {endless ? (
-        <footer ref={reveal}>
+        <footer>
           <div>
             <h2>{t`Nekonečný let`}</h2>
             <p>{t`Úsek za úsekom, každý ťažší a s bossom na konci. Po ňom si vyberieš jednu z troch úprav.`}</p>
@@ -281,9 +282,6 @@ export function Help({
     </p>
   );
 }
-
-/** Na telefóne by tlačidlo na vzlietnutie ostalo pod okrajom. */
-const reveal = (one: HTMLElement | null) => one?.scrollIntoView({ block: 'nearest' });
 
 function Masteries({ game }: { game: Game }) {
   const { pilot } = game;

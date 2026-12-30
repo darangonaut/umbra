@@ -1622,6 +1622,11 @@ button.main .price {
     align-items: stretch;
     gap: 10px;
   }
+  /* Dlhší opis by tlačidlo na vzlietnutie odsunul pod okraj. */
+  .page.missions > footer > .main {
+    position: sticky;
+    bottom: -10px;
+  }
   .line.locked {
     opacity: 0.75;
   }

@@ -107,9 +107,11 @@ export interface Run {
   before: number;
 }
 
+export const campaignDone = (pilot: Pick<Pilot, 'done'>) =>
+  pilot.done.every((missions) => missions >= MISSIONS.length);
 /** Otvorí sa po celej kampani na všetkých obťažnostiach. Kto má rekord z čias, keď stačila Normálna, lieta ďalej. */
 export const endlessOpen = (pilot: Pick<Pilot, 'done' | 'endless'>) =>
-  pilot.endless > 0 || pilot.done.every((missions) => missions >= MISSIONS.length);
+  pilot.endless > 0 || campaignDone(pilot);
 /** Začína kúsok pod tým, čo má pilot v kampani pred sebou, potom každý úsek pritvrdí. */
 const EASE = 8;
 /**

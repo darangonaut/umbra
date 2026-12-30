@@ -59,6 +59,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Bossov je šesť, v druhej misii sveta menší (`minor`), v tretej veľký. Každý sa má správať inak, nielen inak strieľať: `move` v `enemies.ts`
   (`dive` ukáže dráhu a vrhne sa, `snake` ťahá vagóny, okolo `orbit` krúžia pláty). Nový boss potrebuje aj radu `BOSS_HINT` a bot musí poznať jeho útok.
 - Nekonečný let sa otvára až po kampani na všetkých štyroch obťažnostiach (`endlessOpen`, želanie autora); kto má starší rekord, lieta ďalej.
+  Po dohraní je v hangári predvybraný (`campaignDone`, želanie autora).
 - Nekonečný let (`endless.ts`): úsek je bežný let cez `takeOff` s vlnami požičanými z kampane, zmeny pravidiel idú cez `Rules`
   (v kampani `PLAIN`), čísla úprav sú v `MOD`. Odmeny a výdrž rastú pomaly (`STEEP`), poškodenie rýchlo (`DANGER`); keď rástlo všetko rovnako,
   jeden let preskočil 50 úrovní a boss trval deväť minút. Po zmene spusti `npm run balance:endless` (`BOT=`, predvolene po Priepasti, `FROM=1` po Normálnej).

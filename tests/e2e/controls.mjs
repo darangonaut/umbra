@@ -151,7 +151,21 @@ await page.evaluate(() => {
   window.umbra.go('hangar');
 });
 await page.getByText('Nekonečný let sa otvorí po dohraní kampane').waitFor();
-assert.equal(await page.getByRole('button', { name: /^Nekonečný let/ }).count(), 0, 'zamknutý');
+const endless = page.getByRole('button', { name: /^Nekonečný let/ });
+// Kto má len starší rekord, má predvybranú misiu, ktorá mu v kampani chýba.
+await page.evaluate(() => {
+  window.umbra.go('title');
+  window.umbra.pilot.endless = 1;
+});
+await page.evaluate(() => window.umbra.go('hangar'));
+assert.equal(await endless.getAttribute('aria-pressed'), 'false', 'kampaň ešte nie je dohraná');
+await page.evaluate(() => {
+  window.umbra.go('title');
+  window.umbra.pilot.endless = 0;
+});
+await page.evaluate(() => window.umbra.go('hangar'));
+await page.getByText('Nekonečný let sa otvorí po dohraní kampane').waitFor();
+assert.equal(await endless.count(), 0, 'zamknutý');
 await page.evaluate(() => {
   window.umbra.launch(3, 8);
   Object.assign(window.umbra.flight, { state: 'won', after: 9 });
@@ -160,7 +174,13 @@ await page.evaluate(() => {
 await page.getByText('Otvoril sa nekonečný let').waitFor();
 if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 await page.evaluate(() => window.umbra.go('hangar'));
-await page.getByRole('button', { name: /^Nekonečný let/ }).click();
+await endless.waitFor();
+assert.equal(await endless.getAttribute('aria-pressed'), 'true', 'po kampani je predvybraný');
+const desk = page.viewportSize();
+await page.setViewportSize({ width: 390, height: 844 });
+const { y, height } = await page.getByRole('button', { name: 'Vzlietnuť' }).boundingBox();
+assert.ok(y + height <= 844, 'na telefóne vidno tlačidlo na vzlietnutie');
+await page.setViewportSize(desk);
 await page.getByRole('button', { name: 'Vzlietnuť' }).click();
 await page.evaluate(() => {
   const { umbra } = window;
