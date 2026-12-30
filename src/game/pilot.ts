@@ -33,7 +33,9 @@ export const BAG = 40;
 const STOCK = 8;
 
 export interface Pilot {
-  version: 5;
+  version: 6;
+  /** Číslo hry od jej začiatku po zmazanie; podľa neho sa spozná, že iná karta začala novú. Hry spred verzie 6 majú 0. */
+  career: number;
   rng: Rng;
   level: number;
   /** Skúsenosti od začiatku terajšej úrovne. */
@@ -67,7 +69,8 @@ export const xpNeeded = (level: number) =>
 
 export function newPilot(seed: number): Pilot {
   const pilot: Pilot = {
-    version: 5,
+    version: 6,
+    career: seed,
     losses: {},
     rng: { seed },
     level: 1,

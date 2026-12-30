@@ -99,6 +99,39 @@ for (const asleep of [false, true]) {
     assert.deepEqual([done, credits], [[0, 0, 0, 0], 150]);
   });
 }
+// Dve čerstvé hry majú rovnaké čísla kusov aj misie, líšia sa len kariérou.
+for (const start of ['launch', 'launchRun'])
+  for (const asleep of [false, true])
+    await check(`čerstvá nová hra, ${start}${asleep ? ', uspaná karta' : ''}`, async (open) => {
+      const [a, b] = [await open(), await open()];
+      await hangar(a);
+      await b.waitForTimeout(200);
+      await a.evaluate((how) => window.umbra[how](0, 0), start);
+      await a.evaluate(() => void Object.assign(window.umbra.flight, { credits: 69, xp: 40 }));
+      if (asleep) await deaf(a);
+      await b.evaluate(() => window.umbra.restart());
+      const fresh = await saved(b);
+      await b.waitForTimeout(200);
+      if (!asleep) assert.equal(await a.evaluate(() => window.umbra.screen), 'title');
+      // Odchod zo stránky spustí to isté ukladanie ako zavretie karty.
+      await a.goto('about:blank');
+      assert.deepEqual(await saved(b), fresh);
+    });
+await check('postup z verzie 5 sa prevedie a let v druhej karte platí ďalej', async (open) => {
+  const a = await open();
+  await hangar(a);
+  await a.evaluate(() => {
+    const { career: _, ...old } = window.umbra.pilot;
+    localStorage.setItem('umbra', JSON.stringify({ ...old, version: 5, level: 7 }));
+  });
+  await a.reload();
+  const b = await open();
+  await b.evaluate(() => window.umbra.launch(0, 0));
+  await grow(a);
+  await finish(b, false);
+  const { version, career, level, credits } = await saved(b);
+  assert.deepEqual([version, career, level, credits], [6, 0, 8, 750]);
+});
 await check('postup z novšej verzie hry', async (open) => {
   const a = await open();
   await hangar(a);

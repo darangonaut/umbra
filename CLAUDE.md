@@ -24,7 +24,7 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
   Anglické snímky: `LOCALE=en-US node tests/e2e/shots.mjs`.
 - Zmena tvaru `Pilot`: zvýš `version` a doplň prevod v `save.ts`, inak hráč príde o postup.
 - Ukladá sa vždy celý `Pilot`, preto každá jeho zmena v `game.ts` musí najprv zavolať `sync()`: hra môže byť otvorená vo viacerých kartách
-  a staršia by prepísala novšiu. Stráži `node tests/e2e/tabs.mjs`.
+  a staršia by prepísala novšiu. Novú hru spoznáš len podľa `career`, čerstvé hry majú inak všetko rovnaké. Stráži `node tests/e2e/tabs.mjs`.
 - Overenie: `npm run typecheck && npm run lint && npm test`; pri zmene vzhľadu spusti `npm run build && npm run preview -- --port 4191`,
   potom `node tests/e2e/controls.mjs` (ovládanie, uloženie) a `node tests/e2e/shots.mjs` a pozri `test-results/`.
 - Bot, ktorý „prehráva“, mohol len vyčerpať 400 s limit: over `state`, kým zmeníš obťažnosť.

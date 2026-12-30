@@ -11,7 +11,7 @@ export interface Settings {
   help: boolean;
 }
 
-/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie, verzia 2 nekonečný let a nátery, verzia 3 relikty, verzia 4 prehry po sebe. */
+/** Prevedie starší postup na dnešný tvar. Verzia 1 ešte nepoznala tajné misie, verzia 2 nekonečný let a nátery, verzia 3 relikty, verzia 4 prehry po sebe, verzia 5 číslo hry. */
 export function migrate(saved: unknown): Pilot | null {
   let pilot = saved as { version?: number } | null;
   if (pilot?.version === 1) pilot = { ...pilot, version: 2, secrets: {} } as { version: number };
@@ -25,7 +25,8 @@ export function migrate(saved: unknown): Pilot | null {
     pilot = old as { version: number };
   }
   if (pilot?.version === 4) pilot = { ...pilot, version: 5, losses: {} } as { version: number };
-  return pilot?.version === 5 ? (pilot as Pilot) : null;
+  if (pilot?.version === 5) pilot = { ...pilot, version: 6, career: 0 } as { version: number };
+  return pilot?.version === 6 ? (pilot as Pilot) : null;
 }
 /** Uložený text, ktorý táto karta naposledy čítala alebo zapísala. Iný text v úložisku zapísala iná karta. */
 let seen: string | null = null;
@@ -38,7 +39,7 @@ function read(raw: string | null): Pilot | null {
   try {
     const saved = JSON.parse(raw ?? 'null') as { version?: number } | null;
     const pilot = migrate(saved);
-    outdated = !pilot && (saved?.version ?? 0) > 5;
+    outdated = !pilot && (saved?.version ?? 0) > 6;
     return pilot;
   } catch {
     return null;

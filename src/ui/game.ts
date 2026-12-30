@@ -139,8 +139,8 @@ export class Game {
       if (!this.flight) location.reload();
       return true;
     }
-    // Čísla kusov v jednej hre len rastú, menšie znamená, že iná karta začala novú hru. Starý let do nej nepatrí.
-    const restarted = latest.nextId < this.pilot.nextId;
+    // Iná karta začala novú hru; starý let do nej nepatrí.
+    const restarted = latest.career !== this.pilot.career;
     this.pilot = latest;
     this.fresh = false;
     if (restarted) {
