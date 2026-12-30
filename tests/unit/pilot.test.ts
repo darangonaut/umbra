@@ -324,6 +324,14 @@ describe('rady a odmeny', () => {
     expect(advice(item('pulse', 5), item('arc', 9))).toBe('other');
     expect(advice(item('pulse', 5), item('fan', 2))).toBeNull();
   });
+  it('nález lepší len bez vylepšení dostane vlastnú radu, rovnaký alebo horší žiadnu', () => {
+    const now = { ...item('pulse', 50), power: 10 };
+    expect(rating(item('pulse', 55))).toBeLessThan(rating(now));
+    expect(advice(now, item('pulse', 55))).toBe('base');
+    expect(advice(now, item('arc', 55))).toBe('base');
+    expect(advice(now, item('pulse', 50))).toBeNull();
+    expect(advice(now, item('pulse', 45))).toBeNull();
+  });
   it('čerstvý mýtický kus poradí ako rastúci a povie, kedy a za koľko prekoná namontovaný', () => {
     const at = (rarity: 3 | 5, level: number, power: number) => ({
       ...makeItem({ seed: 3 }, level, rarity, 'pulse'),

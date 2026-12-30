@@ -1,4 +1,13 @@
-import { MYTHIC, type advice, outgrow, rating, setCount, type Item, type Slot } from '@/game/items';
+import {
+  MYTHIC,
+  type advice,
+  outgrow,
+  bareRating,
+  rating,
+  setCount,
+  type Item,
+  type Slot,
+} from '@/game/items';
 import type { SetId } from '@/game/stats';
 import { t } from './lang';
 import { Icon } from './icons';
@@ -65,6 +74,7 @@ export function Tile({
               ∞
             </mark>
           )}
+          {mark === 'base' && <mark aria-label={t`bez vylepšení lepšie než namontované`}>△</mark>}
         </>
       ) : (
         <span>+</span>
@@ -87,8 +97,6 @@ export function Details({
     against && against.id !== item.id && spec(against.base).kind === spec(item.base).kind
       ? against
       : null;
-  /** Holý kus proti holému: vylepšenia namontovaného by inak zakryli, že nález je lepší. */
-  const bare = (one: Item) => rating({ ...one, power: 0 });
   const handling = HANDLING[item.base];
   const ahead = compare && outgrow(compare, item);
   const others = compare && new Map(numbers(compare));
@@ -121,8 +129,8 @@ export function Details({
           {compare && (item.power > 0 || compare.power > 0) && (
             <tr>
               <th>{t`Skóre bez vylepšení`}</th>
-              <td>{short(bare(item))}</td>
-              <Change now={bare(item)} old={bare(compare)} />
+              <td>{short(bareRating(item))}</td>
+              <Change now={bareRating(item)} old={bareRating(compare)} />
             </tr>
           )}
           {numbers(item).map(([label, value]) => (

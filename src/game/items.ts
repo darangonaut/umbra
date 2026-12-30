@@ -217,9 +217,15 @@ export function outgrow(now: Item, item: Item): { power: number; cost: number } 
 }
 
 /** Rada pre hráča: iný druh zbrane sa hrá inak, preto sa neponúka ako lepší. */
-export function advice(now: Item | undefined, item: Item): 'better' | 'other' | 'grows' | null {
+export function advice(
+  now: Item | undefined,
+  item: Item,
+): 'better' | 'other' | 'grows' | 'base' | null {
   if (!now) return 'better';
-  if (rating(item) <= rating(now)) return outgrow(now, item) && 'grows';
+  if (rating(item) <= rating(now)) {
+    if (outgrow(now, item)) return 'grows';
+    return bareRating(item) > bareRating(now) ? 'base' : null;
+  }
   const swap = item.base !== now.base && spec(item.base).gun;
   return swap || mainValue(item) < mainValue(now) ? 'other' : 'better';
 }
@@ -230,3 +236,5 @@ export function rating(item: Item): number {
   const scale = BASES[item.base].kind === 'generator' ? flowScale(item) : itemScale(item);
   return Math.round(100 * scale * (1 + extras + (item.special ? 0.12 : 0)));
 }
+/** Holý kus proti holému: vylepšenia namontovaného by inak zakryli, že nález je v základe lepší. */
+export const bareRating = (item: Item) => rating({ ...item, power: 0 });
