@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { BASES, spec, type BaseId } from '@/game/items';
+import { HANDLING } from '@/ui/texts';
 import translations from '@/ui/translations.json';
 
 const ENGLISH: Record<string, string> = translations;
@@ -76,4 +78,9 @@ describe('jazyky', () => {
     expect(WORLD.ice).toBe('Ice moon Selna');
     expect([plus(0.085), short(1234), short(12400)]).toEqual(['+8.5%', '1,234', '12.4k']);
   });
+});
+
+it('každá zbraň má na karte napísané, ako mieri a čo zasiahne', () => {
+  const guns = (Object.keys(BASES) as BaseId[]).filter((id) => spec(id).gun);
+  expect(Object.keys(HANDLING).sort()).toEqual(guns.sort());
 });

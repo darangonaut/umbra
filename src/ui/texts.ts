@@ -325,6 +325,24 @@ export const BASE: Record<BaseId, [name: string, text: string]> = {
   falcon: [t`Sokol`, t`Vyvážený trup.`],
   anvil: [t`Nákova`, t`Ťažký trup, veľa znesie, ale je pomalší.`],
 };
+const AIM = { self: t`sama`, hand: t`ručne`, orbit: t`krúži okolo lode` };
+const HITS = { one: t`jeden cieľ`, more: t`viac cieľov`, wide: t`široký záber` };
+/** Ako zbraň mieri a čo zasiahne; samotné poškodenie podceňuje tie, ktoré mieria samy alebo zasiahnu viac cieľov. */
+export const HANDLING: Partial<Record<BaseId, [aim: string, hits: string]>> = {
+  pulse: [AIM.hand, HITS.one],
+  fan: [AIM.hand, HITS.wide],
+  lance: [AIM.hand, HITS.more],
+  plasma: [AIM.hand, HITS.more],
+  arc: [AIM.self, HITS.more],
+  flank: [AIM.hand, HITS.wide],
+  tail: [AIM.hand, HITS.one],
+  seeker: [AIM.self, HITS.one],
+  wave: [AIM.hand, HITS.more],
+  drone: [AIM.hand, HITS.one],
+  turret: [AIM.self, HITS.one],
+  pod: [AIM.self, HITS.more],
+  guard: [AIM.orbit, HITS.more],
+};
 export const STAT: Record<Stat, string> = {
   damage: t`poškodenie`,
   rate: t`rýchlosť streľby`,

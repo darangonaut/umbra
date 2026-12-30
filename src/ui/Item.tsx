@@ -5,6 +5,7 @@ import { Icon } from './icons';
 import { Picture } from './Picture';
 import {
   BASE,
+  HANDLING,
   KIND,
   RARITY,
   SET,
@@ -86,6 +87,9 @@ export function Details({
     against && against.id !== item.id && spec(against.base).kind === spec(item.base).kind
       ? against
       : null;
+  /** Holý kus proti holému: vylepšenia namontovaného by inak zakryli, že nález je lepší. */
+  const bare = (one: Item) => rating({ ...one, power: 0 });
+  const handling = HANDLING[item.base];
   const ahead = compare && outgrow(compare, item);
   const others = compare && new Map(numbers(compare));
   /** Vlastnosti, o ktoré hráč výmenou príde. */
@@ -114,6 +118,13 @@ export function Details({
             <td>{short(rating(item))}</td>
             <Change now={rating(item)} old={compare && rating(compare)} />
           </tr>
+          {compare && (item.power > 0 || compare.power > 0) && (
+            <tr>
+              <th>{t`Skóre bez vylepšení`}</th>
+              <td>{short(bare(item))}</td>
+              <Change now={bare(item)} old={bare(compare)} />
+            </tr>
+          )}
           {numbers(item).map(([label, value]) => (
             <tr key={label}>
               <th>{label}</th>
@@ -125,6 +136,18 @@ export function Details({
               />
             </tr>
           ))}
+          {handling && (
+            <>
+              <tr>
+                <th>{t`Mieri`}</th>
+                <td colSpan={2}>{handling[0]}</td>
+              </tr>
+              <tr>
+                <th>{t`Zásah`}</th>
+                <td colSpan={2}>{handling[1]}</td>
+              </tr>
+            </>
+          )}
         </tbody>
       </table>
       {item.affixes.length > 0 && (
