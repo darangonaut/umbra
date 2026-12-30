@@ -64,7 +64,7 @@ const row = (at: number, kind: EnemyKind, count: number, spread: number, extra: 
   w(at, kind, count, { gap: 0, spread, ...extra });
 
 /** Mínové pole: rady sa striedajú, takže sa cez ne dá prekľučkovať. */
-const field = (at: number, rows: number): Wave[] =>
+export const field = (at: number, rows: number): Wave[] =>
   Array.from({ length: rows }, (_, i) => row(at + i * 1.5, 'mine', 4 + (i % 2), 8));
 
 export const MISSIONS: Mission[] = [

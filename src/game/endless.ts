@@ -1,4 +1,4 @@
-import { ALL, MISSIONS, threat, type Mission, type Wave } from './campaign';
+import { ALL, MISSIONS, field, threat, type Mission, type Site, type Wave } from './campaign';
 import { PLAIN, enemyDamage, takeOff, type Flight, type Rules } from './flight';
 import { MYTHIC, growth, makeItem, type Item } from './items';
 import { bank, frontier, loadout, type Loadout, type Pilot } from './pilot';
@@ -88,6 +88,8 @@ export interface Run {
   threat: number;
   /** Krajina naposledy a poradie bossov, aby sa hneď neopakovali. */
   scenery: string;
+  /** Prekážka, ktorú dostal posledný úsek navyše. */
+  extra: Extra | '';
   boss: number;
   /** Stav lode medzi úsekmi. */
   hull: number;
@@ -135,6 +137,7 @@ export function newRun(pilot: Pilot, seed: number): Run {
     difficulty,
     threat: Math.max(1, threat(difficulty, mission) - EASE),
     scenery: '',
+    extra: '',
     boss: Math.floor(next(rng) * BOSSES.length),
     hull: 1,
     bombs: null,
@@ -154,6 +157,33 @@ export function newRun(pilot: Pilot, seed: number): Run {
 const SOURCES = ALL.filter((m) => m.secret?.rule !== 'silent');
 const BOSSES = MISSIONS.flatMap((m) => m.boss ?? []);
 
+/**
+ * Každý úsek dostane navyše jednu prekážku, ktorú jeho krajina nemá: samotné krajiny mali laserový plot len v štvrtine úsekov.
+ * Elektrárne a delá stoja namiesto iných cieľov, lebo tie miesta sú určite voľné.
+ */
+type Extra = 'plant' | 'gun' | 'mine';
+const EXTRA = { plant: { count: 3, apart: 0.15 }, gun: { count: 4, apart: 0.08 } } as const;
+/** Spiaca trhlina nemá v kampani na zemi nič. */
+const BARE: Site[] = [
+  [0.1, 'depot', -8],
+  [0.18, 'tank', 9],
+  [0.46, 'depot', 8],
+  [0.54, 'tank', -7],
+  [0.9, 'depot', -9],
+];
+function build(ground: Site[], kind: keyof typeof EXTRA): Site[] {
+  const { count, apart } = EXTRA[kind];
+  let left: number = count;
+  let last = -1;
+  return ground.map((site) => {
+    const [at, , x] = site;
+    if (!left || at - last < apart) return site;
+    left--;
+    last = at;
+    return [at, kind, x];
+  });
+}
+
 function plan(run: Run): Mission {
   const { rng } = run;
   const place = pick(
@@ -167,14 +197,26 @@ function plan(run: Run): Mission {
     ...one.filter((w) => w.at < HALF).map(turn(flipA)),
     ...two.filter((w) => w.at >= HALF && w.at < HALF * 2).map(turn(flipB)),
   ];
+  const sites = place.ground.filter(([, kind]) => kind !== 'hatch');
+  const lacking = (['plant', 'gun', 'mine'] as const).filter(
+    (kind) =>
+      !sites.some(([, one]) => one === kind) &&
+      // Medzera v bráne a medzera v plote by mohli byť naraz na opačných stranách.
+      !(kind === 'plant' && place.hazard?.kind === 'gates'),
+  );
+  // Tá istá dvakrát po sebe len tam, kde iná nechýba.
+  const fresh = lacking.filter((kind) => kind !== run.extra);
+  const extra = pick(rng, fresh.length ? fresh : lacking);
+  run.extra = extra;
+  const waves = mix(a.waves, b.waves);
   return {
     id: place.id,
     world: place.world,
-    waves: mix(a.waves, b.waves),
+    waves: extra === 'mine' ? [...waves, ...field(15, 3), ...field(48, 4)] : waves,
     harder: [0, 1, 2].map((i) => mix(a.harder[i]!, b.harder[i]!)) as Mission['harder'],
     boss: BOSSES[(run.boss + run.legs) % BOSSES.length]!,
     ...(place.hazard && { hazard: place.hazard }),
-    ground: place.ground.filter(([, kind]) => kind !== 'hatch'),
+    ground: extra === 'mine' ? sites : build(sites.length ? sites : BARE, extra),
   };
 }
 

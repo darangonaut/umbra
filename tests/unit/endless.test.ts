@@ -51,6 +51,33 @@ describe('nekonečný let', () => {
       before = f;
     }
   });
+  it('každý úsek má navyše plot, delá alebo mínové pole a zakaždým iné', () => {
+    const pilot = veteran();
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 40; seed++) {
+      const run = newRun(pilot, seed);
+      let before = '';
+      for (run.legs = 0; run.legs < 8; run.legs++) {
+        const f = nextLeg(run, pilot);
+        // Matka má v kampani ploty aj delá, chýbajú jej len míny.
+        if (f.mission.id !== 'colony-3') expect(run.extra).not.toBe(before);
+        before = run.extra;
+        seen.add(`${f.mission.id} ${run.extra}`);
+        if (run.extra === 'mine')
+          expect(f.spawns.filter((s) => s.kind === 'mine').length).toBeGreaterThan(20);
+        else
+          expect(f.ground.filter((t) => t.kind === run.extra).length, f.mission.id).toBeGreaterThan(
+            1,
+          );
+        // Ploty idú za sebou s odstupom a nikdy nie spolu s bránami.
+        const fences = f.fences.map((one) => one.at).sort((a, b) => a - b);
+        fences.forEach((at, i) => i && expect(at - fences[i - 1]!).toBeGreaterThan(5));
+        if (f.mission.hazard?.kind === 'gates') expect(fences).toHaveLength(0);
+      }
+    }
+    // Aj tichá krajina bez cieľov na zemi.
+    expect(seen).toContain('ice-x plant');
+  });
   it('korisť sa pripíše po každom úseku a prehra ju nevezme', () => {
     const pilot = veteran();
     const run = newRun(pilot, 5);
