@@ -1,3 +1,4 @@
+import type { MouseEvent } from 'react';
 import {
   MYTHIC,
   type advice,
@@ -32,19 +33,23 @@ import { spec } from '@/game/items';
 export function Tile({
   item,
   on,
+  picked,
   onClick,
   mark,
   label,
 }: {
   item: Item | undefined;
   on?: boolean;
-  onClick?: () => void;
+  /** Označený na predaj; mimo označovania chýba. */
+  picked?: boolean | undefined;
+  onClick?: (event: MouseEvent) => void;
   mark?: ReturnType<typeof advice>;
   label?: string;
 }) {
   return (
     <button
-      className={`tile ${item ? `r${item.rarity}${item.set ? ' set' : ''}` : 'empty'} ${on ? 'on' : ''}`}
+      className={`tile ${item ? `r${item.rarity}${item.set ? ' set' : ''}` : 'empty'} ${on ? 'on' : ''} ${picked ? 'picked' : ''}`}
+      aria-pressed={picked}
       onClick={onClick}
       disabled={!onClick}
       aria-label={

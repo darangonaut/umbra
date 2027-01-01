@@ -102,5 +102,6 @@ a strom schopností ako masteries v RAID. Low-poly 3D ako Twelve Below (`../90-s
 - Obrázky výbavy sú modely z `src/world/gear.ts`, relikty z `relic.ts`, vykreslí ich raz `portrait.ts` (vlastný malý renderer), žiadne súbory. Nový druh výbavy potrebuje
   model spoznateľný podľa obrysu aj pri 40 bodoch. Legendárne majú zlatý kov, mýtické fialový. Plochá značka (`baseGlyph`, `RELIC_GLYPH`) je len záloha.
 - Výbava aj Obchod (`Loadout.tsx`): loď zhora (`shipPortrait`) s miestami okolo a celý sklad sú vždy na obrazovke, karta kusu ich nesmie vytlačiť (sto políčok, na počítači 10 × 10 bez posúvania); pod 1100 bodov sa vysúva cez sklad.
+- V sklade sa dá predávať hromadne (želanie autora): Shift označí rad od posledného kliknutého kusu, Ctrl alebo ⌘ jeden, na telefóne tlačidlo Označiť. Zamknuté sa neoznačia, pri legendárnych a mýtických sa predaj pýta druhý raz.
 - Panely majú farbu sveta (`data-world` na `<html>`) a zrezané rohy; farby ber z premenných v `styles.css`.
 - Poškodenie vidno: `wear` (dym a iskry), pahýľ po časti bossa (`stumpModel`), boss sa pred výbuchom rozpadá (`COLLAPSE`).

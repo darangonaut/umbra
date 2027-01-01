@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, type MouseEvent, type ReactNode } from 'react';
 import { SLOTS, kindOf, price, rating, sellPrice, type Item, type Slot } from '@/game/items';
 import { BAG, buy, enlightened, equip, fits, junk, lock, mark, sell, slotFor } from '@/game/pilot';
 import { PAINTS, PAINT_LEGS } from '@/game/endless';
@@ -65,6 +65,12 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
   /** Po kliknutí na miesto stlmí v sklade kusy, ktoré doň nepatria. */
   const [only, setOnly] = useState(false);
   const [open, setOpen] = useState(false);
+  /** Kusy označené na hromadný predaj; `null`, kým sa neoznačuje. */
+  const [picked, setPicked] = useState<number[] | null>(null);
+  /** Od tohto kusu označí Shift celý rad. */
+  const [anchor, setAnchor] = useState<number | null>(null);
+  /** Druhé potvrdenie, keď sú medzi označenými legendárne alebo mýtické. */
+  const [sure, setSure] = useState(false);
   useEffect(() => {
     game.park(true);
     return () => game.park(false);
@@ -84,6 +90,12 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
   const ship = shipPortrait(shown, pilot.paint);
 
   const weaker = junk(pilot);
+  const chosen = bag.filter((one) => picked?.includes(one.id) && !one.locked);
+  const precious = chosen.filter((one) => one.rarity >= 4).length;
+  const collect = (ids: number[] | null) => {
+    setPicked(ids);
+    setSure(false);
+  };
   const paints = PAINTS.filter(
     (one) =>
       one === 'plain' || (one === 'violet' ? enlightened(pilot) : pilot.endless >= PAINT_LEGS[one]),
@@ -104,6 +116,34 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
     setId(one.id);
     setOpen(true);
     game.sound.click();
+  };
+  /** Klik na kus v sklade: so Shiftom pridá celý rad, s Ctrl alebo ⌘ a počas označovania jeden kus. */
+  const press = (one: Item, event: MouseEvent) => {
+    setAnchor(one.id);
+    const range = event.shiftKey;
+    if (!picked && !range && !event.ctrlKey && !event.metaKey) return pick(one);
+    const now = picked ?? [];
+    if (range) {
+      const to = bag.indexOf(one);
+      const from = bag.findIndex((it) => it.id === anchor);
+      const [a, b] = from < 0 ? [to, to] : [Math.min(from, to), Math.max(from, to)];
+      collect([
+        ...new Set([
+          ...now,
+          ...bag
+            .slice(a, b + 1)
+            .filter((it) => !it.locked)
+            .map((it) => it.id),
+        ]),
+      ]);
+    } else if (one.locked) collect(now);
+    else collect(now.includes(one.id) ? now.filter((it) => it !== one.id) : [...now, one.id]);
+    game.sound.click();
+  };
+  /** Dvojklik sa nepočíta, inak by rovno potvrdil aj druhú otázku. */
+  const sellChosen = () => {
+    if (precious && !sure) return setSure(true);
+    if (game.act((p) => chosen.forEach((one) => sell(p, one.id)))) collect(null);
   };
   const socket = (s: Slot) => {
     const one = pilot.gear[s];
@@ -283,12 +323,38 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
           </>
         )}
         <div className="bag">
-          <h3>{t`Sklad ${pilot.bag.length}/${BAG}`}</h3>
-          {weaker.length > 0 && (
+          {!picked && <h3>{t`Sklad ${pilot.bag.length}/${BAG}`}</h3>}
+          {!picked && weaker.length > 0 && (
             <button onClick={() => game.act((p) => weaker.forEach((one) => sell(p, one.id)))}>
               {t`Predať slabšie (${weaker.length})`}{' '}
               <Price value={weaker.reduce((sum, one) => sum + sellPrice(one), 0)} />
             </button>
+          )}
+          {/* Na mieste Zrušiť smie byť len Označiť, dvojité ťuknutie by inak predávalo. */}
+          {picked ? (
+            <>
+              {chosen.length > 0 ? (
+                <button className="main" onClick={(event) => event.detail < 2 && sellChosen()}>
+                  {sure ? t`Naozaj? Vzácnych: ${precious}` : t`Predať (${chosen.length})`}{' '}
+                  <Price value={chosen.reduce((sum, one) => sum + sellPrice(one), 0)} />
+                </button>
+              ) : (
+                <span className="quiet">
+                  {sheet ? t`Ťukni na kusy` : t`Klikni na kusy, Shift označí celý rad`}
+                </span>
+              )}
+              <button onClick={() => collect(null)}>{t`Zrušiť`}</button>
+            </>
+          ) : (
+            bag.length > 0 && (
+              <button
+                onClick={() => {
+                  collect([]);
+                  setAnchor(null);
+                  setOpen(false);
+                }}
+              >{t`Označiť`}</button>
+            )
           )}
         </div>
         <ul className="hold">
@@ -296,16 +362,18 @@ export function Loadout({ game, shop = false }: { game: Game; shop?: boolean }) 
             <li
               key={one.id}
               className={only && slot && !fits(one, slot) ? 'dim' : ''}
-              onDoubleClick={() => {
+              onDoubleClick={(event) => {
+                if (picked || event.shiftKey || event.ctrlKey || event.metaKey) return;
                 const to = slot && fits(one, slot) ? slot : slotFor(pilot, one);
                 game.act((p) => equip(p, one.id, to));
               }}
             >
               <Tile
                 item={one}
-                on={one === item}
+                on={!picked && one === item}
+                picked={picked ? chosen.includes(one) : undefined}
                 mark={mark(pilot, one)}
-                onClick={() => pick(one)}
+                onClick={(event) => press(one, event)}
               />
             </li>
           ))}

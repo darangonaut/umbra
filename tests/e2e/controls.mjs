@@ -62,6 +62,38 @@ await page.getByRole('button', { name: /Ľavý modul$/ }).click();
 await drones.first().click();
 await page.getByRole('button', { name: /^Predať \S+$/ }).click();
 assert.equal(await page.evaluate(() => window.umbra.pilot.bag.length), 0, 'predaj');
+
+// Hromadný predaj: Shift označí rad bez zamknutých, legendárny kus si pýta druhé potvrdenie.
+await page.evaluate(() =>
+  window.umbra.act((pilot) => {
+    for (let i = 0; i < 6; i++)
+      pilot.bag.push({
+        ...pilot.gear.front,
+        id: pilot.nextId++,
+        level: 20 - i,
+        locked: i === 2,
+        rarity: i === 4 ? 4 : 0,
+      });
+  }),
+);
+const left = () => page.evaluate(() => window.umbra.pilot.bag.length);
+const hold = page.locator('.hold .tile');
+const marked = page.locator('.hold .tile.picked');
+await hold.nth(0).click();
+await hold.nth(5).click({ modifiers: ['Shift'] });
+assert.equal(await marked.count(), 5, 'Shift označí rad, zamknutý vynechá');
+await hold.nth(5).click();
+assert.equal(await marked.count(), 4, 'klik pri označovaní kus odznačí');
+await page.getByRole('button', { name: /^Predať \(4\)/ }).click();
+assert.equal(await left(), 6, 'legendárny kus sa nepredá na jedno kliknutie');
+await page.getByRole('button', { name: /^Naozaj/ }).click();
+assert.equal(await left(), 2, 'hromadný predaj');
+await page.getByRole('button', { name: 'Označiť', exact: true }).click();
+await hold.nth(0).click();
+await hold.nth(1).click();
+assert.equal(await marked.count(), 1, 'označiť sa dá aj bez klávesnice');
+await page.getByRole('button', { name: 'Zrušiť', exact: true }).click();
+assert.equal(await marked.count(), 0, 'zrušenie');
 await page.getByRole('navigation').getByRole('button', { name: 'Misie' }).click();
 await page.getByRole('button', { name: 'Vzlietnuť' }).click();
 

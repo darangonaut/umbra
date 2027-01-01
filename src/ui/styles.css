@@ -559,6 +559,22 @@ button.main .price {
   outline: 2px solid #fff;
   outline-offset: 1px;
 }
+/* Označený na predaj; fajka, aby sa nespoliehalo len na farbu. */
+.tile.picked {
+  outline: 3px solid var(--gold);
+  outline-offset: -3px;
+}
+.tile.picked .picture {
+  opacity: 0.45;
+}
+.tile.picked::after {
+  content: '✓';
+  position: absolute;
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 0 4px #000;
+}
 .tile.empty {
   color: #55698f;
   border: 2px dashed #34486f;
@@ -684,6 +700,14 @@ button.main .price {
 }
 .bag button {
   padding: 5px 9px;
+}
+/* Výška sa pri označovaní nesmie meniť, políčka by poskočili pod prstom. */
+.bag {
+  min-height: 35px;
+}
+.bag button,
+.bag .quiet {
+  white-space: nowrap;
 }
 .price.dn {
   color: var(--dn);
@@ -901,6 +925,10 @@ button.main .price {
   grid-template-columns: repeat(10, minmax(0, 1fr));
   gap: 3px;
 }
+/* Shift by inak označoval text stránky. */
+.gear .hold {
+  user-select: none;
+}
 .gear .hold li {
   aspect-ratio: 1;
 }
@@ -1071,8 +1099,14 @@ button.main .price {
     inset: 13% 62px;
     width: calc(100% - 124px);
   }
+  .gear .bag {
+    gap: 4px;
+  }
   .gear .bag button {
-    padding: 3px 9px;
+    padding: 3px 5px;
+  }
+  .gear .bag h3 {
+    font-size: 14px;
   }
   .doll {
     padding: 6px;
